@@ -150,17 +150,17 @@ const ManageCourseTypesModal = ({ onClose }) => {
   };
 
   return (
-    <div className="cp-overlay" onClick={onClose} style={{ zIndex: 1000 }}>
-      <div className="cp-modal" onClick={e => e.stopPropagation()} style={{ width: '620px', maxWidth: '92%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="cp-overlay" onClick={onClose} style={{ zIndex: 1000, padding: '12px' }}>
+      <div className="cp-modal" onClick={e => e.stopPropagation()} style={{ width: 'min(620px, 100%)', maxWidth: '100%', maxHeight: '90dvh', display: 'flex', flexDirection: 'column' }}>
         <div className="cp-modal-head">
           <h3>Manage Course Types</h3>
-          <button className="cp-modal-x" onClick={onClose}>x</button>
+          <button className="cp-modal-x" onClick={onClose} style={{ minWidth: '32px', minHeight: '32px' }}>x</button>
         </div>
         
-        <div className="cp-modal-body" style={{ padding: '20px', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', gap: '10px' }}>
+        <div className="cp-modal-body" style={{ padding: '16px', flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input 
-              style={{ flex: 1, padding: '8px 12px', border: '1px solid #ccc', borderRadius: '6px', fontSize: '0.9rem' }}
+              style={{ flex: '1 1 180px', minWidth: 0, padding: '8px 12px', border: '1px solid #ccc', borderRadius: '6px', fontSize: '16px' }}
               placeholder="New course type name..."
               value={newTypeName}
               onChange={e => setNewTypeName(e.target.value)}
@@ -179,8 +179,8 @@ const ManageCourseTypesModal = ({ onClose }) => {
               No course types found. Add one above.
             </div>
           ) : (
-            <div style={{ overflowY: 'auto', flex: 1 }}>
-              <table className="cp-table" style={{ width: '100%' }}>
+            <div style={{ overflowY: 'auto', overflowX: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, maxWidth: '100%' }}>
+              <table className="cp-table" style={{ width: '100%', minWidth: '460px' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '40px', textAlign: 'center' }}>#</th>
@@ -228,24 +228,24 @@ const ManageCourseTypesModal = ({ onClose }) => {
                           {ct.isActive ? 'Active' : 'Hidden'}
                         </button>
                       </td>
-                      <td style={{ textAlign: 'center' }}>
+                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {editingId === ct.id ? (
-                          <>
-                            <button onClick={() => saveEdit(ct)} disabled={saving} style={{ color: '#1a73e8', border: 'none', background: 'none', cursor: 'pointer', marginRight: '8px', fontWeight: '600' }}>Save</button>
-                            <button onClick={() => setEditingId(null)} style={{ color: '#666', border: 'none', background: 'none', cursor: 'pointer' }}>Cancel</button>
-                          </>
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                            <button onClick={() => saveEdit(ct)} disabled={saving} style={{ color: '#1a73e8', border: '1px solid #bfdbfe', background: '#eff6ff', borderRadius: '4px', padding: '5px 10px', minHeight: '30px', cursor: 'pointer', fontWeight: '600' }}>Save</button>
+                            <button onClick={() => setEditingId(null)} style={{ color: '#475569', border: '1px solid #cbd5e1', background: '#f8fafc', borderRadius: '4px', padding: '5px 10px', minHeight: '30px', cursor: 'pointer' }}>Cancel</button>
+                          </div>
                         ) : (
-                          <>
-                            <button onClick={() => startEdit(ct)} disabled={saving} style={{ color: '#1a73e8', border: 'none', background: 'none', cursor: 'pointer', marginRight: '8px' }}>Edit</button>
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                            <button onClick={() => startEdit(ct)} disabled={saving} style={{ color: '#1a73e8', border: '1px solid #bfdbfe', background: '#eff6ff', borderRadius: '4px', padding: '5px 10px', minHeight: '30px', cursor: 'pointer' }}>Edit</button>
                             <button 
                               onClick={() => handleDelete(ct)} 
                               disabled={saving}
-                              style={{ color: ct.usageCount > 0 ? '#bbb' : '#d93025', border: 'none', background: 'none', cursor: ct.usageCount > 0 || saving ? 'not-allowed' : 'pointer' }}
+                              style={{ color: ct.usageCount > 0 ? '#94a3b8' : '#d93025', border: '1px solid #e2e8f0', background: ct.usageCount > 0 ? '#f8fafc' : '#fff1f2', borderRadius: '4px', padding: '5px 10px', minHeight: '30px', cursor: ct.usageCount > 0 || saving ? 'not-allowed' : 'pointer' }}
                               title={ct.usageCount > 0 ? `Cannot delete - used by ${ct.usageCount} course(s)` : 'Delete'}
                             >
                               Delete
                             </button>
-                          </>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -257,11 +257,11 @@ const ManageCourseTypesModal = ({ onClose }) => {
         </div>
 
         {deleteTarget && (
-          <div style={{ padding: '12px 20px', borderTop: '1px solid #eee', background: '#fff8e1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div style={{ padding: '12px 16px', borderTop: '1px solid #eee', background: '#fff8e1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
             <span style={{ fontSize: '0.9rem', color: '#7b5800' }}>
               Delete "{deleteTarget.name}"? This cannot be undone.
             </span>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button className="cp-btn cp-btn-cancel" onClick={() => setDeleteTarget(null)}>Cancel</button>
               <button className="cp-btn cp-btn-danger" onClick={confirmDelete}>Yes, Delete</button>
             </div>

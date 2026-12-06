@@ -37,7 +37,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 14px 16px;
   margin-bottom: 26px;
 }
 .mwl-title {
@@ -89,7 +90,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
 }
 
 .mwl-error-retry {
@@ -125,14 +127,13 @@
 
 /* ── Summary cards ── */
 .mwl-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
   gap: 14px;
-  flex-wrap: wrap;
   margin-bottom: 22px;
 }
 .mwl-sum-card {
-  flex: 1;
-  min-width: 120px;
+  min-width: 0;
   background: #fff;
   border: 1.5px solid #e2e8f0;
   border-radius: 12px;
@@ -204,7 +205,8 @@
 .mwl-year-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   margin-bottom: 12px;
 }
 .mwl-year-badge {
@@ -256,7 +258,7 @@
 
 .mwl-td-idx  { color: #94a3b8; font-size: 0.8rem; width: 36px; }
 .mwl-td-hrs  { text-align: center; width: 48px; }
-.mwl-td-name { max-width: 240px; }
+.mwl-td-name { min-width: 160px; max-width: 280px; }
 
 /* ── Cell chips ── */
 .mwl-code-badge {
@@ -336,4 +338,20 @@
 @keyframes mwl-fadein {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767px) {
+  .mwl-wrapper { padding: 14px 0 36px; }
+  .mwl-title { font-size: 1.25rem; }
+  .mwl-sum-card { padding: 14px 16px; }
+  .mwl-sum-val { font-size: 1.55rem; }
+  .mwl-target-bar-wrap { padding: 14px 16px; }
+  .mwl-table-wrap { -webkit-overflow-scrolling: touch; }
+  .mwl-table { min-width: 680px; }
+  .mwl-toast { left: 12px; right: 12px; bottom: 16px; text-align: center; }
+}
+
+@media (max-width: 479px) {
+  .mwl-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mwl-refresh-btn { width: 100%; justify-content: center; }
 }

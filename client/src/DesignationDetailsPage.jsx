@@ -211,7 +211,7 @@ const DesignationDetailsPage = () => {
           <div className="dd-title-wrap">
             <div className="dd-title-icon">🏛️</div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <h1 className="dd-title">{designation.name || 'Designation Details'}</h1>
                 <span className="dd-badge dd-badge-primary">
                   {summary.totalFaculty} {summary.totalFaculty === 1 ? 'Faculty' : 'Faculty Members'}

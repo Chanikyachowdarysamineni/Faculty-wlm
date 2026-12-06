@@ -395,7 +395,7 @@ const CourseLoadsPage = () => {
     <div className="course-loads-page">
       <div className="clp-header-sticky">
         <div className="clp-topbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <button className="clp-back-btn" onClick={() => {
               try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
               navigate('/dashboard');
@@ -407,12 +407,12 @@ const CourseLoadsPage = () => {
               Back to Dashboard
             </button>
             <h1>Course Loads</h1>
-            <span className="wl-count-badge" style={{ marginLeft: '12px' }}>
+            <span className="wl-count-badge" style={{ marginLeft: '4px' }}>
               {flatCourses.length} courses
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="wl-btn wl-btn-export"
@@ -577,18 +577,6 @@ const CourseLoadsPage = () => {
             <div
               ref={tableContainerRef}
               className="wl-table-container clp-table-scroll-container"
-              style={{
-                overflow: 'auto',
-                maxHeight: 'calc(100vh - 280px)',
-                minHeight: '380px',
-                width: '100%',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                backgroundColor: '#ffffff',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-                cursor: 'grab',
-                position: 'relative'
-              }}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}

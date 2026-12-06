@@ -674,11 +674,11 @@ const LoginPage = ({ onLogin }) => {
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px 10px', marginTop: '-4px' }}>
                   <span style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.7)' }}>
                     Default Password: <b style={{ color: '#a5b4fc' }}>Registered Mobile No</b>
                   </span>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="wlm-forgot-link"
@@ -813,7 +813,7 @@ const LoginPage = ({ onLogin }) => {
               </form>
 
               {/* Resend + Back */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '16px' }}>
                 <button
                   type="button"
                   className="wlm-forgot-link"
@@ -1006,7 +1006,7 @@ const LoginPage = ({ onLogin }) => {
 
                 {forgotError && <p className="wlm-error">{forgotError}</p>}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '14px' }}>
                   <button
                     type="button"
                     className="wlm-forgot-link"
@@ -1045,11 +1045,11 @@ const LoginPage = ({ onLogin }) => {
                 fontSize: '12.5px',
                 color: '#e2e8f0',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px', marginBottom: '6px' }}>
                   <span style={{ color: 'rgba(255,255,255,0.6)' }}>Account:</span>
-                  <strong style={{ color: '#fff' }}>{resetSuccessInfo.account}</strong>
+                  <strong style={{ color: '#fff', wordBreak: 'break-word' }}>{resetSuccessInfo.account}</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px' }}>
                   <span style={{ color: 'rgba(255,255,255,0.6)' }}>Date & Time:</span>
                   <span style={{ color: '#a5b4fc' }}>{new Date(resetSuccessInfo.changedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>
                 </div>
@@ -1063,6 +1063,7 @@ const LoginPage = ({ onLogin }) => {
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   background: 'rgba(255,255,255,0.1)',
                   border: '1px solid rgba(255,255,255,0.3)',
                   borderRadius: '8px',
@@ -1074,11 +1075,12 @@ const LoginPage = ({ onLogin }) => {
                     readOnly
                     value={resetSuccessInfo.savedPassword}
                     style={{
-                      flex: 1,
+                      flex: '1 1 140px',
+                      minWidth: 0,
                       border: 'none',
                       background: 'transparent',
                       fontFamily: 'monospace',
-                      fontSize: '15px',
+                      fontSize: '16px',
                       fontWeight: 700,
                       color: '#fff',
                       outline: 'none',
@@ -1087,7 +1089,7 @@ const LoginPage = ({ onLogin }) => {
                   <button
                     type="button"
                     onClick={() => setShowSuccessResetPassword(s => !s)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.7)', padding: '2px', fontSize: '14px' }}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.7)', padding: '6px 8px', minWidth: '34px', minHeight: '34px', fontSize: '14px' }}
                     title={showSuccessResetPassword ? 'Hide password' : 'Show password'}
                   >
                     {showSuccessResetPassword ? '👁️' : '🔒'}
@@ -1104,8 +1106,9 @@ const LoginPage = ({ onLogin }) => {
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '6px',
-                      padding: '5px 10px',
-                      fontSize: '11.5px',
+                      padding: '7px 12px',
+                      minHeight: '34px',
+                      fontSize: '12px',
                       fontWeight: 600,
                       cursor: 'pointer',
                       transition: 'background 0.2s',
@@ -1184,11 +1187,11 @@ const LoginPage = ({ onLogin }) => {
 
               {forceError && <p className="wlm-error" style={{ marginBottom: '10px' }}>{forceError}</p>}
 
-              <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+              <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="wlm-login-btn"
-                  style={{ flex: 1, background: '#64748b' }}
+                  style={{ flex: '1 1 130px', background: '#64748b' }}
                   onClick={handleSkipForceChange}
                   disabled={forceLoading}
                 >
@@ -1197,7 +1200,7 @@ const LoginPage = ({ onLogin }) => {
                 <button
                   type="submit"
                   className="wlm-login-btn"
-                  style={{ flex: 1.2 }}
+                  style={{ flex: '1.2 1 160px' }}
                   disabled={forceLoading}
                 >
                   {forceLoading ? 'SAVING…' : 'UPDATE PASSWORD'}

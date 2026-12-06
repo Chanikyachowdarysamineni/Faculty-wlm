@@ -83,6 +83,7 @@
 /* ── Program tabs ── */
 .cp-program-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 14px;
 }
@@ -131,6 +132,7 @@
 /* ── Course-type toggle ── */
 .cp-type-toggle {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 24px;
   padding: 10px 16px;
@@ -387,7 +389,11 @@
   border-radius: 14px;
   box-shadow: 0 2px 16px rgba(0,0,0,.07);
   overflow: hidden;
-  overflow-x: auto;  margin: 0 32px;}
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  margin: 0 32px;
+}
 
 .cp-table {
   width: 100%;
@@ -510,6 +516,7 @@
 ════════════════════════════════════════════════ */
 .cp-overlay {
   position: fixed; inset: 0;
+  padding: 12px;
   background: rgba(0,0,0,.45);
   display: flex; align-items: center; justify-content: center;
   z-index: 200;
@@ -521,7 +528,7 @@
   background: #fff;
   border-radius: 16px;
   width: 100%; max-width: 560px;
-  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 64px rgba(0,0,0,.22);
@@ -683,9 +690,40 @@
 }
 
 /* ── Responsive ── */
-@media (max-width: 700px) {
-  .cp-wrapper { padding: 18px 14px 48px; }
-  .cp-search   { width: 200px; }
+@media (max-width: 1023px) {
+  .cp-wrapper { padding: 18px 0 52px; }
+  .cp-content { padding: 0 18px; }
+  .cp-table-wrap { margin: 0 18px; }
+  .cp-search { width: 240px; max-width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .cp-wrapper { padding: 14px 0 40px; }
+  .cp-content { padding: 0 12px; }
+  .cp-table-wrap { margin: 0 12px; border-radius: 10px; }
+  .cp-topbar { gap: 10px; }
+  .cp-topbar-right { width: 100%; }
+  .cp-search-wrap { width: 100%; flex: 1 1 100%; }
+  .cp-search { width: 100%; font-size: 16px; }
+  .cp-prog-tab { padding: 8px 14px; font-size: 12.5px; border-radius: 8px; border-bottom: 1.5px solid #e2e8f0; }
+  .cp-prog-tab.active::after { display: none; }
+  .cp-type-toggle { padding: 10px 12px; border-radius: 10px; }
+  .cp-type-btn { padding: 7px 12px; font-size: 12.5px; }
   .cp-form-grid { grid-template-columns: 1fr; }
-  .cp-fg-full   { grid-column: span 1; }
+  .cp-fg-full { grid-column: span 1; }
+  .cp-fg input,
+  .cp-fg select,
+  .cp-other-input { font-size: 16px; min-height: 42px; }
+  .cp-modal-head { padding: 14px 16px; }
+  .cp-modal-body { padding: 14px 16px; }
+  .cp-modal-foot { padding: 12px 16px; flex-wrap: wrap; }
+  .cp-toast { left: 12px; right: 12px; bottom: 16px; text-align: center; }
+}
+
+@media (max-width: 479px) {
+  .cp-content { padding: 0 8px; }
+  .cp-table-wrap { margin: 0 8px; }
+  .cp-heading { font-size: 17px; }
+  .cp-btn { width: auto; flex: 0 1 auto; padding: 5px 10px; font-size: 11.5px; min-height: 32px; }
+  .cp-modal-foot .cp-btn { flex: 1 1 120px; justify-content: center; min-height: 38px; }
 }

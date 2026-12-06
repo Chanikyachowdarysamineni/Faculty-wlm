@@ -69,8 +69,9 @@
   }
 
   .search-bar {
-    padding: 8px 32px 8px 36px;
-    font-size: 13px;
+    padding: 9px 36px 9px 36px;
+    font-size: 16px;
+    min-height: 42px;
   }
 
   .search-icon {
@@ -79,5 +80,13 @@
 
   .search-clear {
     right: 8px;
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 479px) {
+  .search-bar {
+    padding: 9px 34px 9px 34px;
   }
 }

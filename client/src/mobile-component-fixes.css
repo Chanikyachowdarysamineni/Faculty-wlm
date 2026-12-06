@@ -442,28 +442,22 @@
 
 @media (max-width: 767px) {
   /* ── Modal overlay ── */
-  .modal-overlay,
   .modal-backdrop {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
     background: rgba(0, 0, 0, 0.5);
     z-index: 997;
   }
 
-  /* ── Modal dialog ── */
-  .modal,
-  .modal-dialog,
-  .modal-content {
+  /* ── Modal dialog (scope cleanly so OverloadedFacultyModal & .modal overlays aren't forced off-style) ── */
+  .modal-dialog {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
     max-width: 100%;
-    max-height: 85vh;
+    max-height: 85dvh;
     margin: 0;
     border-radius: 16px 16px 0 0;
     background: white;
@@ -805,15 +799,9 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* ── Prevent elastic scroll on top/bottom ── */
+  /* ── Prevent elastic scroll on top/bottom without breaking fixed descendants ── */
   html, body {
     overscroll-behavior: contain;
-  }
-
-  /* ── Smooth pages ── */
-  * {
-    -webkit-backface-visibility: hidden;
-    -webkit-perspective: 1000;
   }
 }
 
@@ -854,11 +842,6 @@
 /* ═══════════════════════════════════════════════════════════════ */
 
 @media (max-width: 767px) and (orientation: landscape) {
-  /* ── Reduce vertical spacing in landscape ── */
-  body {
-    padding-top: 50px;
-  }
-
   h1, .h1 { font-size: 18px; margin: 8px 0; }
   h2, .h2 { font-size: 16px; margin: 6px 0; }
 
@@ -866,11 +849,6 @@
   .panel {
     margin-bottom: 6px;
     padding: 10px;
-  }
-
-  button {
-    min-height: 38px;
-    padding: 8px 12px;
   }
 
   /* ── Hide less important content ── */

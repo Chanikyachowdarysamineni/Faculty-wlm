@@ -21,33 +21,29 @@
         box-sizing: border-box;
       }
       
-      /* Ensure full viewport coverage - use viewport units */
+      /* Ensure full viewport coverage safely across mobile & desktop browsers */
       html {
-        width: 100vw;
-        height: 100vh;
+        width: 100%;
+        min-height: 100dvh;
         margin: 0;
         padding: 0;
+        scroll-behavior: smooth;
+        overflow-x: clip;
       }
       
       body {
-        width: 100vw;
-        height: 100vh;
+        width: 100%;
+        min-height: 100dvh;
         margin: 0;
         padding: 0;
-        overflow: hidden;
+        overflow-x: clip;
       }
       
       #root {
-        width: 100vw;
-        height: 100vh;
+        width: 100%;
+        min-height: 100dvh;
         margin: 0;
         padding: 0;
-      }
-      
-      /* Prevent layout shift on scroll */
-      html {
-        overflow-y: scroll;
-        scroll-behavior: smooth;
       }
     </style>
   </head>

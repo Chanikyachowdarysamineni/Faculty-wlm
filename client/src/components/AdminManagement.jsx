@@ -109,7 +109,7 @@ const AdminManagement = ({ user }) => {
   );
 
   return (
-    <div style={{ background: '#fff', color: '#1e293b', padding: '24px', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
+    <div style={{ background: '#fff', color: '#1e293b', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
         <div>
           <h2 style={{ margin: 0, color: '#1e293b', fontSize: '20px', fontWeight: '700' }}>Admin Management</h2>
@@ -132,7 +132,7 @@ const AdminManagement = ({ user }) => {
       {loading ? (
         <p style={{ color: '#64748b' }}>Loading faculty records...</p>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
+        <>
           <div style={{ marginBottom: '16px' }}>
             <input
               type="text"
@@ -142,14 +142,16 @@ const AdminManagement = ({ user }) => {
               style={{
                 width: '100%',
                 maxWidth: '440px',
+                boxSizing: 'border-box',
                 padding: '10px 14px',
                 borderRadius: '6px',
                 border: '1px solid #cbd5e1',
-                fontSize: '14px'
+                fontSize: '16px'
               }}
             />
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '14px' }}>
             <thead>
               <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
                 <th style={{ padding: '12px', borderBottom: '2px solid #e2e8f0', width: '60px' }}>S.No.</th>
@@ -215,7 +217,8 @@ const AdminManagement = ({ user }) => {
               )}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

@@ -11,7 +11,6 @@ import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import PageHeader from './components/PageHeader';
 import AdminManagement from './components/AdminManagement';
 import DesignationManagementModal from './components/DesignationManagementModal';
 import { authJsonHeaders } from './utils/apiFetchAll';
@@ -31,7 +30,7 @@ const AdminDashboard = () => {
     navigate('/login');
   };
 
-  // Close sidebar when a nav item is clicked on mobile
+  // Close sidebar when a nav item is clicked on mobile/tablet
   const handleNavClick = (tab, path) => {
     setActiveTab(tab);
     setSidebarOpen(false);
@@ -43,16 +42,25 @@ const AdminDashboard = () => {
     setSidebarOpen(false);
   };
 
-  // Close sidebar on screen resize to desktop
+  // Close sidebar on Escape key or screen resize to desktop
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 768) {
+      if (window.innerWidth >= 1024) {
+        setSidebarOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && sidebarOpen) {
         setSidebarOpen(false);
       }
     };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
 
   // Redirect to login if not authenticated or not admin
   if (!currentUser) {
@@ -65,14 +73,55 @@ const AdminDashboard = () => {
     return null;
   }
 
+  const publicUrl = process.env.PUBLIC_URL || '';
+
   return (
     <div className="dashboard">
-      <PageHeader 
-        user={currentUser} 
-        onLogout={handleLogout}
-        isAdmin={true}
-        onSidebarToggle={() => setSidebarOpen(!sidebarOpen)}
-      />
+      <header className="dash-topbar">
+        <button
+          type="button"
+          className={`sidebar-toggle-btn admin-mobile-toggle${sidebarOpen ? ' is-open' : ''}`}
+          onClick={() => setSidebarOpen(prev => !prev)}
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          title={sidebarOpen ? 'Close menu' : 'Open menu'}
+        >
+          <svg className="sb-icon-menu" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg className="sb-icon-close" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+
+        <div className="dash-topbar-brand">
+          <img src={`${publicUrl}/logo.webp`} alt="Logo" className="dash-logo-mark" />
+          <div className="dash-brand">
+            <span className="dash-site-name">Faculty Work Load Management</span>
+            <span className="dash-breadcrumb">
+              <span className="dash-role-badge dash-role-admin">Admin Portal</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="dash-topbar-right">
+          <button
+            className="dash-switch-btn"
+            onClick={() => navigate('/')}
+            title="Open Full Workspace"
+          >
+            Workspace
+          </button>
+          <button className="dash-logout-btn" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
+      </header>
 
       <div className="dashboard-content">
         {/* Mobile sidebar overlay */}
@@ -84,6 +133,18 @@ const AdminDashboard = () => {
         )}
 
         <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+          <div className="sidebar-drawer-header">
+            <span className="sidebar-drawer-title">Admin Menu</span>
+            <button
+              type="button"
+              className="sidebar-close-btn"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close navigation menu"
+              title="Close menu"
+            >
+              ✕
+            </button>
+          </div>
           <nav className="sidebar-nav">
             <h3 className="sidebar-title">Admin Panel</h3>
             
@@ -151,7 +212,7 @@ const AdminDashboard = () => {
           {activeTab === 'overview' && <AdminOverview user={currentUser} selectedSemester={selectedSemester} />}
           {activeTab === 'admin-management' && <AdminManagement user={currentUser} />}
           {activeTab === 'designations' && (
-             <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
+             <div style={{ background: '#fff', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
                <h2 style={{ marginTop: 0, marginBottom: '20px', color: '#1e293b' }}>Manage Designations</h2>
                <DesignationManagementModal onClose={() => handleNavClick('overview')} isStandalone={true} />
              </div>
@@ -261,7 +322,7 @@ const AdminOverview = ({ user }) => {
       </div>
 
       {/* Analytics Cards */}
-      <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+      <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '16px', marginBottom: '24px' }}>
         
         {/* Total Faculty Card */}
         <div 
@@ -437,7 +498,7 @@ const AdminOverview = ({ user }) => {
 
         {/* Dynamic Designation Cards Grid */}
         {loading ? (
-          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}>
+          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
             {[1, 2, 3, 4, 5, 6].map(n => (
               <div key={n} className="stat-card" style={{ padding: '24px 20px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', minHeight: '140px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
                 <div style={{ fontSize: '22px', marginBottom: '8px' }}>⏳</div>
@@ -451,7 +512,7 @@ const AdminOverview = ({ user }) => {
             <div style={{ fontWeight: 600 }}>No designations available in this category.</div>
           </div>
         ) : (
-          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}>
+          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
             {displayedDesignationStats.map((item) => {
               const desigId = item.id || item.designationId || item._id;
               const isTA = isTaDesignation(item.designation || item.name);
@@ -487,7 +548,7 @@ const AdminOverview = ({ user }) => {
                   title="Click to view full faculty list and workload details"
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: '10px', gap: '8px' }}>
                       <div>
                         <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
                           {item.designation || item.name}
@@ -522,7 +583,7 @@ const AdminOverview = ({ user }) => {
                     </div>
                   </div>
 
-                  <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                     {isOver ? (
                       <span style={{ fontSize: '11px', color: '#dc2626', fontWeight: 700 }}>
                         ⚠ Over by {Math.abs(item.remainingCapacity)}h
@@ -545,12 +606,12 @@ const AdminOverview = ({ user }) => {
 
       {/* Detailed Faculty List (Expanded) */}
       {activeList && (
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `2px solid ${activeList.color}`, paddingBottom: '12px', marginBottom: '16px' }}>
+        <div style={{ background: '#fff', padding: 'clamp(14px, 2.5vw, 20px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: `2px solid ${activeList.color}`, paddingBottom: '12px', marginBottom: '16px' }}>
             <h3 style={{ margin: 0, color: activeList.color }}>{activeList.title} ({activeList.data.length})</h3>
             <button 
               onClick={() => setExpandedCard(null)}
-              style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#6b7280' }}
+              style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#6b7280', minWidth: '34px', minHeight: '34px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             >×</button>
           </div>
           

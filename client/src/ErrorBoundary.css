@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
@@ -172,5 +172,24 @@
 
   .error-btn {
     width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 479px) {
+  .error-boundary-container {
+    padding: 12px;
+  }
+
+  .error-boundary-content {
+    padding: 22px 16px;
+  }
+
+  .error-boundary-content h1 {
+    font-size: 20px;
+  }
+
+  .error-message {
+    font-size: 14px;
   }
 }

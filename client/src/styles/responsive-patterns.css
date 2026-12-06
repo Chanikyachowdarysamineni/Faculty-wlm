@@ -11,7 +11,7 @@
    PAGE HEADER - Responsive Title Section
 ════════════════════════════════════════════════════════════════════════ */
 
-.page-header {
+.pattern-page-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);

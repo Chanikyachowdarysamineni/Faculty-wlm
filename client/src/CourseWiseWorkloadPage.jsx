@@ -451,7 +451,7 @@ const CourseWiseWorkloadPage = () => {
   return (
     <div className="wl-wrapper">
       <div className="wl-topbar">
-        <div className="wl-topbar-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div className="wl-topbar-left" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px 14px' }}>
           <button className="wl-btn wl-btn-forms" onClick={() => {
             try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
             navigate('/dashboard');
@@ -464,10 +464,10 @@ const CourseWiseWorkloadPage = () => {
         
         <div className="wl-topbar-right">
           <GlobalPeriodSelector />
-          <div className="wl-search-wrap" style={{ marginLeft: '12px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div className="wl-search-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', maxWidth: '100%' }}>
             <select 
               className="wl-search" 
-              style={{ width: '135px' }}
+              style={{ width: 'auto', minWidth: '125px', flex: '1 1 125px' }}
               value={programFilter} 
               onChange={e => {
                 setProgramFilter(e.target.value);
@@ -480,7 +480,7 @@ const CourseWiseWorkloadPage = () => {
 
             <select 
               className="wl-search" 
-              style={{ width: '115px' }}
+              style={{ width: 'auto', minWidth: '115px', flex: '1 1 115px' }}
               value={yearFilter} 
               onChange={e => setYearFilter(e.target.value)}
             >
@@ -492,7 +492,7 @@ const CourseWiseWorkloadPage = () => {
 
             <input 
               className="wl-search" 
-              style={{ width: '180px' }}
+              style={{ width: 'auto', minWidth: '150px', flex: '1.4 1 170px' }}
               placeholder="Search courses..." 
               value={search} 
               onChange={e => setSearch(e.target.value)} 
@@ -575,8 +575,9 @@ const CourseWiseWorkloadPage = () => {
           style={{
             marginTop: '16px',
             overflow: 'auto',
-            maxHeight: 'calc(100vh - 210px)',
-            minHeight: '400px',
+            WebkitOverflowScrolling: 'touch',
+            maxHeight: '72dvh',
+            minHeight: '240px',
             width: '100%',
             border: '1px solid #cbd5e1',
             borderRadius: '10px',

@@ -93,7 +93,7 @@
 /* ─── Stats row ─── */
 .smp-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 12px;
 }
 
@@ -126,6 +126,7 @@
 /* ─── Program Tabs ─── */
 .smp-prog-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   border-bottom: 2px solid #e5e7eb;
   padding-bottom: 0;
@@ -318,7 +319,7 @@
 /* ─── Sections Grid ─── */
 .smp-sections-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
   gap: 14px;
 }
 
@@ -445,6 +446,8 @@
 }
 
 .smp-edit-input {
+  width: 100%;
+  box-sizing: border-box;
   padding: 7px 10px;
   border: 2px solid #6366f1;
   border-radius: 6px;
@@ -475,13 +478,19 @@
 }
 
 @media (max-width: 768px) {
-  .smp-main { padding: 18px 0 48px; }
-  .smp-page-header { padding: 0 14px; }
-  .smp-content { padding: 0 14px; }
+  .smp-main { padding: 14px 0 40px; }
+  .smp-page-header { padding: 0 12px; }
+  .smp-content { padding: 0 12px; }
 
   .smp-heading { font-size: 18px; }
+  .smp-prog-tabs { border-bottom: none; }
+  .smp-prog-tab { border-radius: 8px; border-bottom: 1.5px solid #e2e8f0; padding: 8px 14px; font-size: 12.5px; }
+  .smp-prog-tab.active { margin-bottom: 0; border-bottom-color: #c7d2fe; }
 
   .smp-form { flex-direction: column; }
+  .smp-input { font-size: 16px; min-height: 42px; }
+  .smp-btn { justify-content: center; }
+  .smp-action-btn { min-width: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
 
   .smp-year-info {
     flex-direction: column;
@@ -490,11 +499,11 @@
   }
 
   .smp-sections-grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr));
   }
 
   .smp-stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

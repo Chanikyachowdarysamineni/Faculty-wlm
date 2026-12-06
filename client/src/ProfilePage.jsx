@@ -398,7 +398,7 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
 
         {/* ── Contact Details ─────────────────────────── */}
         <section className="pp-section">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
             <h2 className="pp-sec-title" style={{ margin: 0 }}>
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
                 fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -987,11 +987,11 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                 fontSize: '13.5px',
                 color: '#334155',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px', marginBottom: '6px' }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Account Identifier:</span>
-                  <strong style={{ color: '#0f172a' }}>{changeSuccessModal.account}</strong>
+                  <strong style={{ color: '#0f172a', wordBreak: 'break-word' }}>{changeSuccessModal.account}</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px' }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Changed At:</span>
                   <span style={{ color: '#0f172a' }}>{new Date(changeSuccessModal.changedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>
                 </div>
@@ -1004,6 +1004,7 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   background: '#f1f5f9',
                   border: '2px solid #cbd5e1',
                   borderRadius: '8px',
@@ -1015,7 +1016,8 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                     readOnly
                     value={changeSuccessModal.savedPassword}
                     style={{
-                      flex: 1,
+                      flex: '1 1 140px',
+                      minWidth: 0,
                       border: 'none',
                       background: 'transparent',
                       fontFamily: 'monospace',
@@ -1028,7 +1030,7 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                   <button
                     type="button"
                     onClick={() => setShowModalPassword(s => !s)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', padding: '4px', fontSize: '16px' }}
+                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', padding: '6px 8px', minWidth: '34px', minHeight: '34px', fontSize: '16px' }}
                     title={showModalPassword ? 'Hide password' : 'Show password'}
                   >
                     {showModalPassword ? '👁️' : '🔒'}
@@ -1045,7 +1047,8 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '6px',
-                      padding: '6px 12px',
+                      padding: '8px 14px',
+                      minHeight: '34px',
                       fontSize: '12px',
                       fontWeight: 600,
                       cursor: 'pointer',

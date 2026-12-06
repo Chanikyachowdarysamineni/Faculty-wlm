@@ -719,14 +719,11 @@ th {
    ACCESSIBILITY & TOUCH SUPPORT
 ════════════════════════════════════════════════════════════════════════ */
 
-/* Increase touch target sizes */
+/* Increase touch target sizes for primary interactive controls (preserve icon/badge/inline mini controls) */
 @media (hover: none) and (pointer: coarse) {
-  button,
-  a,
-  [role="button"] {
-    min-width: 44px;
-    min-height: 44px;
-    padding: var(--space-md);
+  button:not(.search-clear):not(.toast-close):not(.fp-scroll-btn):not(.cp-modal-x):not(.cp-search-clear):not(.fp-modal-close):not(.fp-search-clear):not(.wl-modal-x):not(.wl-search-clear):not(.wl-mini-sec-btn):not(.wl-close-btn):not(.pp-modal-close):not(.dmm-close):not(.cmf-modal-close-btn):not(.modal-close-btn):not(.modal-close):not(.wlm-eye-btn):not(.wlm-modal-close):not(.wlm-forgot-link):not(.ff-faculty-search-clear):not(.ff-pref-clear):not(.ff-search-clear):not(.ff-banner-close):not(.ms-banner-close):not(.ms-edit-clear):not(.dd-search-clear):not(.ap-sec-action):not(.smp-action-btn),
+  [role="button"]:not(.search-clear):not(.toast-close):not(.fp-scroll-btn) {
+    min-height: 42px;
   }
 }
 
@@ -738,27 +735,6 @@ th {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  body {
-    background-color: #1e293b;
-    color: #f1f5f9;
-  }
-
-  .card {
-    background-color: #334155;
-    border-color: #475569;
-  }
-
-  input,
-  select,
-  textarea {
-    background-color: #334155;
-    color: #f1f5f9;
-    border-color: #475569;
   }
 }
 

@@ -59,14 +59,33 @@
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
 }
 
-/* Mobile responsive */
-@media (max-width: 768px) {
+/* Mobile & tablet responsive */
+@media (max-width: 1023px) {
+  .export-btn {
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 767px) {
   .export-buttons {
-    gap: 6px;
+    gap: 8px;
+    width: 100%;
   }
 
   .export-btn {
-    padding: 6px 10px;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    padding: 8px 12px;
+    min-height: 40px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 479px) {
+  .export-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 42px;
   }
 }

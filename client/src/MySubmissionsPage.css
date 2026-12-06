@@ -77,7 +77,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
 }
 .ms-banner-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
 .ms-banner-locked  { background: #fff7ed; color: #92400e; border: 1px solid #fed7aa; }
@@ -131,6 +132,7 @@
 .ms-profile-card {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 20px;
   background: linear-gradient(135deg, #1e2340 0%, #2d3561 100%);
   border-radius: 18px;
@@ -231,6 +233,7 @@
   margin-bottom: 20px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .ms-prefs-count {
@@ -290,7 +293,8 @@
 }
 .ms-pref-ltpc {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   font-size: 11.5px;
   color: #6b74e8;
   font-weight: 600;
@@ -411,6 +415,7 @@
 /* ── Edit action buttons ── */
 .ms-edit-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
 }
@@ -437,3 +442,32 @@
   box-shadow: 0 3px 10px rgba(34,197,94,.35);
 }
 .ms-btn-save:hover { box-shadow: 0 6px 18px rgba(34,197,94,.45); transform: translateY(-1px); }
+
+@media (max-width: 1023px) {
+  .ms-wrapper { padding: 18px 0 48px; }
+  .ms-profile-card { padding: 20px; }
+  .ms-prefs-section { padding: 20px; }
+}
+
+@media (max-width: 767px) {
+  .ms-wrapper { padding: 14px 0 36px; }
+  .ms-page-title { font-size: 19px; }
+  .ms-profile-card { padding: 16px; gap: 14px; border-radius: 14px; }
+  .ms-profile-avatar { width: 54px; height: 54px; font-size: 22px; }
+  .ms-profile-name { font-size: 16px; white-space: normal; }
+  .ms-edit-btn { width: 100%; justify-content: center; }
+  .ms-prefs-section { padding: 16px 14px; border-radius: 14px; }
+  .ms-pref-card { flex-direction: column; }
+  .ms-pref-rank { min-width: 100%; padding: 6px 12px; font-size: 15px; justify-content: flex-start; }
+  .ms-pref-body { padding: 12px 14px; }
+  .ms-edit-row { gap: 8px; }
+  .ms-edit-select { min-width: 0; width: 100%; flex: 1 1 100%; font-size: 16px; min-height: 42px; }
+  .ms-other-input { font-size: 16px; min-height: 40px; }
+  .ms-edit-clear { min-width: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
+  .ms-edit-actions .ms-btn { flex: 1 1 130px; text-align: center; }
+}
+
+@media (max-width: 479px) {
+  .ms-empty { padding: 48px 16px; }
+  .ms-banner { padding: 11px 14px; }
+}

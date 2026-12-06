@@ -76,16 +76,15 @@
   }
 }
 
-/* MOBILE LANDSCAPE & TABLETS (640px - 768px) */
-@media (max-width: 768px) {
-  /* Sidebar overlay behavior */
+/* MOBILE LANDSCAPE & TABLETS (< 1024px drawer alignment) */
+@media (max-width: 1023px) {
   .dash-sidebar {
     position: fixed;
-    top: 60px;
+    top: 0;
     left: 0;
-    height: calc(100vh - 60px) !important;
-    width: 240px !important;
-    z-index: 40;
+    height: 100dvh !important;
+    width: min(260px, 82vw) !important;
+    z-index: 120;
     transform: translateX(-100%);
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -96,37 +95,40 @@
   }
 
   .sidebar-overlay {
-    display: block;
+    display: none;
     position: fixed;
-    inset: 60px 0 0 0;
+    inset: 0;
     background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(2px);
-    z-index: 39;
+    z-index: 110;
   }
 
   .sidebar-overlay.open {
     display: block;
   }
+}
 
+@media (max-width: 768px) {
   /* Top bar adjustments */
   .dash-topbar {
-    padding: 0 14px;
+    padding: 8px 14px;
     gap: 8px;
-    height: 60px;
+    height: auto;
+    min-height: 56px;
   }
 
   .dash-brand {
     display: flex;
-    gap: 8px;
+    gap: 4px;
   }
 
   .dash-site-name {
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   /* Main content */
   .dash-main {
-    padding: 24px 20px 40px;
+    padding: 20px 0 36px;
     max-width: 100%;
   }
 
@@ -227,13 +229,14 @@
 /* SMALL MOBILE (480px - 640px) */
 @media (max-width: 640px) {
   .dash-wrapper {
-    height: 100vh;
+    height: 100dvh;
     font-size: 13px;
   }
 
   .dash-topbar {
-    height: 54px;
-    padding: 0 12px;
+    height: auto;
+    min-height: 54px;
+    padding: 8px 12px;
     gap: 8px;
   }
 
@@ -243,27 +246,13 @@
   }
 
   .sidebar-toggle-btn {
-    width: 34px;
-    height: 34px;
-  }
-
-  .dash-brand {
-    display: none;
-  }
-
-  .dash-sidebar {
-    top: 54px !important;
-    height: calc(100vh - 54px) !important;
-    width: 220px !important;
-  }
-
-  .sidebar-overlay {
-    top: 54px !important;
+    width: 38px;
+    height: 38px;
   }
 
   .dash-logout-btn {
-    padding: 5px 10px;
-    font-size: 10px;
+    padding: 6px 10px;
+    font-size: 11px;
   }
 
   .dash-role-badge {
@@ -273,7 +262,7 @@
 
   /* Main content */
   .dash-main {
-    padding: 16px 12px 32px;
+    padding: 16px 0 32px;
   }
 
   .dash-heading {
@@ -480,8 +469,9 @@
 /* EXTRA SMALL MOBILE (< 480px) */
 @media (max-width: 479px) {
   .dash-topbar {
-    height: 50px;
-    padding: 0 10px;
+    height: auto;
+    min-height: 50px;
+    padding: 8px 10px;
     gap: 6px;
   }
 
@@ -491,35 +481,27 @@
   }
 
   .sidebar-toggle-btn {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     font-size: 14px;
   }
 
-  .dash-breadcrumb {
-    display: none;
-  }
-
   .dash-site-name {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .dash-role-badge {
-    font-size: 8px;
+    font-size: 8.5px;
     padding: 2px 6px;
   }
 
   .dash-logout-btn {
-    padding: 4px 8px;
-    font-size: 9px;
-  }
-
-  .dash-sidebar {
-    width: 200px !important;
+    padding: 5px 9px;
+    font-size: 10.5px;
   }
 
   .dash-main {
-    padding: 12px 10px 24px;
+    padding: 12px 0 24px;
   }
 
   .dash-heading {
@@ -528,27 +510,27 @@
   }
 
   .dash-cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 16px;
   }
 
   .dash-card {
-    padding: 11px 10px;
+    padding: 9px 8px;
     gap: 7px;
   }
 
   .dash-card-icon {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
 
   .dash-card-value {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .dash-card-label {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .dash-tables {
@@ -632,20 +614,20 @@
    ADMIN DASHBOARD RESPONSIVE
 ═══════════════════════════════════════════════════════════ */
 
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   .dashboard-content {
     flex-direction: column;
   }
 
   .sidebar {
     position: fixed;
-    top: 60px;
+    top: 0;
     left: 0;
-    width: 240px;
-    height: calc(100vh - 60px);
+    width: min(260px, 82vw);
+    height: 100dvh;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
-    z-index: 40;
+    z-index: 120;
   }
 
   .sidebar.open {
@@ -726,8 +708,8 @@
 
 @media (max-width: 768px) {
   .fp-wrapper, .cp-wrapper, .wl-wrapper, .mwl-wrapper, .ap-wrapper, .ef-wrapper {
-    padding: 20px 16px 40px;
-    overflow-x: hidden;
+    padding: 14px 0 32px;
+    overflow-x: clip;
   }
 
   .fp-topbar, .cp-topbar, .ap-topbar {
@@ -746,7 +728,10 @@
   }
 
   .fp-btn, .cp-btn, .ap-btn {
-    width: 100%;
+    width: auto;
+    flex: 0 1 auto;
+    padding: 6px 10px;
+    font-size: 11.5px;
   }
 
   .fp-heading, .cp-heading, .wl-heading, .ap-heading {
@@ -765,7 +750,7 @@
 
 @media (max-width: 640px) {
   .fp-wrapper, .cp-wrapper, .wl-wrapper, .mwl-wrapper, .ap-wrapper, .ef-wrapper {
-    padding: 16px 12px 32px;
+    padding: 12px 0 28px;
   }
 
   .fp-heading, .cp-heading, .wl-heading, .ap-heading {
@@ -796,7 +781,7 @@
 
 @media (max-width: 480px) {
   .fp-wrapper, .cp-wrapper, .wl-wrapper, .mwl-wrapper, .ap-wrapper, .ef-wrapper {
-    padding: 12px 10px 24px;
+    padding: 10px 0 24px;
   }
 
   .fp-heading, .cp-heading, .wl-heading, .ap-heading {
@@ -809,9 +794,11 @@
   }
 
   .fp-btn, .cp-btn, .ap-btn {
-    font-size: 11px;
+    width: auto;
+    flex: 0 1 auto;
+    font-size: 11.5px;
     padding: 6px 10px;
-    min-height: 36px;
+    min-height: 34px;
   }
 
   .fp-table, .cp-table, .ap-table {
@@ -824,41 +811,19 @@
 ═══════════════════════════════════════════════════════════ */
 
 @media (max-width: 768px) {
-  input, select, textarea {
-    font-size: 14px;
-    padding: 10px 12px;
-    min-height: 40px;
-  }
-
-  button, .btn {
-    font-size: 13px;
-    padding: 10px 14px;
+  input:not([type="checkbox"]):not([type="radio"]):not(.search-bar):not(.wl-search):not(.cp-search):not(.fp-search):not(.ff-search):not(.ap-dd-search):not(.dd-search-input),
+  select,
+  textarea {
+    font-size: 16px;
     min-height: 40px;
   }
 
   label {
     font-size: 13px;
-    margin-bottom: 5px;
   }
 }
 
 @media (max-width: 640px) {
-  input, select, textarea {
-    font-size: 14px;
-    padding: 10px 12px;
-    min-height: 40px;
-  }
-
-  button, .btn {
-    font-size: 12px;
-    padding: 10px 12px;
-    min-height: 40px;
-  }
-
-  label {
-    font-size: 12px;
-  }
-
   .form-row {
     flex-direction: column;
     gap: 10px;
@@ -870,25 +835,6 @@
 }
 
 @media (max-width: 480px) {
-  input, select, textarea {
-    font-size: 14px;
-    padding: 10px 12px;
-    min-height: 40px;
-    border-radius: 8px;
-  }
-
-  button, .btn {
-    font-size: 12px;
-    padding: 10px 12px;
-    min-height: 40px;
-    border-radius: 8px;
-    width: 100%;
-  }
-
-  label {
-    font-size: 12px;
-  }
-
   textarea {
     min-height: 80px;
     resize: vertical;

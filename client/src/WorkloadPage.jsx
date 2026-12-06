@@ -2202,7 +2202,7 @@ const WorkloadPage = ({ submissions }) => {
                   );
                 })}
               </div>
-              <div className="wl-search-wrap" style={{ margin: 0, minWidth: '300px' }}>
+              <div className="wl-search-wrap" style={{ margin: 0, flex: '1 1 240px', maxWidth: '100%' }}>
                 <svg className="wl-search-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
                 <input className="wl-search" placeholder="Search assigned faculty..." value={search} onChange={e => setSearch(e.target.value)} />
                 {search && <button className="wl-search-clear" onClick={() => setSearch('')}>✕</button>}
@@ -2234,7 +2234,7 @@ const WorkloadPage = ({ submissions }) => {
                     <div className="wl-report-head wl-faculty-head">
                       <span>{fac.empName} ({fac.empId})</span>
                       <span className="wl-faculty-meta">{fac.designation || '—'} • {fac.department || DEFAULT_DEPARTMENT} • Mobile: {fac.mobile || '—'}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <span className={`wl-report-status ${summary.status === 'Overload' ? 'wl-report-status-over' : 'wl-report-status-ok'}`}>
                           {summary.status} | Assigned: {summary.assigned} / Target: {summary.target} | Remaining: {summary.remaining}
                         </span>
@@ -2568,7 +2568,7 @@ const WorkloadPage = ({ submissions }) => {
                 }}
               />
             </div>
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', padding: '0 16px 16px 16px' }}>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap', padding: '0 16px 16px 16px' }}>
               <button className="wl-btn wl-btn-cancel" onClick={() => setEditCapacityTarget(null)}>Cancel</button>
               <button className="wl-btn wl-btn-save" onClick={updateFacultyCapacity}>Update Capacity</button>
             </div>

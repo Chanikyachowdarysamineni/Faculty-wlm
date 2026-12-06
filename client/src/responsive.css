@@ -17,12 +17,12 @@
 html,
 body,
 #root {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  min-height: 100dvh;
   max-width: 100%;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 img,
@@ -48,7 +48,7 @@ canvas {
   padding: 0;
 }
 
-/* Inner content padding helper */
+/* Inner content padding helper — fluid so mobile never suffers 64px side gutters */
 .dash-main > *,
 .wl-wrapper > *,
 .cp-wrapper > *,
@@ -59,8 +59,8 @@ canvas {
 .pp-wrapper > *,
 .ap-wrapper > *,
 .efp-wrapper > * {
-  padding-left: 32px;
-  padding-right: 32px;
+  padding-left: var(--app-space-x);
+  padding-right: var(--app-space-x);
 }
 
 .dash-main > .dash-heading,
@@ -68,8 +68,8 @@ canvas {
 .cp-topbar,
 .wl-topbar,
 .ap-header {
-  padding-left: 32px;
-  padding-right: 32px;
+  padding-left: var(--app-space-x);
+  padding-right: var(--app-space-x);
 }
 
 .dash-heading,
@@ -283,15 +283,24 @@ canvas {
 /* ── Mobile / narrow screens ──────────────────────────────────────────── */
 @media (max-width: 768px) {
   :root {
-    --app-space-x: 12px;
-    --app-space-y: 18px;
-    --app-title-size: 18px;
-    --app-control-min-h: 40px;
+    --app-space-x: 10px;
+    --app-space-y: 14px;
+    --app-title-size: 16.5px;
+    --app-control-min-h: 34px;
   }
 
-  .dash-cards,
+  .dash-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
   .dash-panels-row {
     grid-template-columns: 1fr;
+  }
+
+  .card {
+    padding: 12px;
+    border-radius: 10px;
   }
 
   .ff-id-row {
@@ -306,16 +315,17 @@ canvas {
   .ap-section-bar,
   .dash-table-card,
   .efp-wrapper {
-    padding: 14px;
+    padding: 12px;
   }
 
   .mwl-summary {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .ms-profile-card,
   .pp-hero {
-    padding: 16px;
+    padding: 14px;
   }
 
   .wl-btn,
@@ -326,9 +336,14 @@ canvas {
   .ap-btn,
   .ms-btn,
   .mwl-refresh-btn,
-  .efp-refresh {
-    width: 100%;
+  .efp-refresh,
+  .btn {
+    width: auto;
+    flex: 0 1 auto;
     justify-content: center;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    min-height: 34px;
   }
 
   .wl-topbar-right,
@@ -338,8 +353,11 @@ canvas {
   .ap-topbar-right,
   .ms-status-pills,
   .efp-actions {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
   }
 
   .wl-form-header,
@@ -450,18 +468,6 @@ canvas {
     flex-wrap: wrap;
   }
 
-  .wl-form-row,
-  .wl-form-row-4,
-  .cp-form-row,
-  .fp-form-row,
-  .ff-id-row,
-  .ms-grid,
-  .mwl-summary,
-  .pp-details-grid,
-  .efp-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .wl-form-card,
   .cp-form-card,
   .fp-form-card,
@@ -473,6 +479,20 @@ canvas {
   .dash-table-card,
   .ap-section-bar {
     padding: clamp(12px, 2vw, 18px);
+  }
+}
+
+@media (max-width: 992px) and (min-width: 769px) {
+  .wl-form-row,
+  .wl-form-row-4,
+  .cp-form-row,
+  .fp-form-row,
+  .ff-id-row,
+  .ms-grid,
+  .mwl-summary,
+  .pp-details-grid,
+  .efp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -540,8 +560,12 @@ canvas {
   .dash-inline-retry,
   .ms-sync-btn,
   .pp-sync-btn {
-    width: 100%;
+    width: auto;
+    flex: 0 1 auto;
     justify-content: center;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    min-height: 34px;
   }
 
   .dash-table,
@@ -556,7 +580,28 @@ canvas {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 479px) {
+  .dash-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .wl-btn,
+  .cp-btn,
+  .fp-btn,
+  .ff-toggle-btn,
+  .ff-btn,
+  .ap-btn,
+  .ms-btn,
+  .mwl-refresh-btn,
+  .efp-refresh {
+    width: auto;
+    flex: 0 1 auto;
+    padding: 5px 9px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+
   .dash-site-name {
     font-size: 12px;
   }

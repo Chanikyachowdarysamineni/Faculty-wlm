@@ -31,27 +31,14 @@
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
-  /* ── Prevent horizontal scroll ── */
-  * {
-    max-width: 100%;
-  }
-
-  /* ── Touch-friendly buttons ── */
-  button, 
-  .btn, 
-  [role="button"],
-  input[type="button"],
-  input[type="submit"],
-  input[type="reset"]
-  {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 12px 16px;
-    font-size: 14px;
-    line-height: 1.2;
+  /* ── Touch-friendly primary form buttons (keep toolbar/tab/icon pills compact) ── */
+  .btn-primary,
+  .btn-submit,
+  .wlm-login-btn {
+    min-height: 42px;
     border-radius: 8px;
     transition: all 0.2s ease;
     -webkit-user-select: none;
@@ -65,17 +52,12 @@
     opacity: 0.9;
   }
 
-  /* ── Touch-friendly form inputs ── */
-  input, 
+  /* ── Touch-friendly form inputs (preserve custom component padding/widths) ── */
+  input:not([type="checkbox"]):not([type="radio"]):not(.search-bar):not(.wl-search):not(.cp-search):not(.fp-search):not(.ff-search):not(.ap-dd-search), 
   select, 
   textarea {
-    min-height: 44px;
+    min-height: 38px;
     font-size: 16px; /* Prevents zoom on iOS */
-    padding: 12px 14px;
-    border-radius: 8px;
-    border: 1px solid #ddd;
-    width: 100%;
-    box-sizing: border-box;
   }
 
   input:focus,
@@ -157,19 +139,11 @@
     font-weight: 600;
   }
 
-  /* ── Mobile table scrolling ── */
+  /* ── Mobile table scrolling (keep native table display so rowSpan/sticky columns work) ── */
   .table-wrapper,
-  table {
+  .table-container {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-  }
-
-  table {
-    display: block;
-    width: 100%;
-    overflow-x: auto;
-    border-collapse: separate;
-    border-spacing: 0;
   }
 
   /* ── Navigation ── */
@@ -197,21 +171,19 @@
     gap: 4px;
   }
 
-  /* ── Modal improvements ── */
-  .modal,
+  /* ── Dialog bottom-sheet only for explicit .dialog class (avoid .modal-overlay collision) ── */
   .dialog {
     width: 100% !important;
     max-width: 100% !important;
-    max-height: 90vh;
+    max-height: 90dvh;
     margin: 0;
     border-radius: 12px 12px 0 0;
     bottom: 0;
     top: auto;
   }
 
-  .modal-content,
   .dialog-content {
-    max-height: calc(100vh - 60px);
+    max-height: calc(100dvh - 60px);
     overflow-y: auto;
   }
 
@@ -230,10 +202,8 @@
     font-size: 14px;
   }
 
-  /* ── Alert/Toast improvements ── */
-  .alert,
-  .toast,
-  .notification {
+  /* ── Alert improvements (avoid breaking Toast.css fixed bottom container) ── */
+  .alert {
     padding: 12px 14px;
     margin: 8px 0;
     border-radius: 8px;
@@ -242,13 +212,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-
-  /* ── Icon sizing ── */
-  svg,
-  .icon {
-    width: 20px;
-    height: 20px;
   }
 
   .icon-lg {
@@ -383,11 +346,10 @@
     padding: 16px;
   }
 
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
-  textarea,
-  button {
-    font-size: 15px;
+  textarea {
+    font-size: 16px;
   }
 
   /* ── Show sidebar toggle ── */
@@ -414,22 +376,16 @@
     padding: 16px;
   }
 
-  /* ── Relaxed button sizing ── */
-  button,
+  /* ── Relaxed primary button sizing ── */
   .btn {
     min-height: 42px;
     padding: 10px 18px;
   }
 
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     min-height: 42px;
-  }
-
-  /* ── Show more content horizontally ── */
-  .flex-wrap {
-    flex-wrap: nowrap;
   }
 }
 
@@ -441,41 +397,6 @@
   /* ── Mobile-optimized layout ── */
   .container-mobile {
     padding: 12px;
-  }
-
-  .sidebar {
-    position: fixed;
-    left: -100%;
-    top: 0;
-    width: 80%;
-    height: 100%;
-    background: white;
-    z-index: 999;
-    transition: left 0.3s ease;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .sidebar.active {
-    left: 0;
-  }
-
-  .sidebar-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 998;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-  }
-
-  .sidebar.active ~ .sidebar-overlay {
-    opacity: 1;
-    pointer-events: auto;
   }
 
   /* ── Hide horizontal scroll on tables ── */
@@ -560,181 +481,24 @@
     height: 20px;
     cursor: pointer;
   }
-
-  label {
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px;
-  }
-
-  /* ── Tooltip adjustments ── */
-  .tooltip,
-  [data-tooltip] {
-    font-size: 12px;
-  }
-
-  /* ── Reduce animation for low-end devices ── */
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
 }
-
-/* ═══════════════════════════════════════════════════════════════ */
-/* SPECIFIC Component Mobile Improvements                         */
-/* ═══════════════════════════════════════════════════════════════ */
-
-/* ── Mobile-optimized cards ── */
-@media (max-width: 767px) {
-  .card-horizontal {
-    flex-direction: column;
-  }
-
-  .card-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .card-2col {
-    grid-template-columns: 1fr;
-  }
-
-  .card-3col {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ── Mobile-optimized lists ── */
-@media (max-width: 767px) {
-  .list-group-item {
-    padding: 12px 14px;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid #eee;
-  }
-
-  .list-group-item-text {
-    flex: 1;
-  }
-
-  .list-group-item-action {
-    padding-right: 40px;
-    position: relative;
-  }
-
-  .list-group-item-action::after {
-    content: '›';
-    position: absolute;
-    right: 12px;
-    font-size: 20px;
-    color: #ccc;
-  }
-}
-
-/* ── Mobile-optimized tabs ── */
-@media (max-width: 767px) {
-  .tab-nav {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    gap: 0;
-  }
-
-  .tab-button {
-    min-width: 80px;
-    padding: 12px 10px;
-    min-height: 44px;
-    white-space: nowrap;
-  }
-
-  .tab-content {
-    padding: 12px;
-  }
-}
-
-/* ── Mobile-optimized breadcrumbs ── */
-@media (max-width: 767px) {
-  .breadcrumb {
-    font-size: 12px;
-    gap: 4px;
-  }
-
-  .breadcrumb-item {
-    padding: 4px 6px;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════════════ */
-/* Utility Classes for Mobile                                     */
-/* ═══════════════════════════════════════════════════════════════ */
-
-/* Hide on mobile */
-@media (max-width: 767px) {
-  .d-none-mobile { display: none !important; }
-  .d-inline-mobile { display: inline !important; }
-}
-
-/* Show on mobile only */
-@media (min-width: 768px) {
-  .d-only-mobile { display: none !important; }
-}
-
-/* Mobile text utilities */
-@media (max-width: 767px) {
-  .text-center-mobile { text-align: center; }
-  .text-left-mobile { text-align: left; }
-  .text-right-mobile { text-align: right; }
-  .text-truncate-mobile { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .text-break-mobile { word-break: break-word; }
-}
-
-/* Mobile spacing utilities */
-@media (max-width: 767px) {
-  .mx-auto-mobile { margin-left: auto; margin-right: auto; }
-  .p-mobile { padding: 12px; }
-  .p-x-mobile { padding-left: 12px; padding-right: 12px; }
-  .p-y-mobile { padding-top: 12px; padding-bottom: 12px; }
-}
-
-/* ═══════════════════════════════════════════════════════════════ */
-/* iOS-specific fixes                                             */
-/* ═══════════════════════════════════════════════════════════════ */
 
 @supports (-webkit-touch-callout: none) {
-  /* iOS Safari specific fixes */
-  input,
+  /* iOS Safari specific zoom & checkbox fixes without padding body or breaking border-radius */
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
-  textarea,
-  button {
-    font-size: 16px; /* Prevents zoom */
-    -webkit-appearance: none; /* Remove default styling */
-    -webkit-border-radius: 0; /* Remove border radius */
+  textarea {
+    font-size: 16px;
   }
 
   input[type="checkbox"],
   input[type="radio"] {
     -webkit-appearance: checkbox;
-    -webkit-border-radius: 3px;
+    border-radius: 3px;
   }
 
   body {
-    -webkit-user-select: none;
     -webkit-user-select: text;
-  }
-
-  /* Safe area for notched phones */
-  body {
-    padding-top: max(12px, env(safe-area-inset-top));
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
 

@@ -6,6 +6,8 @@
   left: 0;
   width: 100%;
   height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
   background: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
@@ -27,7 +29,7 @@
   background: white;
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   animation: slideUp 0.3s ease-out;
 }
@@ -44,12 +46,12 @@
 }
 
 .ofm-modal {
-  width: 90%;
+  width: 100%;
   max-width: 700px;
 }
 
 .ofm-detail-modal {
-  width: 90%;
+  width: 100%;
   max-width: 900px;
 }
 
@@ -488,7 +490,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
 }
 
@@ -575,6 +578,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
   padding-bottom: 12px;
@@ -849,5 +853,10 @@
 
   .ofm-stat-value {
     order: 1;
+  }
+
+  .modal-content input,
+  .modal-content select {
+    font-size: 16px;
   }
 }

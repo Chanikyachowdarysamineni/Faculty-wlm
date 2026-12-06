@@ -29,8 +29,8 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.ap-topbar-left  { display: flex; align-items: center; gap: 12px; }
-.ap-topbar-right { display: flex; align-items: center; gap: 10px; }
+.ap-topbar-left  { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
+.ap-topbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 
 .ap-sync-meta {
   font-size: 12px;
@@ -88,6 +88,7 @@
 /* ── Program tabs ──────────────────────────────────────────────────────────── */
 .ap-prog-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -222,6 +223,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -242,7 +244,10 @@
 
 /* ── Grid wrap ─────────────────────────────────────────────────────────────── */
 .ap-grid-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: 75dvh;
+  max-width: 100%;
   border-radius: 10px;
   box-shadow: 0 2px 14px rgba(0,0,0,.09);
 }
@@ -268,17 +273,25 @@
   background: #9b1239;
 }
 .ap-th {
-  color: #000;
+  color: #ffffff;
   font-weight: 700;
   padding: 11px 10px;
   border: 1.5px solid #7f1d1d;
   text-align: center;
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #9b1239;
 }
 .ap-th-course {
   text-align: left;
   min-width: 200px;
   padding-left: 14px;
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  background: #9b1239;
 }
 .ap-th-type  { min-width: 80px; }
 .ap-th-row   { min-width: 72px; }
@@ -326,6 +339,9 @@
   vertical-align: middle;
   padding: 10px 12px;
   min-width: 200px;
+  position: sticky;
+  left: 0;
+  z-index: 2;
 }
 .ap-course-code {
   font-size: 11px;
@@ -517,6 +533,13 @@
   max-width: 320px;
   overflow: hidden;
 }
+.ap-dropdown-right {
+  left: auto;
+  right: 0;
+}
+.ap-dd-close-mobile {
+  display: none;
+}
 .ap-dd-search {
   display: block;
   width: 100%;
@@ -609,6 +632,79 @@
   .ap-section-bar,
   .ap-legend,
   .ap-autofill-notice { display: none; }
-  .ap-grid-wrap { box-shadow: none; }
+  .ap-grid-wrap { box-shadow: none; max-height: none; overflow: visible; }
   .ap-table { font-size: 10px; }
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .ap-wrapper { padding: 16px 0 48px; }
+  .ap-content { padding: 0 16px; }
+  .ap-grid-wrap { max-height: 70dvh; }
+}
+
+@media (max-width: 767px) {
+  .ap-wrapper { padding: 10px 0 32px; }
+  .ap-content { padding: 0 10px; }
+  .ap-topbar { gap: 8px; margin-bottom: 10px; }
+  .ap-heading { font-size: 16.5px; }
+  .ap-sync-meta { font-size: 10.5px; padding: 3px 8px; }
+  .ap-topbar-right { width: 100%; gap: 6px; }
+  .ap-btn { width: auto; flex: 0 1 auto; padding: 5px 10px; font-size: 11.5px; min-height: 32px; }
+  .ap-prog-tab { padding: 6px 12px; font-size: 12px; }
+  .ap-year-tab { padding: 5px 10px; font-size: 11.5px; }
+  .ap-section-bar { padding: 7px 10px; gap: 6px; }
+  .ap-th-course,
+  .ap-td-course { min-width: 145px; max-width: 165px; padding: 8px; }
+  .ap-course-name { font-size: 11.5px; }
+  .ap-cell-display { min-height: 36px; }
+  .ap-dropdown,
+  .ap-dropdown-right {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 14px;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    max-height: 62dvh;
+    z-index: 600;
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.35);
+    display: flex;
+    flex-direction: column;
+  }
+  .ap-dd-close-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #eef2ff;
+    border-bottom: 1px solid #c7d2fe;
+    font-size: 12px;
+    font-weight: 700;
+    color: #3730a3;
+  }
+  .ap-dd-close-mobile button {
+    border: none;
+    background: #fff;
+    color: #334155;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .ap-dd-search { font-size: 16px; padding: 10px 12px; }
+  .ap-dd-list { max-height: 44dvh; flex: 1; }
+  .ap-dd-item { padding: 10px 12px; min-height: 42px; }
+  .ap-toast,
+  .ap-saving-indicator {
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
+    transform: none;
+    text-align: center;
+  }
 }

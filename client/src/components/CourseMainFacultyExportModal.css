@@ -6,16 +6,17 @@
   left: 0;
   right: 0;
   bottom: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh;
   background-color: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 99999;
-  padding: 16px;
+  padding: 12px;
   box-sizing: border-box;
+  overflow-y: auto;
 }
 
 .cmf-modal-card {
@@ -23,6 +24,7 @@
   border-radius: 14px;
   width: 100%;
   max-width: 580px;
+  max-height: 90dvh;
   box-shadow: 0 20px 40px -8px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05);
   overflow: hidden;
   display: flex;
@@ -109,6 +111,9 @@
   flex-direction: column;
   gap: 20px;
   background: #f8fafc;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .cmf-filter-grid {
@@ -235,6 +240,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -302,6 +308,30 @@
 @keyframes cmfSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .cmf-modal-header,
+  .cmf-modal-body,
+  .cmf-modal-footer {
+    padding: 14px 16px;
+  }
+  .cmf-filter-grid {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 12px;
+  }
+  .cmf-filter-grid .cmf-col-full {
+    grid-column: span 1;
+  }
+  .cmf-select {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  .cmf-btn {
+    flex: 1 1 130px;
+    justify-content: center;
   }
 }
 

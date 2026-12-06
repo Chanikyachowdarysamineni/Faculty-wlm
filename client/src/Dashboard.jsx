@@ -238,7 +238,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
   const resolvedInitialTab = initialTab || urlTab || 'dashboard';
   const [activeNav, setActiveNav] = useState(resolvedInitialTab);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
   const [dashMode, setDashModeState] = useState(() => {
     try {
       const saved = sessionStorage.getItem('wlm_dash_mode');
@@ -275,8 +275,22 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
   const handleNavClick = (tabKey) => {
     setActiveNav(tabKey);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
     navigate(initialTab ? `/${tabKey}` : `/?tab=${tabKey}`, { replace: false });
   };
+
+  // Close mobile/tablet drawer on Escape key
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && typeof window !== 'undefined' && window.innerWidth < 1024 && sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
 
   // Helper to format session time
   const formatSessionTime = (seconds) => {
@@ -1238,15 +1252,23 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
       {/* Top bar */}
       <header className="dash-topbar">
         <button
-          className="sidebar-toggle-btn"
+          type="button"
+          className={`sidebar-toggle-btn${sidebarOpen ? ' is-open' : ''}`}
           onClick={() => setSidebarOpen(p => !p)}
-          title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          aria-expanded={sidebarOpen}
+          aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+          title={sidebarOpen ? 'Close / collapse menu' : 'Open / expand menu'}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+          <svg className="sb-icon-menu" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="3" y1="6" x2="21" y2="6" />
             <line x1="3" y1="12" x2="21" y2="12" />
             <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg className="sb-icon-close" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
 
@@ -1270,11 +1292,12 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
         <div className="dash-topbar-right">
 
-          <div className="dash-semester-toggle" style={{ display: 'flex', alignItems: 'center', marginRight: '16px', background: 'rgba(255,255,255,0.1)', padding: '2px', borderRadius: '8px' }}>
+          <div className="dash-semester-toggle">
             <select
+              aria-label="Academic Year"
               value={selectedAcademicYearId}
               onChange={(e) => changeAcademicPeriod(e.target.value, selectedSemester)}
-              style={{ background: 'transparent', color: '#fff', border: 'none', outline: 'none', cursor: 'pointer', padding: '6px 10px', fontSize: '14px', fontWeight: '500' }}
+              className="dash-period-select"
             >
               {academicYears.length > 0 ? academicYears.map(y => (
                 <option key={y.id || y._id} value={y.id || y._id} style={{ color: '#000' }}>{y.name}</option>
@@ -1282,7 +1305,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
             </select>
           </div>
 
-          <div className="dash-semester-toggle" style={{ display: 'flex', alignItems: 'center', marginRight: '16px', background: 'rgba(255,255,255,0.1)', padding: '2px', borderRadius: '8px' }}>
+          <div className="dash-semester-toggle">
             {(academicYears.find(y => String(y.id || y._id) === String(selectedAcademicYearId))?.semesters || ['ODD', 'EVEN']).map(sem => {
               const semType = typeof sem === 'string' ? sem : sem.semesterType;
               return (
@@ -1321,7 +1344,19 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
       <div className="dash-layout">
         {/* Sidebar */}
-        <aside className={`dash-sidebar${sidebarOpen ? '' : ' collapsed'}`}>
+        <aside className={`dash-sidebar${sidebarOpen ? ' open' : ' collapsed'}`}>
+          <div className="sidebar-drawer-header">
+            <span className="sidebar-drawer-title">{isAdmin ? 'Admin Menu' : 'Faculty Menu'}</span>
+            <button
+              type="button"
+              className="sidebar-close-btn"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close navigation menu"
+              title="Close menu"
+            >
+              ✕
+            </button>
+          </div>
           <nav className="sidebar-nav">
             {visibleNav.map((item) => (
               <button
@@ -1357,10 +1392,10 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
         </aside>
 
         {/* Mobile overlay — closes sidebar when tapping outside */}
-        {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+        {sidebarOpen && <div className="sidebar-overlay open" onClick={() => setSidebarOpen(false)} />}
 
         {/* Page content */}
-        <div className="dash-page">
+        <div className={`dash-page${sidebarOpen ? ' drawer-open' : ''}`}>
 
           {activeNav === 'faculty' ? <FacultyPage isAdmin={isAdmin} /> :
             activeNav === 'courses' ? <CoursesPage isAdmin={isAdmin} /> :
@@ -1396,7 +1431,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                           ) : activeNav === 'admin-management' && isAdmin ? (
                             <AdminManagement user={user} />
                           ) : activeNav === 'designations' && isAdmin ? (
-                            <div style={{ background: '#fff', color: '#1e293b', padding: '24px', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', maxWidth: '800px', margin: '0 auto' }}>
+                            <div style={{ background: '#fff', color: '#1e293b', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', maxWidth: '800px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
                               <h2 style={{ marginTop: 0, marginBottom: '20px', color: '#1e293b' }}>Manage Designations</h2>
                               <DesignationManagementModal onClose={() => { }} isStandalone={true} />
                             </div>
@@ -1630,7 +1665,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                     </button>
                                   </div>
 
-                                  <div className="dash-cards" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+                                  <div className="dash-cards" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' }}>
                                     {analytics.loading ? (
                                       [1, 2, 3, 4, 5].map(n => (
                                         <div key={n} className="dash-card" style={{ padding: '24px 20px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', minHeight: '140px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
@@ -1683,7 +1718,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                             }}
                                             title={`Click to view faculty details for ${desigName}`}
                                           >
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                                               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                 <div className="dash-card-icon" style={{ background: styling.bg, color: styling.color, width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1781,10 +1816,10 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                 if (!activeList) return null;
 
                                 return (
-                                  <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', marginBottom: '24px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `2px solid ${activeList.color}`, paddingBottom: '12px', marginBottom: '16px' }}>
+                                  <div style={{ background: '#fff', padding: 'clamp(14px, 2.5vw, 20px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', marginBottom: '24px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderBottom: `2px solid ${activeList.color}`, paddingBottom: '12px', marginBottom: '16px' }}>
                                       <h3 style={{ margin: 0, color: activeList.color }}>{activeList.title} ({activeList.data.length})</h3>
-                                      <button onClick={() => setExpandedCard(null)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#6b7280' }}>×</button>
+                                      <button onClick={() => setExpandedCard(null)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#6b7280', minWidth: '34px', minHeight: '34px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
                                     </div>
                                     {activeList.data.length === 0 ? (
                                       <p style={{ color: '#6b7280', fontStyle: 'italic' }}>No records found in this category.</p>

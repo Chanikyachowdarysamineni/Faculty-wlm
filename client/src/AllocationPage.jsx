@@ -75,8 +75,9 @@ const CellPicker = ({
   workloads = [],
   yearKey = ''
 }) => {
-  const [open,   setOpen]   = useState(false);
-  const [search, setSearch] = useState('');
+  const [open,       setOpen]       = useState(false);
+  const [search,     setSearch]     = useState('');
+  const [alignRight, setAlignRight] = useState(false);
   const wrapRef = useRef(null);
 
   // RULE 1: R1 across L, T, and P is locked if Main Faculty is assigned in Workload
@@ -97,14 +98,30 @@ const CellPicker = ({
 
   useEffect(() => {
     if (!open) return;
+    if (wrapRef.current) {
+      const rect = wrapRef.current.getBoundingClientRect();
+      setAlignRight(rect.left + 320 > window.innerWidth - 12);
+    }
     const close = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
         setOpen(false);
         setSearch('');
       }
     };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setSearch('');
+      }
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   const filtered = useMemo(() =>
@@ -192,7 +209,11 @@ const CellPicker = ({
       </div>
 
       {open && (
-        <div className="ap-dropdown">
+        <div className={`ap-dropdown${alignRight ? ' ap-dropdown-right' : ''}`}>
+          <div className="ap-dd-close-mobile">
+            <span>Select Faculty ({section})</span>
+            <button type="button" onClick={() => { setOpen(false); setSearch(''); }}>Close ✕</button>
+          </div>
           <input
             autoFocus
             className="ap-dd-search"
@@ -203,7 +224,7 @@ const CellPicker = ({
           <div className="ap-dd-list">
             <div
               className="ap-dd-item ap-dd-clear"
-              onMouseDown={() => { onSelect(''); setOpen(false); setSearch(''); }}
+              onClick={() => { onSelect(''); setOpen(false); setSearch(''); }}
             >
               ✕ Clear
             </div>
@@ -211,7 +232,7 @@ const CellPicker = ({
               <div
                 key={f.empId}
                 className={`ap-dd-item${f.empId === empId ? ' ap-dd-selected' : ''}`}
-                onMouseDown={() => { onSelect(f.empId); setOpen(false); setSearch(''); }}
+                onClick={() => { onSelect(f.empId); setOpen(false); setSearch(''); }}
                 title={`${f.name} | ${f.empId} | ${f.designation || 'Faculty'}`}
               >
                 <span className="ap-dd-name">{f.name}</span>

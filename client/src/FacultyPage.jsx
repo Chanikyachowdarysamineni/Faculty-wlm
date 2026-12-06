@@ -584,7 +584,7 @@ const FacultyPage = () => {
           </button>
 
           {!isDragMode && (
-            <button className="fp-btn fp-btn-reorder" onClick={autoSortByDesignation} title="Auto-sort list by designation priority" style={{ marginLeft: '10px' }}>
+            <button className="fp-btn fp-btn-reorder" onClick={autoSortByDesignation} title="Auto-sort list by designation priority">
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
                 fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" />
@@ -604,7 +604,7 @@ const FacultyPage = () => {
                 </svg>
                 Export Workload
               </button>
-              <button className="fp-btn fp-btn-export" onClick={exportFacultyDetailsCSV} style={{ marginLeft: '10px' }}>
+              <button className="fp-btn fp-btn-export" onClick={exportFacultyDetailsCSV}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
                   fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -617,11 +617,11 @@ const FacultyPage = () => {
 
           {isAdmin && (
             <>
-              <button className="fp-btn fp-btn-reorder" onClick={toggleRestoreMode} style={{ marginLeft: '10px' }}>
+              <button className="fp-btn fp-btn-reorder" onClick={toggleRestoreMode}>
                 {restoreMode ? 'Exit Restore Mode' : 'View Deleted'}
               </button>
               <input type="file" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileChange} />
-              <button className="fp-btn fp-btn-export" onClick={() => fileInputRef.current?.click()} style={{ marginLeft: '10px' }}>
+              <button className="fp-btn fp-btn-export" onClick={() => fileInputRef.current?.click()}>
                 Import CSV
               </button>
             </>
@@ -663,8 +663,8 @@ const FacultyPage = () => {
             <tr>
               {isDragMode && <th className="fp-th-grip" title="Drag to reorder">⠿</th>}
               <th>S.No.</th>
-              <th>Emp ID</th>
-              <th>Name of the Faculty</th>
+              <th className="fp-th-empid">Emp ID</th>
+              <th className="fp-th-name">Name of the Faculty</th>
               <th>Designation</th>
               <th>Mobile</th>
               <th>Email</th>

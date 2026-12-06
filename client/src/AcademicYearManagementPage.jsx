@@ -143,9 +143,9 @@ const AcademicYearManagementPage = () => {
   if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
 
   return (
-    <div className="card" style={{ padding: '20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h2 style={{ color: '#000000' }}>Academic Year Management</h2>
+    <div className="card" style={{ padding: 'clamp(14px, 2.5vw, 22px)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+        <h2 style={{ color: '#000000', margin: 0 }}>Academic Year Management</h2>
         <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
           {showAddForm ? 'Cancel' : '+ Add New Year'}
         </button>
@@ -153,18 +153,18 @@ const AcademicYearManagementPage = () => {
       
       {showAddForm && (
         <form onSubmit={handleAdd} style={{ marginBottom: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
-            <div>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Name (e.g. 2027-2028)</label>
-              <input type="text" className="form-input" required value={newYear.name} onChange={e => setNewYear({...newYear, name: e.target.value})} placeholder="YYYY-YYYY" />
+              <input type="text" className="form-input" required value={newYear.name} onChange={e => setNewYear({...newYear, name: e.target.value})} placeholder="YYYY-YYYY" style={{ width: '100%' }} />
             </div>
-            <div>
+            <div style={{ flex: '1 1 150px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Start Date</label>
-              <input type="date" className="form-input" required value={newYear.startDate} onChange={e => setNewYear({...newYear, startDate: e.target.value})} />
+              <input type="date" className="form-input" required value={newYear.startDate} onChange={e => setNewYear({...newYear, startDate: e.target.value})} style={{ width: '100%' }} />
             </div>
-            <div>
+            <div style={{ flex: '1 1 150px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>End Date</label>
-              <input type="date" className="form-input" required value={newYear.endDate} onChange={e => setNewYear({...newYear, endDate: e.target.value})} />
+              <input type="date" className="form-input" required value={newYear.endDate} onChange={e => setNewYear({...newYear, endDate: e.target.value})} style={{ width: '100%' }} />
             </div>
             <button type="submit" className="btn btn-success">Save</button>
           </div>
@@ -187,18 +187,18 @@ const AcademicYearManagementPage = () => {
             {years.map(y => editingId === y._id ? (
               <tr key={`edit-${y._id}`}>
                 <td colSpan="6" style={{ padding: '15px', background: '#f8fafc' }}>
-                  <form onSubmit={handleUpdate} style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
-                    <div>
+                  <form onSubmit={handleUpdate} style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                    <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                       <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Name</label>
-                      <input type="text" className="form-input" required value={editYear.name} onChange={e => setEditYear({...editYear, name: e.target.value})} />
+                      <input type="text" className="form-input" required value={editYear.name} onChange={e => setEditYear({...editYear, name: e.target.value})} style={{ width: '100%' }} />
                     </div>
-                    <div>
+                    <div style={{ flex: '1 1 140px', minWidth: 0 }}>
                       <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Start Date</label>
-                      <input type="date" className="form-input" required value={editYear.startDate} onChange={e => setEditYear({...editYear, startDate: e.target.value})} />
+                      <input type="date" className="form-input" required value={editYear.startDate} onChange={e => setEditYear({...editYear, startDate: e.target.value})} style={{ width: '100%' }} />
                     </div>
-                    <div>
+                    <div style={{ flex: '1 1 140px', minWidth: 0 }}>
                       <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>End Date</label>
-                      <input type="date" className="form-input" required value={editYear.endDate} onChange={e => setEditYear({...editYear, endDate: e.target.value})} />
+                      <input type="date" className="form-input" required value={editYear.endDate} onChange={e => setEditYear({...editYear, endDate: e.target.value})} style={{ width: '100%' }} />
                     </div>
                     <button type="submit" className="btn btn-success">Save</button>
                     <button type="button" className="btn btn-outline" onClick={() => setEditingId(null)}>Cancel</button>
@@ -221,7 +221,7 @@ const AcademicYearManagementPage = () => {
                 <td style={{ color: '#475569' }}>{new Date(y.startDate).toLocaleDateString()}</td>
                 <td style={{ color: '#475569' }}>{new Date(y.endDate).toLocaleDateString()}</td>
                 <td>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     {!y.isCurrent && (
                       <button className="btn btn-sm btn-outline" onClick={() => handleSetCurrent(y._id)}>
                         Set Current

@@ -22,3 +22,28 @@ textarea[aria-invalid="true"] {
 .ff-form-group {
   margin-bottom: 1rem;
 }
+
+@media (max-width: 767px) {
+  .ff-form-group {
+    margin-bottom: 0.85rem;
+  }
+
+  .ff-form-group input,
+  .ff-form-group select,
+  .ff-form-group textarea {
+    font-size: 16px;
+    min-height: 42px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ff-field-error {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 479px) {
+  .ff-form-group {
+    margin-bottom: 0.75rem;
+  }
+}

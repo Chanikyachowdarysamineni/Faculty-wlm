@@ -100,3 +100,24 @@
     width: 100%;
   }
 }
+
+@media (max-width: 479px) {
+  .page-header {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .page-header-title {
+    font-size: 18px;
+  }
+
+  .page-header-right {
+    gap: 8px;
+  }
+
+  .page-header-right button {
+    flex: 1 1 auto;
+    min-height: 40px;
+    justify-content: center;
+  }
+}

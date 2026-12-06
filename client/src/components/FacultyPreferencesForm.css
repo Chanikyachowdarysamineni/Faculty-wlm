@@ -420,13 +420,30 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   MOBILE RESPONSIVE
+   RESPONSIVE BREAKPOINTS
 ═══════════════════════════════════════════════════════════════════ */
 
-@media (max-width: 640px) {
+@media (max-width: 1023px) {
   .fpf-container {
-    padding: 16px;
-    border-radius: 8px;
+    max-width: 100%;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .fpf-container {
+    padding: 16px 14px;
+    border-radius: 10px;
+  }
+
+  .fpf-emp-id {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .fpf-controls {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .fpf-section-header {
@@ -446,12 +463,19 @@
     text-align: right;
   }
 
+  .fpf-textarea {
+    font-size: 16px;
+  }
+
   .fpf-actions {
     flex-direction: column;
+    gap: 10px;
   }
 
   .fpf-btn {
     width: 100%;
+    min-height: 44px;
+    justify-content: center;
   }
 
   .fpf-status {
@@ -466,6 +490,20 @@
 
   .fpf-course-list {
     max-height: 300px;
+  }
+}
+
+@media (max-width: 479px) {
+  .fpf-container {
+    padding: 14px 12px;
+  }
+
+  .fpf-title {
+    font-size: 17px;
+  }
+
+  .fpf-course-code {
+    min-width: auto;
   }
 }
 
