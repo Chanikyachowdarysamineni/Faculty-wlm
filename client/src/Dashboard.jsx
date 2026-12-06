@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
+import MobileBottomNav from './components/MobileBottomNav';
 import FacultyPage from './FacultyPage';
 import CoursesPage from './CoursesPage';
 import SectionManagementPage from './SectionManagementPage';
@@ -834,6 +835,44 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
     (!selectedAcademicYear || !s.academicYear || s.academicYear === selectedAcademicYear)
   );
 
+  const MOBILE_SHORT_LABELS = {
+    'dashboard': 'Home',
+    'academic-years': 'Years',
+    'faculty': 'Faculty',
+    'courses': 'Courses',
+    'sections': 'Sections',
+    'workload': 'Workload',
+    'allocation': 'Allocate',
+    'facultyform': 'Form',
+    'designations': 'Roles',
+    'admin-management': 'Admins',
+    'myworkload': 'My Load',
+    'mysubmissions': 'Submitted',
+  };
+
+  const orderedDockNav = [
+    ...visibleNav.filter(item => item.key === 'dashboard'),
+    ...visibleNav.filter(item => item.key !== 'dashboard'),
+  ];
+
+  const mobileDockItems = [
+    ...orderedDockNav.map(item => ({
+      key: item.key,
+      label: item.label,
+      mobileLabel: MOBILE_SHORT_LABELS[item.key] || item.label,
+      fullLabel: item.label,
+      icon: item.icon,
+      hasDot: item.key === 'mysubmissions' && !!mySubmission,
+    })),
+    {
+      key: 'profile',
+      label: 'Profile',
+      mobileLabel: 'Profile',
+      fullLabel: 'Profile',
+      isProfile: true,
+    },
+  ];
+
   const liveFaculty = isAdmin ? dashboardData.faculty : masterData.faculty;
   const liveCourses = isAdmin ? dashboardData.courses : masterData.courses;
 
@@ -1281,7 +1320,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                 ? <span className="dash-role-badge dash-role-admin">
                   Admin
                   {user?.canAccessAdmin && (
-                    <span style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>(dual-access)</span>
+                    <span className="dash-dual-note" style={{ marginLeft: 6, fontWeight: 400, opacity: 0.75 }}>(dual-access)</span>
                   )}
                 </span>
                 : <span className="dash-role-badge dash-role-faculty">Faculty &middot; {user?.id || user?.empId || ''}</span>
@@ -1611,7 +1650,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                   </div>
 
                                   {/* Category Tabs */}
-                                  <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '18px', flexWrap: 'wrap' }}>
+                                  <div className="dash-desig-tabs" style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '18px', flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
                                       onClick={() => setDesigTab('ALL')}
@@ -1665,7 +1704,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                     </button>
                                   </div>
 
-                                  <div className="dash-cards" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' }}>
+                                  <div className="dash-cards dash-desig-grid">
                                     {analytics.loading ? (
                                       [1, 2, 3, 4, 5].map(n => (
                                         <div key={n} className="dash-card" style={{ padding: '24px 20px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', minHeight: '140px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
@@ -1688,7 +1727,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
                                         return (
                                           <div
-                                            className="dash-card"
+                                            className="dash-card dash-desig-card"
                                             key={desigId || desigName}
                                             style={{
                                               cursor: 'pointer',
@@ -1965,6 +2004,14 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
           </div>
         </div>
       )}
+
+      <MobileBottomNav
+        items={mobileDockItems}
+        activeKey={activeNav}
+        onSelect={(item) => handleNavClick(item.key)}
+        userName={user?.name}
+        profileBadgeDot={!!mySubmission || (isAdmin && (dashboardData.faculty?.some(f => f.status === 'Overloaded')))}
+      />
     </div>
   );
 };

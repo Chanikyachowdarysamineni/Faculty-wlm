@@ -478,36 +478,66 @@
 }
 
 @media (max-width: 768px) {
-  .smp-main { padding: 14px 0 40px; }
-  .smp-page-header { padding: 0 12px; }
-  .smp-content { padding: 0 12px; }
+  .smp-main { padding: 10px 0 32px; }
+  .smp-page-header { padding: 0 10px; margin-bottom: 10px; }
+  .smp-subheading { font-size: 12px; }
+  .smp-content { padding: 0 10px; gap: 10px; }
 
-  .smp-heading { font-size: 18px; }
-  .smp-prog-tabs { border-bottom: none; }
-  .smp-prog-tab { border-radius: 8px; border-bottom: 1.5px solid #e2e8f0; padding: 8px 14px; font-size: 12.5px; }
+  .smp-heading { font-size: 17px; }
+  .smp-prog-tabs { border-bottom: none; gap: 6px; }
+  .smp-prog-tab { border-radius: 7px; border-bottom: 1.5px solid #e2e8f0; padding: 5px 11px; font-size: 12px; min-height: 29px; }
   .smp-prog-tab.active { margin-bottom: 0; border-bottom-color: #c7d2fe; }
 
-  .smp-form { flex-direction: column; }
-  .smp-input { font-size: 16px; min-height: 42px; }
-  .smp-btn { justify-content: center; }
-  .smp-action-btn { min-width: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
-
-  .smp-year-info {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .smp-sections-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr));
-  }
+  .smp-year-tabs { gap: 5px; }
+  .smp-year-tab { padding: 4px 10px; font-size: 11.5px; border-width: 1.5px; min-height: 28px; }
 
   .smp-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
+  .smp-stat-item {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .smp-stat-label { font-size: 10px; }
+  .smp-stat-value { font-size: 15px; }
+
+  .smp-year-info {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .smp-info-label { font-size: 12.5px; }
+  .smp-info-count { font-size: 14px; }
+
+  .smp-add-section { padding: 10px 12px; border-radius: 10px; }
+  .smp-add-label { margin-bottom: 6px; font-size: 10.5px; }
+  .smp-form { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .smp-input { flex: 1 1 170px; font-size: 16px; min-height: 36px; padding: 6px 10px; }
+  .smp-btn { flex: 0 1 auto; justify-content: center; min-height: 36px; padding: 6px 14px; font-size: 12px; }
+
+  .smp-sections-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .smp-section-card { padding: 10px; border-radius: 9px; }
+  .smp-card-header { margin-bottom: 6px; }
+  .smp-section-name { font-size: 16px; }
+  .smp-action-btn { min-width: 28px; min-height: 28px; font-size: 13px; padding: 3px 5px; display: inline-flex; align-items: center; justify-content: center; }
 }
 
 @media (max-width: 480px) {
-  .smp-sections-grid { grid-template-columns: repeat(2, 1fr); }
-  .smp-stats { grid-template-columns: 1fr 1fr; }
+  .smp-sections-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+}
+
+@media (max-width: 359px) {
+  .smp-sections-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -163,8 +163,8 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
         {!isStandalone && <button className="dmm-close" onClick={onClose}>✕</button>}
       </div>
       
-      <form className="dmm-form" onSubmit={handleSave} style={{ flexWrap: 'wrap' }}>
-        <div style={{ flex: 2, minWidth: '180px', display: 'flex', flexDirection: 'column' }}>
+      <form className="dmm-form" onSubmit={handleSave}>
+        <div className="dmm-name-field">
           <input 
             type="text" 
             placeholder="Designation Name *" 
@@ -179,25 +179,27 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
           <FieldError error={nameError} />
         </div>
         <select
+          className="dmm-cat-select"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          style={{ flex: 2, minWidth: '220px' }}
           title="Workload eligibility rule for this designation"
         >
           <option value="FACULTY">Regular Faculty (Main, Supporting, R2-R4)</option>
           <option value="TA_INSTRUCTOR">TA / Instructor (R2, R3, R4 Only)</option>
         </select>
         <input 
+          className="dmm-order-input"
           type="number" 
           placeholder="Order (Optional)" 
           value={order} 
           onChange={(e) => setOrder(e.target.value)} 
-          style={{ width: '90px' }}
         />
-        <button type="submit" className="dmm-btn-save" disabled={isSaving}>
-          {isSaving ? 'Saving...' : (editId ? 'Update' : 'Add')}
-        </button>
-        {editId && <button type="button" className="dmm-btn-cancel" disabled={isSaving} onClick={handleCancel}>Cancel</button>}
+        <div className="dmm-btn-group">
+          <button type="submit" className="dmm-btn-save" disabled={isSaving}>
+            {isSaving ? 'Saving...' : (editId ? 'Update' : 'Add')}
+          </button>
+          {editId && <button type="button" className="dmm-btn-cancel" disabled={isSaving} onClick={handleCancel}>Cancel</button>}
+        </div>
       </form>
 
       <div className="dmm-list-wrap">

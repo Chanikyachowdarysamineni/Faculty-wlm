@@ -498,8 +498,8 @@ const CourseWiseWorkloadPage = () => {
               onChange={e => setSearch(e.target.value)} 
             />
           </div>
-          {/* Scroll controls for mouse users */}
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f1f5f9', padding: '3px 6px', borderRadius: '8px', border: '1px solid #cbd5e1', flexWrap: 'wrap' }}>
+          {/* Scroll controls for mouse users (desktop only) */}
+          <div className="cww-desktop-scroll-ctrl" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f1f5f9', padding: '3px 6px', borderRadius: '8px', border: '1px solid #cbd5e1', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', marginRight: '4px' }}>🖱️ Scroll:</span>
             <button
               type="button"

@@ -877,34 +877,209 @@
   .ff-filter-btn { width: 100%; }
 }
 @media (max-width: 767px) {
-  .ff-wrapper { padding: 10px 0 32px; }
-  .ff-topbar { padding: 0 10px; gap: 8px; margin-bottom: 14px; }
-  .ff-heading { font-size: 17px; }
+  .ff-wrapper { padding: 8px 0 32px; }
+  .ff-topbar {
+    padding: 0 10px;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .ff-topbar-left {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .ff-heading { font-size: 17px; margin-right: auto; }
   .ff-sync-pill,
-  .ff-status-pill { font-size: 11px; padding: 3px 9px; }
-  .ff-toggle-btn { width: auto; flex: 0 1 auto; padding: 5px 10px; font-size: 11.5px; min-height: 32px; }
+  .ff-status-pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    line-height: 1.3;
+  }
+  .ff-topbar-right {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .ff-toggle-btn {
+    width: auto !important;
+    flex: 1 1 calc(33.33% - 6px);
+    min-width: 0;
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 7px !important;
+    font-size: 11px !important;
+    min-height: 30px !important;
+    border-radius: 8px !important;
+    white-space: nowrap;
+  }
+  .ff-tab-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    background: #f1f5f9;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+  }
+  .ff-tab {
+    width: 100%;
+    justify-content: center;
+    padding: 6px 4px !important;
+    font-size: 11px !important;
+    min-height: 32px !important;
+    border-radius: 7px;
+    border: none !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    gap: 4px;
+    text-align: center;
+  }
+  .ff-tab:first-child { border-right: none; }
+  .ff-tab-badge { font-size: 9.5px; padding: 1px 5px; min-width: 16px; }
+
   .ff-form-panel, .ff-sub-panel { padding: 0 10px; }
-  .ff-id-row { grid-template-columns: 1fr; }
-  .ff-search { width: 100%; font-size: 16px; }
+  .ff-identity-banner {
+    padding: 12px;
+    gap: 10px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .ff-identity-avatar { width: 42px; height: 42px; font-size: 17px; }
+  .ff-identity-name { font-size: 14px; margin-bottom: 4px; }
+  .ff-identity-chip { padding: 2px 8px; font-size: 10.5px; }
+  .ff-identity-lock { width: 100%; justify-content: flex-end; font-size: 10.5px; }
+
+  .ff-banner { padding: 9px 11px; font-size: 12px; margin-bottom: 10px; border-radius: 9px; }
+  .ff-card { padding: 12px; border-radius: 12px; }
+  .ff-section-title { font-size: 11.5px; margin-bottom: 10px; padding-bottom: 7px; }
+  .ff-id-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ff-id-row > .ff-fg:first-child { grid-column: 1 / -1; }
+  .ff-fg label { font-size: 10px; }
   .ff-fg input,
   .ff-fg select,
-  .ff-other-input,
-  .ff-pref-select { font-size: 16px; min-height: 38px; }
-  .ff-pref-tag { width: auto; min-width: 60px; padding: 5px 8px; font-size: 11.5px; }
-  .ff-pref-select { min-width: 100%; flex: 1 1 100%; }
-  .ff-pref-clear { min-width: 30px; min-height: 30px; display: inline-flex; align-items: center; justify-content: center; }
-  .ff-filter-buttons { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .ff-filter-btn { width: auto; flex: 1 1 auto; padding: 6px 10px; font-size: 11.5px; min-height: 34px; }
-  .ff-topbar-left { gap: 6px; flex-wrap: wrap; }
-  .ff-topbar-right { gap: 6px; flex-wrap: wrap; width: 100%; }
-  .ff-tab-group { width: 100%; gap: 4px; padding: 3px; background: #f8fafc; }
-  .ff-tab { flex: 1 1 auto; justify-content: center; padding: 6px 10px; font-size: 11.5px; min-height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; }
-  .ff-card { padding: 14px 12px; border-radius: 10px; }
-  .ff-form-footer .ff-btn { flex: 1 1 120px; justify-content: center; min-height: 38px; }
-  .ff-sub-topbar { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .ff-faculty-search-input,
+  .ff-other-input {
+    font-size: 13.5px !important;
+    min-height: 36px !important;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .ff-faculty-search-input { padding-left: 30px; padding-right: 28px; }
+  .ff-search {
+    width: 100%;
+    font-size: 13.5px !important;
+    min-height: 36px !important;
+    padding: 6px 28px 6px 30px;
+    border-radius: 8px;
+  }
+
+  /* Compact native-card layout for each Preference 1..5 row */
+  .ff-prefs-list { gap: 8px; }
+  .ff-pref-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "tag meta clear"
+      "select select select"
+      "other other other";
+    align-items: center;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+  .ff-pref-tag {
+    grid-area: tag;
+    width: auto;
+    min-width: 50px;
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+  .ff-pref-meta {
+    grid-area: meta;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .ff-pref-badge { font-size: 10.5px; padding: 2px 7px; }
+  .ff-pref-ltpc { font-size: 10.5px; padding: 2px 6px; }
+  .ff-pref-clear {
+    grid-area: clear;
+    justify-self: end;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    padding: 2px 6px !important;
+  }
+  .ff-pref-select {
+    grid-area: select;
+    width: 100%;
+    min-width: 0;
+    font-size: 13.5px !important;
+    min-height: 36px !important;
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .ff-other-pref {
+    grid-area: other;
+    margin-top: 0;
+  }
+
+  .ff-form-footer { margin-top: 14px; padding-top: 12px; gap: 8px; }
+  .ff-form-footer .ff-btn {
+    flex: 1 1 110px;
+    justify-content: center;
+    min-height: 36px !important;
+    font-size: 12.5px !important;
+    padding: 7px 12px !important;
+    border-radius: 9px;
+  }
+
+  .ff-sub-topbar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ff-search-wrap { flex: 1 1 100%; }
+  .ff-filter-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    margin: 10px 0;
+  }
+  .ff-filter-btn {
+    width: 100%;
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+    min-height: 32px !important;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ff-export-btn { padding: 5px 10px !important; font-size: 11.5px !important; min-height: 29px !important; border-radius: 8px !important; }
   .ff-analysis-panel { padding: 0 10px 20px; }
-  .ff-analysis-controls-card { padding: 12px 14px; }
-  .ff-analysis-table-header { padding: 12px 14px; flex-wrap: wrap; gap: 8px; }
+  .ff-analysis-topbar { gap: 8px; margin-bottom: 12px; }
+  .ff-analysis-title { font-size: 16.5px; }
+  .ff-analysis-controls-card { padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; }
+  .ff-analysis-select { min-height: 36px !important; font-size: 13.5px !important; padding: 6px 10px; }
+  .ff-pref-btn { padding: 5px 9px !important; font-size: 11px !important; min-height: 28px !important; border-radius: 7px; }
+  .ff-analysis-table-header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+}
+
+@media (max-width: 479px) {
+  .ff-id-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ── Year Selector ── */
@@ -1223,9 +1398,34 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .ff-pref-cards-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .ff-pref-card {
+    padding: 10px;
+    border-radius: 10px;
+  }
+  .ff-pref-card-badge {
+    font-size: 9.5px;
+    margin-bottom: 3px;
+  }
+  .ff-pref-card-val {
+    font-size: 20px;
+  }
+  .ff-pref-card-lbl {
+    font-size: 11px;
+  }
+  .ff-pref-card-sub {
+    font-size: 9.5px;
+  }
+}
+
+@media (max-width: 479px) {
+  .ff-pref-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

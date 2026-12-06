@@ -286,7 +286,7 @@ canvas {
     --app-space-x: 10px;
     --app-space-y: 14px;
     --app-title-size: 16.5px;
-    --app-control-min-h: 34px;
+    --app-control-min-h: 30px;
   }
 
   .dash-cards {
@@ -341,9 +341,9 @@ canvas {
     width: auto;
     flex: 0 1 auto;
     justify-content: center;
-    padding: 6px 11px;
+    padding: 5px 10px;
     font-size: 11.5px;
-    min-height: 34px;
+    min-height: 30px;
   }
 
   .wl-topbar-right,
@@ -597,9 +597,9 @@ canvas {
   .efp-refresh {
     width: auto;
     flex: 0 1 auto;
-    padding: 5px 9px;
+    padding: 4px 9px;
     font-size: 11px;
-    min-height: 32px;
+    min-height: 28px;
   }
 
   .dash-site-name {

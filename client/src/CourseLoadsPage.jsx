@@ -412,7 +412,7 @@ const CourseLoadsPage = () => {
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="clp-export-bar" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="wl-btn wl-btn-export"
@@ -490,8 +490,8 @@ const CourseLoadsPage = () => {
             />
           </div>
 
-          {/* Mouse scroll buttons */}
-          <div className="clp-filter-group" style={{ justifyContent: 'flex-end' }}>
+          {/* Mouse scroll buttons (desktop only) */}
+          <div className="clp-filter-group clp-desktop-only" style={{ justifyContent: 'flex-end' }}>
             <label>🖱️ Table Scroll</label>
             <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
               <button
@@ -529,32 +529,6 @@ const CourseLoadsPage = () => {
             </div>
           </div>
 
-          {/* Export buttons */}
-          <div className="clp-filter-group" style={{ justifyContent: 'flex-end' }}>
-            <label>Export</label>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="wl-btn wl-btn-export"
-                onClick={() => handleExport('excel')}
-                disabled={flatCourses.length === 0}
-                title="Export Course Loads to Excel"
-                style={{ padding: '8px 14px', fontSize: '13px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: flatCourses.length === 0 ? 'not-allowed' : 'pointer' }}
-              >
-                ⬇ Export Excel
-              </button>
-              <button
-                type="button"
-                className="wl-btn"
-                onClick={() => handleExport('csv')}
-                disabled={flatCourses.length === 0}
-                title="Export Course Loads to CSV"
-                style={{ padding: '8px 12px', fontSize: '13px', fontWeight: 600, background: '#fff', color: '#1e293b', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: flatCourses.length === 0 ? 'not-allowed' : 'pointer' }}
-              >
-                CSV
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -572,7 +546,7 @@ const CourseLoadsPage = () => {
                 <strong>Completeness Summary: </strong>
                 {data.length} Program(s) | {data.reduce((acc, p) => acc + p.years.length, 0)} Year(s) | {flatCourses.length} Total Course(s) | {totals.totalAllocated} Allocated Section(s) | {totals.totalNotAllocated} Pending Section(s)
               </div>
-              <span style={{ fontSize: '12px', color: '#64748b' }}>💡 Tip: Click and drag table with mouse in any direction, or use mouse wheel with Shift</span>
+              <span className="clp-desktop-only" style={{ fontSize: '12px', color: '#64748b' }}>💡 Tip: Click and drag table with mouse in any direction, or use mouse wheel with Shift</span>
             </div>
             <div
               ref={tableContainerRef}

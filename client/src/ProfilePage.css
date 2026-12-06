@@ -604,17 +604,29 @@
 
 /* ── Responsive ────────────────────────────────────────── */
 @media (max-width: 767px) {
-  .pp-wrapper { padding: 14px 0 36px; }
-  .pp-hero { flex-wrap: wrap; padding: 20px 18px; gap: 16px; }
-  .pp-hero-stats { flex-direction: row; flex-wrap: wrap; border-left: none; border-top: 1px solid #e2e8f0; padding: 14px 0 0; width: 100%; gap: 16px; }
-  .pp-section { padding: 16px; border-radius: 12px; }
-  .pp-detail-grid { gap: 12px; }
-  .pp-detail-cell { padding: 12px 14px; }
-  .pp-input { font-size: 16px; min-height: 42px; }
+  .pp-wrapper { padding: 10px 0 32px; }
+  .pp-hero { flex-wrap: wrap; padding: 14px; gap: 12px; border-radius: 14px; margin-bottom: 14px; }
+  .pp-avatar { width: 56px; height: 56px; font-size: 1.25rem; }
+  .pp-name { font-size: 1.1rem; }
+  .pp-edit-btn { padding: 5px 12px; font-size: 12px; min-height: 30px; border-radius: 8px; }
+  .pp-hero-stats { flex-direction: row; flex-wrap: nowrap; justify-content: space-around; border-left: none; border-top: 1px solid #e2e8f0; padding: 10px 0 0; width: 100%; gap: 8px; }
+  .pp-hstat { min-width: 0; flex: 1; }
+  .pp-section { padding: 12px; border-radius: 12px; margin-bottom: 14px; }
+  .pp-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pp-detail-cell { padding: 9px 10px; border-radius: 9px; }
+  .pp-dc-label { font-size: 0.63rem; }
+  .pp-dc-val { font-size: 0.84rem; }
+  .pp-pref-card { padding: 10px 12px; gap: 10px; border-radius: 9px; }
+  .pp-pref-rank { width: 30px; height: 30px; font-size: 0.68rem; }
+  .pp-input { font-size: 14px; min-height: 38px; padding: 8px 10px; }
   .pp-modal-header,
   .pp-modal-body,
-  .pp-modal-footer { padding: 14px 16px; }
-  .pp-modal-close { min-width: 36px; min-height: 36px; }
+  .pp-modal-footer { padding: 12px 14px; }
+  .pp-modal-close { min-width: 34px; min-height: 34px; }
   .pp-btn-cancel,
-  .pp-btn-save { flex: 1 1 120px; text-align: center; }
+  .pp-btn-save { flex: 1 1 110px; text-align: center; padding: 7px 14px; min-height: 34px; font-size: 12.5px; }
+}
+
+@media (max-width: 400px) {
+  .pp-detail-grid { grid-template-columns: 1fr; }
 }

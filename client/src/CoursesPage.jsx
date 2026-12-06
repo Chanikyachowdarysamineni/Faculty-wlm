@@ -461,7 +461,7 @@ const CoursesPage = ({ isAdmin = true }) => {
           </div>
           {isAdmin && (
             <div className="cp-export-buttons">
-              <button className="cp-btn cp-export-csv" onClick={() => handleExport('csv')} title="Export filtered courses as CSV" style={{ marginRight: '5px' }}>CSV</button>
+              <button className="cp-btn cp-export-csv" onClick={() => handleExport('csv')} title="Export filtered courses as CSV">CSV</button>
               <button className="cp-btn cp-export-excel" onClick={() => handleExport('excel')} title="Export filtered courses as Excel">Excel</button>
             </div>
           )}

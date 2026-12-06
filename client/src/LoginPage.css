@@ -526,31 +526,56 @@ body {
 @media (max-width: 600px) {
   .wlm-wrapper {
     padding: 12px;
-    align-items: flex-start;
-    padding-top: max(16px, env(safe-area-inset-top, 16px));
+    align-items: center;
+    padding-top: max(14px, env(safe-area-inset-top, 14px));
+    padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
   }
 
   .wlm-card {
     flex-direction: column;
     max-width: 100%;
     min-height: auto;
+    border-radius: 18px;
+    overflow: hidden;
   }
 
   .wlm-left {
-    padding: 24px 16px 18px;
+    padding: 16px 16px 14px;
+    min-height: auto;
+  }
+
+  .wlm-left .shape {
+    display: none;
   }
 
   .wlm-logo-wrap {
-    width: clamp(100px, 32vw, 140px);
-    height: clamp(100px, 32vw, 140px);
+    width: clamp(74px, 22vw, 96px);
+    height: clamp(74px, 22vw, 96px);
   }
 
   .wlm-right {
-    padding: 20px 16px 28px;
+    padding: 18px 16px 22px;
   }
 
   .wlm-title {
-    font-size: 20px;
+    font-size: 18px;
+  }
+
+  .wlm-auth-tabs {
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+
+  .wlm-auth-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 7px 5px;
+    font-size: 11px;
+    border-radius: 7px;
+    gap: 4px;
   }
 }
 

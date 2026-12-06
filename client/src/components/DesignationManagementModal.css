@@ -45,35 +45,64 @@
 .dmm-form {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
-.dmm-form input {
-  padding: 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  min-width: 0;
-}
-.dmm-form input[type="text"] {
+.dmm-name-field {
   flex: 2 1 180px;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
 }
-.dmm-form input[type="number"] {
-  flex: 1 1 100px;
+.dmm-form input,
+.dmm-form select {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  min-width: 0;
+  height: 38px;
+  box-sizing: border-box;
+  font-size: 13px;
+  background: #fff;
+  color: #1e293b;
+}
+.dmm-name-field input {
+  width: 100%;
+  flex: none;
+}
+.dmm-cat-select {
+  flex: 2 1 210px;
+  min-width: 180px;
+}
+.dmm-order-input {
+  flex: 0 1 115px;
+  width: 115px;
+}
+.dmm-btn-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
 }
 .dmm-btn-save {
   padding: 8px 16px;
+  height: 38px;
   background: #3b82f6;
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
+  font-weight: 600;
   cursor: pointer;
 }
 .dmm-btn-cancel {
   padding: 8px 16px;
+  height: 38px;
   background: #94a3b8;
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
+  font-weight: 600;
   cursor: pointer;
 }
 .dmm-list-wrap {
@@ -156,22 +185,69 @@
 
 @media (max-width: 640px) {
   .dmm-modal {
+    border-radius: 14px;
     padding: 14px;
+  }
+  .dmm-standalone {
+    width: 100%;
+  }
+  .dmm-header {
+    margin-bottom: 12px;
+  }
+  .dmm-header h3 {
+    font-size: 16px;
+  }
+  .dmm-form {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: start;
+  }
+  .dmm-name-field,
+  .dmm-cat-select {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+  .dmm-order-input {
+    grid-column: 1 / 2;
+    width: 100%;
+    min-width: 0;
+  }
+  .dmm-btn-group {
+    grid-column: 2 / 3;
+    justify-content: flex-end;
   }
   .dmm-form input,
   .dmm-form select {
-    font-size: 16px;
-    min-height: 40px;
+    height: 36px;
+    min-height: 36px !important;
+    padding: 6px 10px;
+    font-size: 13.5px !important;
+    border-radius: 8px;
     width: 100%;
     box-sizing: border-box;
   }
   .dmm-btn-save,
   .dmm-btn-cancel {
-    flex: 1 1 120px;
-    min-height: 40px;
+    height: 36px;
+    min-height: 36px !important;
+    padding: 6px 14px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px;
+    font-weight: 600;
+    width: auto !important;
+    white-space: nowrap;
+  }
+  .dmm-table th,
+  .dmm-table td {
+    padding: 8px 9px;
+    font-size: 12px;
   }
   .dmm-action-btn {
-    padding: 6px 10px;
-    min-height: 30px;
+    padding: 4px 8px;
+    min-height: 26px !important;
+    font-size: 11px;
   }
 }

@@ -719,11 +719,12 @@ th {
    ACCESSIBILITY & TOUCH SUPPORT
 ════════════════════════════════════════════════════════════════════════ */
 
-/* Increase touch target sizes for primary interactive controls (preserve icon/badge/inline mini controls) */
+/* Increase touch target sizes for primary form submit controls (keep toolbars, tabs & badges compact) */
 @media (hover: none) and (pointer: coarse) {
-  button:not(.search-clear):not(.toast-close):not(.fp-scroll-btn):not(.cp-modal-x):not(.cp-search-clear):not(.fp-modal-close):not(.fp-search-clear):not(.wl-modal-x):not(.wl-search-clear):not(.wl-mini-sec-btn):not(.wl-close-btn):not(.pp-modal-close):not(.dmm-close):not(.cmf-modal-close-btn):not(.modal-close-btn):not(.modal-close):not(.wlm-eye-btn):not(.wlm-modal-close):not(.wlm-forgot-link):not(.ff-faculty-search-clear):not(.ff-pref-clear):not(.ff-search-clear):not(.ff-banner-close):not(.ms-banner-close):not(.ms-edit-clear):not(.dd-search-clear):not(.ap-sec-action):not(.smp-action-btn),
-  [role="button"]:not(.search-clear):not(.toast-close):not(.fp-scroll-btn) {
-    min-height: 42px;
+  .btn-primary,
+  .btn-submit,
+  .wlm-login-btn {
+    min-height: 40px;
   }
 }
 

@@ -348,12 +348,15 @@
 }
 
 @media (max-width: 1023px) {
+  .clp-desktop-only {
+    display: none !important;
+  }
   .clp-header-sticky {
     position: static;
-    padding: 16px;
+    padding: 12px 14px;
   }
   .clp-content {
-    padding: 16px;
+    padding: 12px 14px;
     overflow-y: visible;
   }
   .clp-table-scroll-container {
@@ -364,34 +367,61 @@
 
 @media (max-width: 767px) {
   .clp-header-sticky {
-    padding: 14px 12px;
+    padding: 10px 12px;
+  }
+  .clp-topbar {
+    gap: 8px;
+    margin-bottom: 10px;
   }
   .clp-topbar h1 {
-    font-size: 1.25rem;
+    font-size: 17px;
   }
   .clp-back-btn {
-    margin-right: 8px;
-    padding: 6px 10px;
-    font-size: 0.88rem;
+    margin-right: 6px;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+    min-height: 30px !important;
+    border-radius: 8px !important;
+  }
+  .clp-export-bar .wl-btn {
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+    min-height: 30px !important;
+    width: auto !important;
+    border-radius: 8px !important;
   }
   .clp-filters {
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   .clp-filter-group {
-    flex: 1 1 calc(50% - 5px);
-    min-width: 140px;
+    min-width: 0;
+  }
+  .clp-filter-group label {
+    font-size: 10.5px;
+    margin-bottom: 2px;
   }
   .clp-filter-group select,
   .clp-filter-group input {
-    font-size: 16px;
+    font-size: 13px;
+    min-height: 34px;
+    padding: 5px 8px;
     width: 100%;
+    border-radius: 8px;
   }
   .clp-search-group {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
     max-width: none;
   }
   .clp-content {
-    padding: 12px;
+    padding: 10px 12px;
+  }
+  .clp-summary-header {
+    padding: 9px 11px !important;
+    font-size: 12px !important;
+    line-height: 1.4;
+    margin-bottom: 10px !important;
   }
   .clp-table-scroll-container {
     max-height: 65dvh;
@@ -400,10 +430,10 @@
 }
 
 @media (max-width: 479px) {
-  .clp-filter-group {
-    flex: 1 1 100%;
+  .clp-filters {
+    gap: 7px;
   }
   .clp-summary-header {
-    font-size: 0.85rem;
+    font-size: 11.5px !important;
   }
 }

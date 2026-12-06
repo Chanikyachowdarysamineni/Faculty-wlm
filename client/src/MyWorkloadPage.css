@@ -355,3 +355,53 @@
   .mwl-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .mwl-refresh-btn { width: 100%; justify-content: center; }
 }
+
+
+@media (max-width: 767px) {
+  .mwl-wrapper {
+    padding: 10px 0 32px;
+  }
+  .mwl-header {
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .mwl-title {
+    font-size: 18px;
+  }
+  .mwl-subtitle {
+    font-size: 12px;
+  }
+  .mwl-refresh-btn {
+    padding: 5px 11px;
+    font-size: 12px;
+    min-height: 30px;
+    border-radius: 8px;
+  }
+  .mwl-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mwl-sum-card {
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+  .mwl-sum-val {
+    font-size: 20px;
+  }
+  .mwl-sum-lbl {
+    font-size: 11px;
+  }
+  .mwl-target-bar-wrap {
+    padding: 11px 12px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+  .mwl-toast {
+    left: 12px;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    text-align: center;
+  }
+}
