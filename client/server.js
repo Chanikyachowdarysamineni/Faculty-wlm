@@ -18,11 +18,27 @@ const BUILD_DIR = path.resolve(__dirname, 'build');
 // Middleware
 app.use(compression());
 
+// Serve Play Store TWA Digital Asset Links at domain root (/.well-known/assetlinks.json)
+app.use('/.well-known', express.static(path.join(BUILD_DIR, '.well-known'), {
+  dotfiles: 'allow',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.json')) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  },
+}));
+
 // Serve static files from /csefaculty base path with correct MIME types
 app.use('/csefaculty', express.static(BUILD_DIR, {
+  dotfiles: 'allow',
   setHeaders: (res, filePath) => {
+    // Web App Manifest
+    if (filePath.endsWith('manifest.json')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    }
     // CSS files
-    if (filePath.endsWith('.css')) {
+    else if (filePath.endsWith('.css')) {
       res.setHeader('Content-Type', 'text/css; charset=utf-8');
     }
     // JavaScript files
@@ -61,11 +77,14 @@ app.use('/csefaculty', express.static(BUILD_DIR, {
     }
     
     // Cache control
-    if (filePath.includes('/static/')) {
+    if (filePath.endsWith('sw.js')) {
+      res.setHeader('Service-Worker-Allowed', '/csefaculty/');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    } else if (filePath.includes('/static/')) {
       // Static assets with hash in filename - cache forever
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    } else if (filePath.endsWith('index.html')) {
-      // index.html - no cache
+    } else if (filePath.endsWith('index.html') || filePath.endsWith('manifest.json')) {
+      // index.html & manifest.json - revalidate every load
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
     } else {
       // Other files - short cache

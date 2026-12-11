@@ -10,6 +10,7 @@ import { AcademicPeriodProvider } from './AcademicPeriodContext';
 import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
 import { publicRoutes, protectedRoutes } from './routes';
+import InstallAppBanner from './components/InstallAppBanner';
 
 // Restore a previously saved session (token and user payload saved at login)
 function loadSavedUser() {
@@ -105,6 +106,7 @@ function App() {
                   <AppContent 
                     currentUser={currentUser}
                   />
+                  <InstallAppBanner />
                 </LoadingProvider>
               </ToastProvider>
             </AcademicPeriodProvider>

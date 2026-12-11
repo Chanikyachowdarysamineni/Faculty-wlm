@@ -724,7 +724,7 @@
   .cp-modal-head { padding: 14px 16px; }
   .cp-modal-body { padding: 14px 16px; }
   .cp-modal-foot { padding: 12px 16px; flex-wrap: wrap; }
-  .cp-toast { left: 12px; right: 12px; bottom: 16px; text-align: center; }
+  .cp-toast { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); text-align: center; }
 }
 
 @media (max-width: 479px) {

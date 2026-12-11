@@ -431,7 +431,7 @@ const AdminOverview = ({ user }) => {
       </div>
 
       {/* Analytics Cards */}
-      <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '16px', marginBottom: '24px' }}>
+      <div className="admin-stats admin-kpi-grid">
         
         {/* Total Faculty Card */}
         <div 
@@ -491,7 +491,7 @@ const AdminOverview = ({ user }) => {
       </div>
 
       {/* Dynamic Designation-Wise Workload & Capacity Section */}
-      <div style={{ background: '#ffffff', padding: '20px 24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: '24px' }}>
+      <div className="admin-desig-section">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <div>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -551,7 +551,7 @@ const AdminOverview = ({ user }) => {
         </div>
 
         {/* Category Tabs */}
-        <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div className="admin-desig-tabs">
           <button
             type="button"
             onClick={() => setDesigTab('ALL')}
@@ -607,9 +607,9 @@ const AdminOverview = ({ user }) => {
 
         {/* Dynamic Designation Cards Grid */}
         {loading ? (
-          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
+          <div className="admin-stats admin-desig-grid">
             {[1, 2, 3, 4, 5, 6].map(n => (
-              <div key={n} className="stat-card" style={{ padding: '24px 20px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', minHeight: '140px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+              <div key={n} className="stat-card admin-desig-skeleton">
                 <div style={{ fontSize: '22px', marginBottom: '8px' }}>⏳</div>
                 <div style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Loading designation analytics...</div>
               </div>
@@ -621,28 +621,19 @@ const AdminOverview = ({ user }) => {
             <div style={{ fontWeight: 600 }}>No designations available in this category.</div>
           </div>
         ) : (
-          <div className="admin-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
+          <div className="admin-stats admin-desig-grid">
             {displayedDesignationStats.map((item) => {
               const desigId = item.id || item.designationId || item._id;
               const isTA = isTaDesignation(item.designation || item.name);
               const isOver = item.remainingCapacity < 0 || item.isOverloaded;
               return (
                 <div
-                  className="stat-card"
+                  className="stat-card admin-desig-item"
                   key={desigId || item.designation}
                   onClick={() => desigId && navigate(`/admin/designations/${desigId}`)}
                   style={{
                     cursor: 'pointer',
                     border: isOver ? '1.5px solid #fca5a5' : '1px solid #e2e8f0',
-                    transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)',
-                    padding: '16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    borderRadius: '10px',
-                    background: '#ffffff',
-                    position: 'relative'
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-3px)';

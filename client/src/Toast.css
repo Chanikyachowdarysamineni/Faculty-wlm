@@ -146,7 +146,7 @@
 /* Mobile responsiveness */
 @media (max-width: 640px) {
   .toast-container {
-    bottom: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     right: 12px;
     left: 12px;
     max-width: none;
@@ -172,7 +172,7 @@
 
 @media (max-width: 479px) {
   .toast-container {
-    bottom: 10px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     right: 10px;
     left: 10px;
   }

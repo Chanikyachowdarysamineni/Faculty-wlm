@@ -1,0 +1,59 @@
+{
+  "id": "/csefaculty/",
+  "name": "Faculty Workload Management System",
+  "short_name": "FWMS",
+  "description": "Manage faculty teaching workload, course allocations, course preferences, and academic periods.",
+  "start_url": "/csefaculty/",
+  "scope": "/csefaculty/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0d0d0d",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity", "utilities"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/csefaculty/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/csefaculty/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/csefaculty/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/csefaculty/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Open FWMS Dashboard",
+      "url": "/csefaculty/",
+      "icons": [{ "src": "/csefaculty/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Course Preferences",
+      "short_name": "Preferences",
+      "description": "Submit or review faculty course preferences",
+      "url": "/csefaculty/faculty-form",
+      "icons": [{ "src": "/csefaculty/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

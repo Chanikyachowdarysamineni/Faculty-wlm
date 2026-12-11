@@ -45,6 +45,7 @@ window.fetch = async (...args) => {
 
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { registerServiceWorker } from './serviceWorkerRegistration';
 
 // Import responsive styles in order of specificity
 import './styles/responsive.css';        // Comprehensive responsive system
@@ -74,4 +75,6 @@ root.render(
     <App />
   </React.StrictMode>
 );
+
+registerServiceWorker();
 

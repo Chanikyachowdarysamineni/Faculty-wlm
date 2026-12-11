@@ -815,3 +815,17 @@
     resize: vertical;
   }
 }
+
+
+/* ── PWA Standalone App Mode Polish (Android / iOS / Play Store TWA) ── */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dash-topbar {
+    padding-top: max(6px, env(safe-area-inset-top, 6px));
+  }
+}

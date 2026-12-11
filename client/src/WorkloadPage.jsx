@@ -2260,6 +2260,7 @@ const WorkloadPage = ({ submissions }) => {
                         </button>
                       </div>
                     </div>
+                    <div className="wl-faculty-table-scroll">
                     <table className="wl-table">
                       <thead>
                         <tr>
@@ -2350,6 +2351,7 @@ const WorkloadPage = ({ submissions }) => {
                         })()}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 );
               })}

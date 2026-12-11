@@ -1757,7 +1757,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                             }}
                                             title={`Click to view faculty details for ${desigName}`}
                                           >
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                                            <div className="dash-desig-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: '8px', marginBottom: '10px' }}>
                                               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                                 <div className="dash-card-icon" style={{ background: styling.bg, color: styling.color, width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
