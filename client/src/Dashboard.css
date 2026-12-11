@@ -112,9 +112,11 @@
 .dash-logo-mark {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 9px;
   flex-shrink: 0;
+  display: block;
   object-fit: contain;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
 }
 
 .dash-brand { display: flex; flex-direction: column; }
@@ -641,10 +643,13 @@
   gap: 14px;
 }
 .rp-brand-logo {
-  width: 44px; height: 44px;
-  border-radius: 14px;
+  width: clamp(36px, 4vw, 56px);
+  height: clamp(36px, 4vw, 56px);
+  border-radius: 12px;
   flex-shrink: 0;
+  display: block;
   object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
 }
 .rp-brand-name {
   font-size: 16px;
@@ -1290,9 +1295,9 @@
     gap: 8px;
   }
   .dash-logo-mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
   }
   .dash-brand {
     flex-direction: row;
@@ -1934,6 +1939,12 @@
     gap: 16px;
   }
 
+  .dash-logo-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+
   .dash-site-name {
     font-size: 15px;
   }
@@ -2070,6 +2081,12 @@
     height: 72px;
     padding: 0 28px;
     gap: 20px;
+  }
+
+  .dash-logo-mark {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
   }
 
   .dash-site-name {
@@ -2338,5 +2355,29 @@
 @media (max-width: 639px) {
   .dash-desig-grid {
     grid-template-columns: 1fr !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .dash-logo-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 479px) {
+  .dash-logo-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+}
+
+@media (min-width: 1367px) and (max-width: 1920px) {
+  .dash-logo-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
   }
 }

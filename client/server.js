@@ -75,6 +75,9 @@ app.use('/csefaculty', express.static(BUILD_DIR, {
     else if (filePath.endsWith('.webp')) {
       res.setHeader('Content-Type', 'image/webp');
     }
+    else if (filePath.endsWith('.ico')) {
+      res.setHeader('Content-Type', 'image/x-icon');
+    }
     
     // Cache control
     if (filePath.endsWith('sw.js')) {

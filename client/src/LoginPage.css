@@ -68,8 +68,8 @@ body {
 }
 
 .wlm-logo-wrap {
-  width: 200px;
-  height: 200px;
+  width: clamp(160px, 14vw, 210px);
+  height: clamp(160px, 14vw, 210px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -77,14 +77,16 @@ body {
   border-radius: 0;
   box-shadow: none;
   padding: 0;
+  flex-shrink: 0;
 }
 
 .wlm-logo-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
   border-radius: 0;
-  filter: drop-shadow(0 4px 16px rgba(0,0,0,0.18));
+  filter: drop-shadow(0 6px 20px rgba(0,0,0,0.25));
   opacity: 0;
   transition: opacity 0.4s ease;
 }
@@ -549,8 +551,8 @@ body {
   }
 
   .wlm-logo-wrap {
-    width: clamp(74px, 22vw, 96px);
-    height: clamp(74px, 22vw, 96px);
+    width: clamp(84px, 23vw, 108px);
+    height: clamp(84px, 23vw, 108px);
   }
 
   .wlm-right {
@@ -763,4 +765,22 @@ body {
   color: #475569;
   line-height: 1.5;
   margin-bottom: 16px;
+}
+
+
+@media (min-width: 601px) and (max-width: 1023px) {
+  .wlm-logo-wrap {
+    width: 136px;
+    height: 136px;
+  }
+}
+
+@media (min-width: 1921px) {
+  .wlm-card {
+    max-width: 880px;
+  }
+  .wlm-logo-wrap {
+    width: 225px;
+    height: 225px;
+  }
 }
