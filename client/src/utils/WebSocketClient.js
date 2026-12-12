@@ -3,6 +3,8 @@
  * Handles both development and production environments
  */
 
+import API from '../config';
+
 class WebSocketClient {
   constructor() {
     this.ws = null;
@@ -18,21 +20,23 @@ class WebSocketClient {
    */
   getWebSocketURL() {
     let backendUrl;
+    const configuredApi = (process.env.REACT_APP_API_URL || (API && API.startsWith('http') ? API : '')).replace(/\/+$/, '');
 
     if (process.env.REACT_APP_WS_URL) {
       backendUrl = process.env.REACT_APP_WS_URL.replace(/\/+$/, '');
     } else if (
-      process.env.REACT_APP_API_URL &&
-      !process.env.REACT_APP_API_URL.includes('localhost') &&
-      !process.env.REACT_APP_API_URL.includes('127.0.0.1')
+      configuredApi &&
+      !configuredApi.includes('localhost') &&
+      !configuredApi.includes('127.0.0.1')
     ) {
-      const apiUrl = process.env.REACT_APP_API_URL.replace(/\/+$/, '');
-      backendUrl = apiUrl.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
+      backendUrl = configuredApi.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
     } else if (
       typeof window !== 'undefined' &&
+      !window.Capacitor?.isNativePlatform?.() &&
+      process.env.REACT_APP_MOBILE_APP !== 'true' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ) {
-      // Development or localhost: Use current hostname with port 5000
+      // Development or localhost browser: Use current hostname with port 5000
       const host = window.location.hostname || 'localhost';
       backendUrl = `ws://${host}:5000`;
     } else {
@@ -42,7 +46,9 @@ class WebSocketClient {
       backendUrl = `${protocol}//${host}`;
     }
 
-    const isCseFaculty = typeof window !== 'undefined' && window.location.pathname.startsWith('/csefaculty');
+    const isCseFaculty =
+      (configuredApi && configuredApi.includes('/csefaculty')) ||
+      (typeof window !== 'undefined' && window.location.pathname.startsWith('/csefaculty'));
     let wsPath = isCseFaculty ? '/csefaculty/ws' : '/ws';
     // If initial path failed, try alternative path on reconnect
     if (this.reconnectAttempts > 0 && this.reconnectAttempts % 2 === 1) {
@@ -70,6 +76,11 @@ class WebSocketClient {
     }
 
     this.url = this.getWebSocketURL();
+
+    // Vercel Serverless deployments do not support persistent WebSocket upgrades; skip gracefully
+    if (this.url.includes('.vercel.app')) {
+      return;
+    }
 
     try {
       this.ws = new WebSocket(this.url);

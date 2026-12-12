@@ -379,12 +379,38 @@ body {
 
 /* ── Developer credit ── */
 .wlm-dev-credit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  backdrop-filter: blur(8px);
+  text-align: left;
+  user-select: none;
+  max-width: 100%;
+}
+
+.wlm-dev-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 2px solid rgba(167, 139, 250, 0.7);
+  box-shadow: 0 0 12px rgba(129, 140, 248, 0.45);
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.wlm-dev-meta {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-  user-select: none;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
 }
 
 .wlm-dev-label {

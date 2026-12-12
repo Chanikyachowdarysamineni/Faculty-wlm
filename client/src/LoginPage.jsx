@@ -547,13 +547,22 @@ const LoginPage = ({ onLogin }) => {
               />
             </div>
             <div className="wlm-dev-credit">
-              <span className="wlm-dev-label">✦ Developed by ✦</span>
-              <a
-                href="https://my-profile-ruby-eta.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="wlm-dev-name"
-              >Chanikya Chowdary Samineni</a>
+              <img
+                src={`${pub}/developer.webp`}
+                alt="Chanikya Chowdary Samineni"
+                className="wlm-dev-avatar"
+                width="44"
+                height="44"
+              />
+              <div className="wlm-dev-meta">
+                <span className="wlm-dev-label">✦ Developed by ✦</span>
+                <a
+                  href="https://my-profile-ruby-eta.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="wlm-dev-name"
+                >Chanikya Chowdary Samineni</a>
+              </div>
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@ import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import './WorkloadPage.css';
 import { getDefaultCapacity } from './utils/designationUtils';
 import API from './config';
-import { exportAsCSV, exportAsExcel, exportAsPDF } from './utils/exportUtils';
+import { exportAsCSV, exportAsExcel, exportAsPDF, printHtmlContent } from './utils/exportUtils';
 import { useToast } from './Toast';
 import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError } from './utils/messages';
@@ -2385,8 +2385,8 @@ const WorkloadPage = ({ submissions }) => {
             <div className="wlf-section-title">📄 Faculty Workload Forms</div>
             <button className="wlf-print-all-btn" onClick={() => {
               const el = document.getElementById('wlf-print-area');
-              const w = window.open('', '', 'width=900,height=700');
-              w.document.write(`<html><head><title>Workload Forms</title><style>
+              if (!el) return;
+              const html = `<html><head><title>Workload Forms</title><style>
                 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
                 * { box-sizing: border-box; margin: 0; padding: 0; }
                 body { font-family: 'Poppins', sans-serif; font-size: 12px; color: #1a202c; }
@@ -2409,11 +2409,8 @@ const WorkloadPage = ({ submissions }) => {
                 .wlf-sum-row { display: flex; gap: 24px; margin-top: 8px; font-size: 12px; }
                 .wlf-sign-row { display: flex; justify-content: space-between; margin-top: 28px; font-size: 11.5px; page-break-inside: avoid; }
                 .wlf-sign-box { border-top: 1px solid #555; width: 160px; text-align: center; padding-top: 4px; }
-              </style></head><body>${el.innerHTML}</body></html>`);
-              w.document.close();
-              w.focus();
-              w.print();
-              w.close();
+              </style></head><body>${el.innerHTML}</body></html>`;
+              printHtmlContent(html, 'Workload Forms');
             }}>
               🖨 Print All Forms
             </button>

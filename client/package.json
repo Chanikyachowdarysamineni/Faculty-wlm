@@ -36,7 +36,7 @@
   "scripts": {
     "start": "cross-env NODE_OPTIONS=--dns-result-order=ipv4first react-scripts start",
     "server": "node server.js",
-    "build": "react-scripts build",
+    "build": "cross-env GENERATE_SOURCEMAP=false react-scripts build",
     "build:start": "npm run build && npm run server",
     "test": "react-scripts test --passWithNoTests",
     "test:coverage": "react-scripts test --coverage --watchAll=false",

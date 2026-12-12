@@ -9,7 +9,7 @@ const isLocalhost = () => {
 const normalizeApiBase = (value) => {
 	const trimmed = String(value || '').trim();
 	if (!trimmed) return '';
-	const withoutSlash = trimmed.replace(/\/+$/, '');
+	const withoutSlash = trimmed.replace(/\/+$/, '').replace(/\/deva$/i, '');
 	
 	// CRITICAL: Force HTTP for localhost/127.0.0.1 (development only)
 	if (trimmed.includes('localhost') || trimmed.includes('127.0.0.1')) {
@@ -35,9 +35,10 @@ const resolveApiBase = () => {
 	const nativeMobile = isNativeMobileApp();
 	const envApi = normalizeApiBase(process.env.REACT_APP_API_URL);
 
-	// Native Capacitor mobile app always runs WebView on localhost, so NEVER route to localhost:5000 unless explicitly set
+	// Native Capacitor mobile app always runs WebView on localhost, so NEVER route to localhost unless explicitly non-loopback
 	if (nativeMobile) {
-		return envApi || 'https://160.187.169.41/csefaculty';
+		const isLoopback = !envApi || envApi.includes('localhost') || envApi.includes('127.0.0.1');
+		return isLoopback ? 'https://faculty-wlm.vercel.app' : envApi;
 	}
 
 	// PRIORITY 1: If localhost in browser, ALWAYS use HTTP local backend

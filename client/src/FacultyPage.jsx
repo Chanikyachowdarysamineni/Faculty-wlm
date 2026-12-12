@@ -8,7 +8,7 @@ import * as XLSX from 'xlsx';
 import DesignationManagementModal from './components/DesignationManagementModal';
 import FacultyScrollController from './components/FacultyScrollController';
 
-import { exportAsCSV, exportAsExcel } from './utils/exportUtils';
+import { exportAsCSV, exportAsExcel, downloadBlob } from './utils/exportUtils';
 import { getDefaultCapacity } from './utils/designationUtils';
 import { useApiForm } from './utils/useApiForm';
 import { useToast } from './Toast';
@@ -470,13 +470,11 @@ const FacultyPage = () => {
       f.workloadPercentage ? `${f.workloadPercentage}%` : '0%',
       f.status || 'Available'
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'faculty_list.csv'; a.click();
-    URL.revokeObjectURL(url);
-    showToast('Exported as faculty_list.csv');
+    const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    downloadBlob(blob, 'faculty_list.csv')
+      .then(() => showToast('Exported as faculty_list.csv'))
+      .catch((err) => showToast(err.message || 'Export failed.'));
   };
 
   const exportFacultyDetailsCSV = () => {
@@ -501,13 +499,11 @@ const FacultyPage = () => {
         formatDate(f.relievingDate)
       ];
     });
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'faculty_details.csv'; a.click();
-    URL.revokeObjectURL(url);
-    showToast('Exported as faculty_details.csv');
+    const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    downloadBlob(blob, 'faculty_details.csv')
+      .then(() => showToast('Exported as faculty_details.csv'))
+      .catch((err) => showToast(err.message || 'Export failed.'));
   };
 
   const getDesigClass = (desig) => {

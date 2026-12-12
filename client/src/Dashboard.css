@@ -227,6 +227,68 @@
 .sidebar-bottom {
   padding: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-dev-widget {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(129, 140, 248, 0.22);
+  text-decoration: none;
+  overflow: hidden;
+  transition: background 0.18s, border-color 0.18s;
+}
+.sidebar-dev-widget:hover {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(129, 140, 248, 0.48);
+}
+.sidebar-dev-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 1.5px solid rgba(129, 140, 248, 0.75);
+  flex-shrink: 0;
+  background: #fff;
+}
+.sidebar-dev-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: opacity 0.2s, max-width 0.28s;
+  opacity: 1;
+  max-width: 170px;
+}
+.sidebar-dev-role {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  line-height: 1.1;
+}
+.sidebar-dev-author {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.dash-sidebar.collapsed .sidebar-dev-widget {
+  justify-content: center;
+  padding: 6px 0;
+}
+.dash-sidebar.collapsed .sidebar-dev-info {
+  opacity: 0;
+  max-width: 0;
 }
 
 /* â”€â”€ Sidebar nav buttons â”€â”€ */

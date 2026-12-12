@@ -308,6 +308,26 @@ const AdminDashboard = () => {
               </button>
             </div>
           </nav>
+
+          <a
+            href="https://my-profile-ruby-eta.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="admin-sidebar-dev-widget"
+            title="Developed by Chanikya Chowdary Samineni"
+          >
+            <img
+              src={`${publicUrl}/developer.webp`}
+              alt="Chanikya Chowdary Samineni"
+              className="admin-sidebar-dev-avatar"
+              width="32"
+              height="32"
+            />
+            <span className="admin-sidebar-dev-info">
+              <span className="admin-sidebar-dev-role">Developed by</span>
+              <span className="admin-sidebar-dev-name">Chanikya Samineni</span>
+            </span>
+          </a>
         </aside>
 
         <main className="main-content">

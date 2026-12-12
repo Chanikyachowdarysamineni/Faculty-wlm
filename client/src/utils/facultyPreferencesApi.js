@@ -19,7 +19,10 @@ const authHeader = () => authJsonHeaders();
  */
 export const fetchFacultyPreferences = async (empId, semester, academicYear) => {
   try {
-    const url = new URL(`${API}/deva/faculty-preferences/${encodeURIComponent(empId)}`);
+    const url = new URL(
+      `${API}/deva/faculty-preferences/${encodeURIComponent(empId)}`,
+      typeof window !== 'undefined' ? window.location.origin : 'https://faculty-wlm.vercel.app'
+    );
     if (semester) url.searchParams.append('semester', semester);
     if (academicYear) url.searchParams.append('academicYear', academicYear);
     

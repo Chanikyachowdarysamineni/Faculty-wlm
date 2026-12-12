@@ -1427,6 +1427,25 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
               </span>
               <span className="sidebar-nav-label">Profile</span>
             </button>
+            <a
+              href="https://my-profile-ruby-eta.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sidebar-dev-widget"
+              title="Developed by Chanikya Chowdary Samineni"
+            >
+              <img
+                src={`${publicUrl}/developer.webp`}
+                alt="Chanikya Chowdary Samineni"
+                className="sidebar-dev-avatar"
+                width="30"
+                height="30"
+              />
+              <span className="sidebar-dev-info">
+                <span className="sidebar-dev-role">Built by</span>
+                <span className="sidebar-dev-author">Chanikya Samineni</span>
+              </span>
+            </a>
           </div>
         </aside>
 

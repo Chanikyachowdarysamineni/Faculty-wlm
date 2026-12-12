@@ -8,3 +8,5 @@ android/capacitor-cordova-android-plugins/build/
 *.jks
 *.keystore
 !debug.keystore
+keystore.properties
+**/keystore.properties

@@ -3,6 +3,7 @@ import API from '../config';
 import { useAcademicPeriod } from '../AcademicPeriodContext';
 import { authJsonHeaders } from '../utils/apiFetchAll';
 import { useToast } from '../Toast';
+import { downloadBlob } from '../utils/exportUtils';
 import './CourseMainFacultyExportModal.css';
 
 const CourseMainFacultyExportModal = ({
@@ -159,14 +160,7 @@ const CourseMainFacultyExportModal = ({
       }
 
       const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      await downloadBlob(blob, filename);
 
       if (showToast) {
         showToast.success(`Downloaded ${filename} successfully!`);

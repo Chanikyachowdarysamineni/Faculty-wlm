@@ -644,6 +644,54 @@
   font-weight: 600;
 }
 
+.admin-sidebar-dev-widget {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 10px 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  text-decoration: none;
+  transition: background 0.18s, border-color 0.18s;
+}
+.admin-sidebar-dev-widget:hover {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+}
+.admin-sidebar-dev-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 1.5px solid #6366f1;
+  flex-shrink: 0;
+  background: #fff;
+}
+.admin-sidebar-dev-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.admin-sidebar-dev-role {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  line-height: 1.1;
+}
+.admin-sidebar-dev-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
 /* ── Designation Section & App-Like Mobile Cards ── */
 .admin-kpi-grid {
   display: grid;

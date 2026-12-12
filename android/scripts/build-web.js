@@ -21,7 +21,7 @@ if (!mobileApiUrl && fs.existsSync(envFile)) {
   }
 }
 if (!mobileApiUrl) {
-  mobileApiUrl = 'https://160.187.169.41/csefaculty';
+  mobileApiUrl = 'https://faculty-wlm.vercel.app';
 }
 
 fs.rmSync(wwwDir, { recursive: true, force: true });

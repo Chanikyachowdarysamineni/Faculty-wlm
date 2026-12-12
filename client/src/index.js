@@ -46,6 +46,7 @@ window.fetch = async (...args) => {
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { registerServiceWorker } from './serviceWorkerRegistration';
+import { initProductionSecurityGuard } from './utils/securityGuard';
 
 // Import responsive styles in order of specificity
 import './styles/responsive.css';        // Comprehensive responsive system
@@ -55,19 +56,8 @@ import './mobile-optimization.css';       // Mobile optimizations
 import './mobile-component-fixes.css';    // Component-specific fixes
 import './mobile-responsive.css';         // Mobile responsive utilities
 
-// Configurable client-side restrictions (only enabled when explicitly configured)
-if (process.env.REACT_APP_DISABLE_DEVTOOLS === 'true') {
-  document.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('keydown', e => {
-    if (
-      e.key === 'F12' ||
-      (e.ctrlKey && e.shiftKey && ['I', 'J', 'i', 'j'].includes(e.key)) ||
-      (e.ctrlKey && ['U', 'u'].includes(e.key))
-    ) {
-      e.preventDefault();
-    }
-  });
-}
+// Enforce production anti-inspect / source protection in all production builds
+initProductionSecurityGuard();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

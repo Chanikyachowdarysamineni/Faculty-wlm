@@ -3,7 +3,7 @@ import API from './config';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
 import { useAcademicPeriod } from './AcademicPeriodContext';
-import { exportAsCSV, exportAsExcel, exportAsPDF } from './utils/exportUtils';
+import { exportAsCSV, exportAsExcel, exportAsPDF, downloadBlob } from './utils/exportUtils';
 import './FacultyFormPage.css';
 import { useToast } from './Toast';
 
@@ -437,14 +437,7 @@ const cancelEdit = () => {
       }
 
       const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      await downloadBlob(blob, filename);
       showToast({ type: 'success', message: `Preference analysis exported as ${format.toUpperCase()} successfully.` });
     } catch (err) {
       console.error('[FacultyFormPage] Preference export error:', err);
@@ -478,14 +471,7 @@ const cancelEdit = () => {
 
       // Download file
       const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      await downloadBlob(blob, filename);
       showToast({ type: 'success', message: format === 'excel' ? 'Excel workbook exported successfully with two sheets.' : 'CSV exported successfully.' });
     } catch (err) {
       console.error('[FacultyFormPage] Export error:', err);

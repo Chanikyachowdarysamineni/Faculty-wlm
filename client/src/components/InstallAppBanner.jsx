@@ -127,7 +127,7 @@ export default function InstallAppBanner() {
     return (
       <div className="pwa-banner" role="dialog" aria-label="Install CSE Faculty Work App">
         <img
-          src={`${process.env.PUBLIC_URL || '/csefaculty'}/icons/icon-192.png`}
+          src={`${process.env.REACT_APP_MOBILE_APP === 'true' ? '' : (process.env.PUBLIC_URL || '/csefaculty')}/icons/icon-192.png`}
           alt="CSE Faculty Work"
           className="pwa-banner-icon"
           width="36"
@@ -163,7 +163,7 @@ export default function InstallAppBanner() {
     return (
       <div className="pwa-banner pwa-banner-ios" role="dialog" aria-label="Install CSE Faculty Work on iPhone or iPad">
         <img
-          src={`${process.env.PUBLIC_URL || '/csefaculty'}/icons/icon-192.png`}
+          src={`${process.env.REACT_APP_MOBILE_APP === 'true' ? '' : (process.env.PUBLIC_URL || '/csefaculty')}/icons/icon-192.png`}
           alt="CSE Faculty Work"
           className="pwa-banner-icon"
           width="34"

@@ -1,7 +1,7 @@
 import API from '../config';
 import { notifyUnauthorized } from './authSession';
 
-const DEFAULT_TIMEOUT_MS = 8000;
+const DEFAULT_TIMEOUT_MS = 20000;
 const DEFAULT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 350;
 
