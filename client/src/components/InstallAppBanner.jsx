@@ -8,6 +8,8 @@ const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 function isRunningStandalone() {
   if (typeof window === 'undefined') return false;
   return (
+    Boolean(window.Capacitor?.isNativePlatform?.()) ||
+    process.env.REACT_APP_MOBILE_APP === 'true' ||
     window.matchMedia?.('(display-mode: standalone)')?.matches ||
     window.navigator.standalone === true ||
     document.referrer.includes('android-app://')
@@ -123,16 +125,16 @@ export default function InstallAppBanner() {
 
   if (deferredPrompt) {
     return (
-      <div className="pwa-banner" role="dialog" aria-label="Install FWMS Mobile App">
+      <div className="pwa-banner" role="dialog" aria-label="Install CSE Faculty Work App">
         <img
-          src="/csefaculty/icons/icon-192.png"
-          alt="FWMS"
+          src={`${process.env.PUBLIC_URL || '/csefaculty'}/icons/icon-192.png`}
+          alt="CSE Faculty Work"
           className="pwa-banner-icon"
           width="36"
           height="36"
         />
         <div className="pwa-banner-text">
-          <strong>Install FWMS App</strong>
+          <strong>Install CSE Faculty Work</strong>
           <span>Quick home-screen access in full-screen app mode</span>
         </div>
         <div className="pwa-banner-actions">
@@ -159,16 +161,16 @@ export default function InstallAppBanner() {
 
   if (showIosGuide) {
     return (
-      <div className="pwa-banner pwa-banner-ios" role="dialog" aria-label="Install FWMS on iPhone or iPad">
+      <div className="pwa-banner pwa-banner-ios" role="dialog" aria-label="Install CSE Faculty Work on iPhone or iPad">
         <img
-          src="/csefaculty/icons/icon-192.png"
-          alt="FWMS"
+          src={`${process.env.PUBLIC_URL || '/csefaculty'}/icons/icon-192.png`}
+          alt="CSE Faculty Work"
           className="pwa-banner-icon"
           width="34"
           height="34"
         />
         <div className="pwa-banner-text">
-          <strong>Install FWMS App</strong>
+          <strong>Install CSE Faculty Work</strong>
           <span>Tap Share, then &ldquo;Add to Home Screen&rdquo;</span>
         </div>
         <button

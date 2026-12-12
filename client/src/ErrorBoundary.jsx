@@ -66,7 +66,12 @@ class ErrorBoundary extends React.Component {
               </button>
               <button 
                 className="error-btn error-btn-secondary" 
-                onClick={() => window.location.href = '/csefaculty/'}
+                onClick={() => {
+                  const isMobileApp =
+                    (typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.())) ||
+                    process.env.REACT_APP_MOBILE_APP === 'true';
+                  window.location.href = isMobileApp ? '/' : '/csefaculty/';
+                }}
               >
                 Go to Dashboard
               </button>

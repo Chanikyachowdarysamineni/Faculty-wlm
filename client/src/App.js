@@ -91,8 +91,35 @@ function App() {
     return () => window.removeEventListener('wlm:unauthorized', onUnauthorized);
   }, [handleLogout]);
 
+  useEffect(() => {
+    const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+    if (!cap?.isNativePlatform?.()) return undefined;
+
+    cap.Plugins?.StatusBar?.setBackgroundColor?.({ color: '#0d0d0d' }).catch(() => {});
+    cap.Plugins?.StatusBar?.setStyle?.({ style: 'DARK' }).catch(() => {});
+    cap.Plugins?.SplashScreen?.hide?.().catch(() => {});
+
+    const backSub = cap.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
+      if (canGoBack && window.history.length > 1) {
+        window.history.back();
+      } else {
+        cap.Plugins?.App?.exitApp?.();
+      }
+    });
+
+    return () => {
+      Promise.resolve(backSub).then((h) => h?.remove?.()).catch(() => {});
+    };
+  }, []);
+
+  const routerBasename =
+    (typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.())) ||
+    process.env.REACT_APP_MOBILE_APP === 'true'
+      ? '/'
+      : '/csefaculty';
+
   return (
-    <Router basename="/csefaculty">
+    <Router basename={routerBasename}>
       <ErrorBoundary>
         <DataProvider>
           <AuthProvider 

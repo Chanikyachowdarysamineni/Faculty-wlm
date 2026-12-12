@@ -1,7 +1,7 @@
 {
   "id": "/csefaculty/",
-  "name": "Faculty Workload Management System",
-  "short_name": "FWMS",
+  "name": "CSE Faculty Work",
+  "short_name": "CSE Faculty Work",
   "description": "Manage faculty teaching workload, course allocations, course preferences, and academic periods.",
   "start_url": "/csefaculty/",
   "scope": "/csefaculty/",

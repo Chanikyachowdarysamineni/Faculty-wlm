@@ -189,6 +189,11 @@ const baselineAllowedOrigins = [
   'http://160.187.169.41',
   'http://160.187.169.41:3000',
   'http://160.187.169.41:5000',
+  // Capacitor Native Mobile App WebView origins
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
   // Local development (localhost for testing)
   'http://localhost:3000',
   'http://localhost:3001',

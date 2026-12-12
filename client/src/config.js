@@ -23,15 +23,29 @@ const normalizeApiBase = (value) => {
 	return withoutSlash;
 };
 
-const resolveApiBase = () => {
-	// PRIORITY 1: If localhost, ALWAYS use HTTP (no exceptions)
-	if (isLocalhost()) {
+const isNativeMobileApp = () => {
+	if (typeof window === 'undefined') return process.env.REACT_APP_MOBILE_APP === 'true';
+	return (
+		Boolean(window.Capacitor?.isNativePlatform?.()) ||
+		process.env.REACT_APP_MOBILE_APP === 'true'
+	);
+};
 
+const resolveApiBase = () => {
+	const nativeMobile = isNativeMobileApp();
+	const envApi = normalizeApiBase(process.env.REACT_APP_API_URL);
+
+	// Native Capacitor mobile app always runs WebView on localhost, so NEVER route to localhost:5000 unless explicitly set
+	if (nativeMobile) {
+		return envApi || 'https://160.187.169.41/csefaculty';
+	}
+
+	// PRIORITY 1: If localhost in browser, ALWAYS use HTTP local backend
+	if (isLocalhost()) {
 		return 'http://localhost:5000';
 	}
 	
 	// PRIORITY 2: Check environment variable
-	const envApi = normalizeApiBase(process.env.REACT_APP_API_URL);
 	if (envApi) {
 		const isLoopback = envApi.includes('localhost') || envApi.includes('127.0.0.1');
 		if (isLoopback && !isLocalhost()) {

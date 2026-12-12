@@ -5,7 +5,9 @@ let waitingRegistration = null;
 
 export function registerServiceWorker() {
   if (process.env.NODE_ENV !== 'production') return;
+  if (process.env.REACT_APP_MOBILE_APP === 'true') return;
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (window.Capacitor?.isNativePlatform?.()) return;
 
   window.addEventListener('load', () => {
     navigator.serviceWorker

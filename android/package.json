@@ -1,0 +1,23 @@
+{
+  "name": "fwms-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FWMS Mobile App (Capacitor Android project separated from web client)",
+  "scripts": {
+    "build:web": "node scripts/build-web.js",
+    "sync": "node scripts/build-web.js && npx cap sync android",
+    "open": "npx cap open android",
+    "apk:debug": "node scripts/build-web.js && npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "aab:release": "node scripts/build-web.js && npx cap sync android && cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/splash-screen": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

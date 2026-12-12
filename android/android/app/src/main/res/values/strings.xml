@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CSE Faculty Work</string>
+    <string name="title_activity_main">CSE Faculty Work</string>
+    <string name="package_name">com.vignan.csefaculty</string>
+    <string name="custom_url_scheme">com.vignan.csefaculty</string>
+</resources>
