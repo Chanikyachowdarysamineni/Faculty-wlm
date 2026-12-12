@@ -12,6 +12,12 @@ const DEFAULT_MAX_ATTEMPTS = 5;
 const BASE_BACKOFF_MS = 2000;
 const MAX_BACKOFF_MS = 60000;
 const STALE_LOCK_TIMEOUT_MS = 120000; // 2 minutes
+const isServerless = Boolean(
+  process.env.VERCEL ||
+  process.env.VERCEL_ENV ||
+  process.env.NOW_REGION ||
+  process.env.AWS_LAMBDA_FUNCTION_NAME
+);
 
 class EmailQueueService {
   constructor() {
@@ -394,8 +400,33 @@ class EmailQueueService {
       type,
     });
 
-    // Wake up worker loop immediately
-    this.kickWorker();
+    // Wake up worker loop immediately (or deliver inline on serverless where polling is disabled)
+    if (this.workerRunning) {
+      this.kickWorker();
+    } else if (isServerless) {
+      try {
+        const claimed = await EmailJob.findOneAndUpdate(
+          { _id: job._id, status: 'pending' },
+          {
+            $set: {
+              status: 'processing',
+              lockedAt: new Date(),
+              lockedBy: WORKER_ID,
+            },
+            $inc: { attempts: 1 },
+          },
+          { new: true }
+        );
+        if (claimed) {
+          await this.processJob(claimed);
+        }
+      } catch (inlineErr) {
+        logger.error('Serverless inline email processing failed', {
+          jobId: job._id,
+          error: inlineErr.message,
+        });
+      }
+    }
 
     return job;
   }

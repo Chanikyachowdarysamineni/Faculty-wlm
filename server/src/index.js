@@ -34,17 +34,32 @@ if (!process.env.NODE_ENV || process.env.NODE_ENV === 'undefined') {
   process.env.NODE_ENV = isTest ? 'test' : 'production';
 }
 
+const isServerless = Boolean(
+  process.env.VERCEL ||
+  process.env.VERCEL_ENV ||
+  process.env.NOW_REGION ||
+  process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
 // H-6 FIX: Import logger BEFORE env var validation so it is available if we need to log the error
 const logger = require('./utils/logger');
 
 // ── Validate Required Environment Variables ────────────────
-const requiredEnvVars = ['MONGO_URI', 'JWT_SECRET', 'CLIENT_ORIGIN'];
+const requiredEnvVars = isServerless
+  ? ['MONGO_URI', 'JWT_SECRET']
+  : ['MONGO_URI', 'JWT_SECRET', 'CLIENT_ORIGIN'];
 const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
 
 if (missingEnvVars.length > 0) {
   console.error(`❌  MISSING REQUIRED ENVIRONMENT VARIABLES: ${missingEnvVars.join(', ')}`);
-  logger.error('Please ensure all required variables are set in .env file');
-  process.exit(1);
+  logger.error('Please ensure all required variables are set in environment variables / .env file');
+  if (!isServerless) {
+    process.exit(1);
+  }
+}
+
+if (isServerless && !process.env.CLIENT_ORIGIN) {
+  logger.warn('CLIENT_ORIGIN is not set; using baselineAllowedOrigins only for CORS');
 }
 
 // Warn if NODE_ENV is not production in production-like environment
@@ -216,6 +231,7 @@ const baselineAllowedOrigins = [
   'http://192.168.1.36:3001',
   'http://192.168.1.36:3002',
   'http://192.168.1.36:3003',
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
 ];
 
 const allowedOrigins = Array.from(new Set([...configuredOrigins, ...baselineAllowedOrigins]));
@@ -344,7 +360,170 @@ app.use((req, _res, next) => {
   next();
 });
 
+// ── One-time DB & baseline app initialization (lazy in serverless, eager in server mode) ──
+let isAppInitialized = false;
+let appInitPromise = null;
+
+const runAppInitialization = async () => {
+  await connect();
+
+  const dropIndexSafe = async (model, indexName) => {
+    try {
+      await model.collection.dropIndex(indexName);
+    } catch (dropErr) {
+      if (!String(dropErr?.message || '').includes('index not found')) throw dropErr;
+    }
+  };
+
+  const syncIndexesSafe = async (model) => {
+    try {
+      await model.syncIndexes();
+    } catch (err) {
+      const isIndexOptionsConflict = Number(err?.code) === 85;
+      const errMsg = String(err?.message || '');
+
+      if (isIndexOptionsConflict && model?.modelName === 'PasswordResetToken' && errMsg.includes('expiresAt_1')) {
+        await dropIndexSafe(model, 'expiresAt_1');
+        await model.syncIndexes();
+        return;
+      }
+
+      if (isIndexOptionsConflict && model?.modelName === 'Workload') {
+        await dropIndexSafe(model, 'uniq_de_per_section_upto_third_year');
+        await dropIndexSafe(model, 'uniq_main_per_course_section_year');
+        await dropIndexSafe(model, 'uniq_ta_per_course_section_year');
+        await model.syncIndexes();
+        return;
+      }
+
+      if (Number(err?.code) === 11000) {
+        console.warn(`⚠️  Skipping index build for ${model?.modelName} due to existing duplicate keys: ${errMsg}`);
+        return;
+      }
+
+      if (err?.name === 'MongoNotConnectedError' || mongoose.connection.readyState === 0) {
+        return;
+      }
+
+      throw err;
+    }
+  };
+
+  await syncIndexesSafe(Workload);
+  await syncIndexesSafe(Course);
+  await syncIndexesSafe(CourseAllocation);
+  await syncIndexesSafe(Counter);
+  await syncIndexesSafe(Submission);
+  await syncIndexesSafe(FacultyCapacity);
+  await syncIndexesSafe(PasswordResetToken);
+
+  await backfillWorkloadCourseTypeKeys();
+
+  // Auto-backfill CourseAllocation documents missing academicYear
+  try {
+    let defaultYear = process.env.DEFAULT_ACADEMIC_YEAR;
+    if (!defaultYear) {
+      const activeAy = await AcademicYear.findOne({ $or: [{ isCurrent: true }, { status: 'ACTIVE' }] }).lean();
+      defaultYear = activeAy ? activeAy.name : '2026-2027';
+    }
+    await CourseAllocation.updateMany(
+      {
+        $or: [
+          { academicYear: { $exists: false } },
+          { academicYear: null },
+          { academicYear: '' }
+        ]
+      },
+      { $set: { academicYear: defaultYear } }
+    );
+  } catch (err) {
+    if (err?.name !== 'MongoNotConnectedError' && mongoose?.connection?.readyState !== 0) {
+      console.warn(`⚠️  CourseAllocation academicYear backfill warning: ${err.message}`);
+    }
+  }
+
+  // Ensure default settings exist
+  await Setting.findOneAndUpdate(
+    { key: 'workloadCalculation' },
+    { $setOnInsert: { key: 'workloadCalculation', value: 'auto' } },
+    { upsert: true }
+  );
+
+  // Auto-repair missing auth records and initialize roles/designations
+  await syncAuthAndRBAC();
+
+  try {
+    const currentYear = await AcademicYear.findOne({ isCurrent: true }).lean();
+    if (currentYear) {
+      const activeSem = await AcademicYearSemester.findOne({
+        academicYearId: currentYear._id,
+        $or: [{ status: 'ACTIVE' }, { semesterType: 'EVEN' }]
+      }).lean();
+      if (activeSem) {
+        await Setting.findOneAndUpdate(
+          { key: 'form_enabled' },
+          { value: String(activeSem.formEnabled !== false) },
+          { upsert: true }
+        );
+        await Setting.findOneAndUpdate(
+          { key: 'edit_enabled' },
+          { value: String(activeSem.editEnabled !== false) },
+          { upsert: true }
+        );
+      }
+    }
+  } catch (err) {
+    logger.warn('Failed to sync form_enabled / edit_enabled setting on startup', { error: err.message });
+  }
+
+  await Setting.findOneAndUpdate(
+    { key: 'form_enabled' },
+    { $setOnInsert: { key: 'form_enabled', value: 'true' } },
+    { upsert: true }
+  );
+
+  await Setting.findOneAndUpdate(
+    { key: 'sections_config' },
+    { $setOnInsert: { key: 'sections_config', value: JSON.stringify(DEFAULT_SECTIONS) } },
+    { upsert: true }
+  );
+
+  // Sync faculty designationIds dynamically
+  const { syncFacultyDesignationIds } = require('./utils/designationUtils');
+  await syncFacultyDesignationIds();
+
+  isAppInitialized = true;
+  console.log('✅  App initialized successfully.');
+};
+
+const ensureAppInitialized = async () => {
+  if (isAppInitialized && mongoose.connection.readyState === 1) {
+    return;
+  }
+  if (!appInitPromise) {
+    appInitPromise = runAppInitialization().catch((err) => {
+      isAppInitialized = false;
+      appInitPromise = null;
+      throw err;
+    });
+  }
+  return appInitPromise;
+};
+
 // ── API routes ─────────────────────────────────────────────
+// Ensure DB & baseline configuration are ready before executing API routes (critical on serverless cold starts)
+if (process.env.NODE_ENV !== 'test') {
+  app.use(['/deva', '/csefaculty/deva'], async (req, res, next) => {
+    if (req.path === '/health') return next();
+    try {
+      await ensureAppInitialized();
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+}
+
 // Mount on both /deva and /csefaculty/deva to guarantee seamless reverse-proxy & standalone support
 const registerApiRoutes = (prefix) => {
   app.use(`${prefix}/auth`,                  authRoutes);
@@ -412,8 +591,20 @@ if (fs.existsSync(clientBuildPath)) {
   app.get('/', (_req, res) => res.redirect('/csefaculty'));
   console.log(`✅  Serving React build from ${clientBuildPath}`);
 } else {
-  console.warn('⚠️  React build not found — run "npm run build" in client/ to enable frontend serving');
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: 'Faculty Work Load Management API is running',
+      health: '/deva/health',
+      timestamp: new Date().toISOString(),
+    });
+  });
+  if (!isServerless) {
+    console.warn('⚠️  React build not found — run "npm run build" in client/ to enable frontend serving');
+  }
 }
+
+app.get(['/favicon.ico', '/favicon.png'], (_req, res) => res.status(204).end());
 
 // ── 404 handler ────────────────────────────────────────────
 app.use((_req, res) => {
@@ -444,145 +635,20 @@ process.on('uncaughtException', (err) => {
       stack: err?.stack
     });
   }
-  // Give active requests ~2 s to complete before exiting
-  setTimeout(() => process.exit(1), 2000).unref();
+  // Give active requests ~2 s to complete before exiting in standalone server mode
+  if (!isServerless) {
+    setTimeout(() => process.exit(1), 2000).unref();
+  }
 });
 
-// ── Start — connect to MongoDB first, then listen ──────────
-if (process.env.NODE_ENV !== 'test') {
+// ── Start — connect to MongoDB first, then listen (standalone server only; Vercel imports exported app) ──
+if (process.env.NODE_ENV !== 'test' && !isServerless) {
   (async () => {
     try {
-      await connect();
+      await ensureAppInitialized();
 
-  const dropIndexSafe = async (model, indexName) => {
-    try {
-      await model.collection.dropIndex(indexName);
-    } catch (dropErr) {
-      if (!String(dropErr?.message || '').includes('index not found')) throw dropErr;
-    }
-  };
-
-  const syncIndexesSafe = async (model) => {
-    try {
-      await model.syncIndexes();
-    } catch (err) {
-      const isIndexOptionsConflict = Number(err?.code) === 85;
-      const errMsg = String(err?.message || '');
-
-      if (isIndexOptionsConflict && model?.modelName === 'PasswordResetToken' && errMsg.includes('expiresAt_1')) {
-        await dropIndexSafe(model, 'expiresAt_1');
-        await model.syncIndexes();
-        return;
-      }
-
-      if (isIndexOptionsConflict && model?.modelName === 'Workload') {
-        await dropIndexSafe(model, 'uniq_de_per_section_upto_third_year');
-        await dropIndexSafe(model, 'uniq_main_per_course_section_year');
-        await dropIndexSafe(model, 'uniq_ta_per_course_section_year');
-        await model.syncIndexes();
-        return;
-      }
-
-      if (Number(err?.code) === 11000) {
-        console.warn(`⚠️  Skipping index build for ${model?.modelName} due to existing duplicate keys: ${errMsg}`);
-        return;
-      }
-
-      if (err?.name === 'MongoNotConnectedError' || mongoose.connection.readyState === 0) {
-        return;
-      }
-
-      throw err;
-    }
-  };
-
-  await syncIndexesSafe(Workload);
-  await syncIndexesSafe(Course);
-  await syncIndexesSafe(CourseAllocation);
-  await syncIndexesSafe(Counter);
-  await syncIndexesSafe(Submission);
-  await syncIndexesSafe(FacultyCapacity);
-
-  await syncIndexesSafe(PasswordResetToken);
-  await backfillWorkloadCourseTypeKeys();
-
-  // Auto-backfill CourseAllocation documents missing academicYear
-  try {
-    let defaultYear = process.env.DEFAULT_ACADEMIC_YEAR;
-    if (!defaultYear) {
-      const activeAy = await AcademicYear.findOne({ $or: [{ isCurrent: true }, { status: 'ACTIVE' }] }).lean();
-      defaultYear = activeAy ? activeAy.name : '2026-2027';
-    }
-    await CourseAllocation.updateMany(
-      {
-        $or: [
-          { academicYear: { $exists: false } },
-          { academicYear: null },
-          { academicYear: '' }
-        ]
-      },
-      { $set: { academicYear: defaultYear } }
-    );
-  } catch (err) {
-    if (err?.name !== 'MongoNotConnectedError' && mongoose?.connection?.readyState !== 0) {
-      console.warn(`⚠️  CourseAllocation academicYear backfill warning: ${err.message}`);
-    }
-  }
-
-  // Ensure default settings exist
-  await Setting.findOneAndUpdate(
-    { key: 'workloadCalculation' },
-    { $setOnInsert: { key: 'workloadCalculation', value: 'auto' } },
-    { upsert: true }
-  );
-  
-  // Auto-repair missing auth records and initialize roles/designations
-  await syncAuthAndRBAC();
-
-  console.log('✅  App initialized successfully.');
-
-  try {
-    const currentYear = await AcademicYear.findOne({ isCurrent: true }).lean();
-    if (currentYear) {
-      const activeSem = await AcademicYearSemester.findOne({
-        academicYearId: currentYear._id,
-        $or: [{ status: 'ACTIVE' }, { semesterType: 'EVEN' }]
-      }).lean();
-      if (activeSem) {
-        await Setting.findOneAndUpdate(
-          { key: 'form_enabled' },
-          { value: String(activeSem.formEnabled !== false) },
-          { upsert: true }
-        );
-        await Setting.findOneAndUpdate(
-          { key: 'edit_enabled' },
-          { value: String(activeSem.editEnabled !== false) },
-          { upsert: true }
-        );
-      }
-    }
-  } catch (err) {
-    logger.warn('Failed to sync form_enabled / edit_enabled setting on startup', { error: err.message });
-  }
-
-  await Setting.findOneAndUpdate(
-    { key: 'form_enabled' },
-    { $setOnInsert: { key: 'form_enabled', value: 'true' } },
-    { upsert: true }
-  );
-
-  await Setting.findOneAndUpdate(
-    { key: 'sections_config' },
-    { $setOnInsert: { key: 'sections_config', value: JSON.stringify(DEFAULT_SECTIONS) } },
-    { upsert: true }
-  );
-
-  // Sync faculty designationIds dynamically
-  const { syncFacultyDesignationIds } = require('./utils/designationUtils');
-  await syncFacultyDesignationIds();
-
-  // Server runs on HTTP (Nginx handles SSL termination in production)
-  const server = http.createServer(app);
+      // Server runs on HTTP (Nginx handles SSL termination in production)
+      const server = http.createServer(app);
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
