@@ -17,6 +17,7 @@ import MobileBottomNav from './components/MobileBottomNav';
 import { authJsonHeaders } from './utils/apiFetchAll';
 import API from './config';
 import { useSharedData } from './DataContext';
+import { isNativeMobileApp } from './utils/mobileApp';
 import './Dashboard.css';
 
 const AdminDashboard = () => {
@@ -646,9 +647,13 @@ const AdminOverview = ({ user }) => {
               const desigId = item.id || item.designationId || item._id;
               const isTA = isTaDesignation(item.designation || item.name);
               const isOver = item.remainingCapacity < 0 || item.isOverloaded;
+              const allocHrs = Number(item.totalAllocated ?? 0);
+              const capHrs = Number(item.totalCapacity ?? 0);
+              const utilPct = capHrs > 0 ? Math.min(100, Math.max(0, Math.round((allocHrs / capHrs) * 100))) : 0;
+              const nativeApp = isNativeMobileApp();
               return (
                 <div
-                  className="stat-card admin-desig-item"
+                  className={`stat-card admin-desig-item${isOver ? ' is-overloaded' : ''}`}
                   key={desigId || item.designation}
                   onClick={() => desigId && navigate(`/admin/designations/${desigId}`)}
                   style={{
@@ -686,15 +691,15 @@ const AdminOverview = ({ user }) => {
                     </div>
 
                     <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', textAlign: 'center' }}>
-                      <div style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
+                      <div className="dash-desig-metric" style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
                         <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 600 }}>Assigned</div>
-                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{item.totalAllocated}h</div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{allocHrs}h</div>
                       </div>
-                      <div style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
+                      <div className="dash-desig-metric" style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
                         <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 600 }}>Capacity</div>
-                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{item.totalCapacity}h</div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{capHrs}h</div>
                       </div>
-                      <div style={{ background: isOver ? '#fef2f2' : '#f0fdf4', padding: '6px 2px', borderRadius: '6px' }}>
+                      <div className="dash-desig-metric" style={{ background: isOver ? '#fef2f2' : '#f0fdf4', padding: '6px 2px', borderRadius: '6px' }}>
                         <div style={{ fontSize: '10.5px', color: isOver ? '#b91c1c' : '#15803d', fontWeight: 600 }}>Remaining</div>
                         <div style={{ fontSize: '13px', fontWeight: 800, color: isOver ? '#dc2626' : item.remainingCapacity === 0 ? '#16a34a' : '#0284c7' }}>
                           {item.remainingCapacity}h
@@ -702,6 +707,18 @@ const AdminOverview = ({ user }) => {
                       </div>
                     </div>
                   </div>
+
+                  {nativeApp && (
+                    <div className="nm-desig-bar-wrap" style={{ marginTop: '10px' }}>
+                      <div className="nm-desig-bar-track">
+                        <div
+                          className={`nm-desig-bar-fill${isOver ? ' is-over' : ''}`}
+                          style={{ width: `${utilPct}%` }}
+                        />
+                      </div>
+                      <span className="nm-desig-pct">{utilPct}%</span>
+                    </div>
+                  )}
 
                   <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                     {isOver ? (
@@ -737,6 +754,38 @@ const AdminOverview = ({ user }) => {
           
           {activeList.data.length === 0 ? (
             <p style={{ color: '#6b7280', fontStyle: 'italic' }}>No faculty found in this category.</p>
+          ) : isNativeMobileApp() ? (
+            <div className="nm-card-list">
+              {activeList.data.map((f) => (
+                <div key={f.empId} className="nm-card">
+                  <div className="nm-card-head">
+                    <div className="nm-card-title-wrap">
+                      <h4 className="nm-card-title">{f.name}</h4>
+                      <div className="nm-card-sub">
+                        <span>ID: <strong>{f.empId}</strong></span>
+                        <span>{f.designation}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="nm-metrics-grid cols-3">
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Capacity</span>
+                      <span className="nm-metric-val">{f.capacity}h</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Assigned</span>
+                      <span className="nm-metric-val" style={{ color: activeList.color }}>{f.assignedHours}h</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Remaining</span>
+                      <span className="nm-metric-val" style={{ color: f.pendingLoad < 0 ? '#dc2626' : f.pendingLoad > 0 ? '#ca8a04' : '#16a34a' }}>
+                        {f.pendingLoad > 0 ? `+${f.pendingLoad}h` : `${f.pendingLoad}h`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>

@@ -8,6 +8,7 @@ import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError, extractFieldErrors } from './utils/messages';
 import { useSharedData } from './DataContext';
 import ManageCourseTypesModal from './ManageCourseTypesModal';
+import { isNativeMobileApp } from './utils/mobileApp';
 import './CoursesPage.css';
 
 // const PROGRAMS removed
@@ -538,6 +539,59 @@ const CoursesPage = ({ isAdmin = true }) => {
           )}
         </div>
 
+        {isNativeMobileApp() ? (
+          <div className="nm-card-list">
+            {displayCourses.length === 0 ? (
+              <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                No courses found for {activeProgram} {activeYear} Year
+              </div>
+            ) : filteredCourses.map((c, i) => (
+              <div key={c.id} className="nm-card">
+                <div className="nm-card-head">
+                  <div className="nm-card-title-wrap">
+                    <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                      <span className="nm-badge nm-badge-indigo">{c.subjectCode}</span>
+                      {c.shortName && <span className="nm-badge nm-badge-slate">{c.shortName}</span>}
+                      <span>#{i + 1}</span>
+                    </div>
+                    <h4 className="nm-card-title">{c.subjectName}</h4>
+                  </div>
+                  <span className="nm-badge nm-badge-amber">{c.courseType || 'Core'}</span>
+                </div>
+
+                <div className="nm-metrics-grid">
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Lecture (L)</span>
+                    <span className="nm-metric-val">{c.L}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Tutorial (T)</span>
+                    <span className="nm-metric-val">{c.T}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Practical (P)</span>
+                    <span className="nm-metric-val">{c.P}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Credits (C)</span>
+                    <span className="nm-metric-val">{c.C}</span>
+                  </div>
+                </div>
+
+                {isAdmin && (
+                  <div className="nm-card-actions">
+                    <button type="button" className="nm-action-btn nm-action-edit" onClick={() => openEditCourse(c)}>
+                      ✎ Edit Course
+                    </button>
+                    <button type="button" className="nm-action-btn nm-action-delete" onClick={() => setDeleteCourse(c)}>
+                      ✕ Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="cp-table-wrap">
           <table className="cp-table">
             <thead>
@@ -581,6 +635,7 @@ const CoursesPage = ({ isAdmin = true }) => {
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {/* ════════════════════════════════════════

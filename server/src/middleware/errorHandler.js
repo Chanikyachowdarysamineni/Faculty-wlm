@@ -104,6 +104,21 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
+  // 6b. MongoDB Network / Server Selection Timeout (e.g. Atlas IP whitelist / port 27017 blocked)
+  if (
+    err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongoNetworkTimeoutError' ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoNotConnectedError'
+  ) {
+    return res.status(503).json({
+      success: false,
+      message: `Database connection unavailable. Please verify MongoDB network access and try again (Reference: ${correlationId}).`,
+      correlationId,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   // 7. Generic / 500 errors
   let message = err.message || 'An error occurred';
   if (status >= 500) {

@@ -23,6 +23,7 @@ import { fetchSectionsConfig } from './utils/sectionsApi';
 import { logAuthDiagnostics } from './utils/authDiagnostics';
 import { useSharedData } from './DataContext';
 import wsClient from './utils/WebSocketClient';
+import { isNativeMobileApp } from './utils/mobileApp';
 import './Dashboard.css';
 
 const DESIGNATION_COLOR_PALETTE = [
@@ -1743,10 +1744,14 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                         const desigId = item.id || item.designationId || item._id;
                                         const isOver = item.remainingCapacity < 0 || item.isOverloaded;
                                         const isTA = isTaDesignation(desigName);
+                                        const allocHrs = Number(item.totalAllocated ?? 0);
+                                        const capHrs = Number(item.totalCapacity ?? 0);
+                                        const utilPct = capHrs > 0 ? Math.min(100, Math.max(0, Math.round((allocHrs / capHrs) * 100))) : 0;
+                                        const nativeApp = isNativeMobileApp();
 
                                         return (
                                           <div
-                                            className="dash-card dash-desig-card"
+                                            className={`dash-card dash-desig-card${isOver ? ' is-overloaded' : ''}`}
                                             key={desigId || desigName}
                                             style={{
                                               cursor: 'pointer',
@@ -1777,8 +1782,8 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                             title={`Click to view faculty details for ${desigName}`}
                                           >
                                             <div className="dash-desig-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: '8px', marginBottom: '10px' }}>
-                                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                <div className="dash-card-icon" style={{ background: styling.bg, color: styling.color, width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                              <div className="dash-desig-title-row" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                                                <div className="dash-card-icon" style={{ background: styling.bg, color: styling.color, width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                                                     <circle cx="9" cy="7" r="4" />
@@ -1786,34 +1791,55 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                                     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                                                   </svg>
                                                 </div>
-                                                <div>
-                                                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#1e293b' }}>{desigName}</div>
-                                                  <div style={{ fontSize: '11px', color: '#64748b' }}>
-                                                    {isTA ? 'TA / Instructor (R2-R4)' : 'Designation'}
+                                                <div className="dash-desig-name-wrap" style={{ minWidth: 0, flex: 1 }}>
+                                                  <div className="dash-desig-name" style={{ fontSize: '13.5px', fontWeight: 700, color: '#1e293b' }}>{desigName}</div>
+                                                  <div className="dash-desig-sub" style={{ fontSize: '11px', color: '#64748b' }}>
+                                                    {isTA ? 'TA / Instructor (R2-R4)' : 'Regular Faculty Role'}
                                                   </div>
                                                 </div>
                                               </div>
-                                              <div style={{ textAlign: 'right' }}>
-                                                <span style={{ fontSize: '24px', fontWeight: 800, color: styling.color }}>{item.count}</span>
+                                              <div className="dash-desig-count-box" style={{ textAlign: 'right', flexShrink: 0 }}>
+                                                <span className="dash-desig-count" style={{ fontSize: '24px', fontWeight: 800, color: styling.color }}>{item.count}</span>
+                                                {nativeApp && <div className="dash-desig-count-lbl">FACULTY</div>}
                                               </div>
                                             </div>
 
-                                            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', textAlign: 'center' }}>
-                                              <div style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
+                                            <div className="dash-desig-metrics" style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', textAlign: 'center' }}>
+                                              <div className="dash-desig-metric" style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
                                                 <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>Assigned</div>
-                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{item.totalAllocated ?? 0}h</div>
+                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{allocHrs}h</div>
                                               </div>
-                                              <div style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
+                                              <div className="dash-desig-metric" style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
                                                 <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>Capacity</div>
-                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{item.totalCapacity ?? 0}h</div>
+                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>{capHrs}h</div>
                                               </div>
-                                              <div style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
+                                              <div className="dash-desig-metric" style={{ background: '#f8fafc', padding: '6px 2px', borderRadius: '6px' }}>
                                                 <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>Remaining</div>
                                                 <div style={{ fontSize: '13px', fontWeight: 700, color: item.remainingCapacity < 0 ? '#dc2626' : item.remainingCapacity === 0 ? '#16a34a' : '#0284c7' }}>
                                                   {item.remainingCapacity ?? 0}h
                                                 </div>
                                               </div>
                                             </div>
+
+                                            {nativeApp && (
+                                              <div className="nm-desig-footer">
+                                                <div className="nm-desig-bar-wrap">
+                                                  <div className="nm-desig-bar-track">
+                                                    <div
+                                                      className={`nm-desig-bar-fill${isOver ? ' is-over' : ''}`}
+                                                      style={{ width: `${utilPct}%` }}
+                                                    />
+                                                  </div>
+                                                  <span className="nm-desig-pct">{utilPct}%</span>
+                                                </div>
+                                                <div className="nm-desig-foot-row">
+                                                  <span className={`nm-desig-status ${isOver ? 'over' : 'ok'}`}>
+                                                    {isOver ? `⚠ Over by ${Math.abs(item.remainingCapacity)}h` : '✓ Within Capacity'}
+                                                  </span>
+                                                  <span className="nm-desig-cta">View Details →</span>
+                                                </div>
+                                              </div>
+                                            )}
                                           </div>
                                         );
                                       })
@@ -1881,6 +1907,38 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                     </div>
                                     {activeList.data.length === 0 ? (
                                       <p style={{ color: '#6b7280', fontStyle: 'italic' }}>No records found in this category.</p>
+                                    ) : isNativeMobileApp() && listType === 'faculty' ? (
+                                      <div className="nm-card-list">
+                                        {activeList.data.map((item) => (
+                                          <div key={item.empId} className="nm-card">
+                                            <div className="nm-card-head">
+                                              <div className="nm-card-title-wrap">
+                                                <h4 className="nm-card-title">{item.name}</h4>
+                                                <div className="nm-card-sub">
+                                                  <span>ID: <strong>{item.empId}</strong></span>
+                                                  <span>{item.designation || 'Faculty'}</span>
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div className="nm-metrics-grid cols-3">
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Capacity</span>
+                                                <span className="nm-metric-val">{item.capacity}h</span>
+                                              </div>
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Assigned</span>
+                                                <span className="nm-metric-val" style={{ color: activeList.color }}>{item.assignedHours}h</span>
+                                              </div>
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Remaining</span>
+                                                <span className="nm-metric-val" style={{ color: item.overloadStatus === 'Overload' ? '#dc2626' : item.pendingLoad > 0 ? '#ca8a04' : '#16a34a' }}>
+                                                  {item.pendingLoad > 0 ? `+${item.pendingLoad}h` : `${item.pendingLoad}h`}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
                                     ) : (
                                       <div style={{ overflowX: 'auto' }}>
                                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>

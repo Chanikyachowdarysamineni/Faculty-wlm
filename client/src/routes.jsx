@@ -14,6 +14,7 @@ const AdminDashboard = lazy(() => import('./AdminDashboard'));
 const CourseWiseWorkloadPage = lazy(() => import('./CourseWiseWorkloadPage'));
 const CourseLoadsPage = lazy(() => import('./CourseLoadsPage'));
 const DesignationDetailsPage = lazy(() => import('./DesignationDetailsPage'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
 
 import { useAuth } from './AuthContext';
 import ProtectedRoute from './ProtectedRoute';
@@ -89,11 +90,17 @@ const DesignationDetailsPageWrapper = () => {
 export const publicRoutes = [
   { path: '/login', element: <LoginPageWrapper />, title: 'Login' },
   { path: '/reset-password', element: <LoginPageWrapper />, title: 'Reset Password' },
+  { path: '/privacy-policy', element: <Suspense fallback={<LoadingIndicator message="Loading Privacy Policy..." />}><LegalPage type="privacy" /></Suspense>, title: 'Privacy Policy' },
+  { path: '/terms', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
+  { path: '/terms-and-conditions', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
   { path: '/', element: <Navigate to="/login" replace />, title: 'Home' },
 ];
 
 export const protectedRoutes = [
   { path: '/', element: <ProtectedRoute><DashboardWrapper /></ProtectedRoute>, title: 'Dashboard' },
+  { path: '/privacy-policy', element: <Suspense fallback={<LoadingIndicator message="Loading Privacy Policy..." />}><LegalPage type="privacy" /></Suspense>, title: 'Privacy Policy' },
+  { path: '/terms', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
+  { path: '/terms-and-conditions', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
   { path: '/dashboard', element: <ProtectedRoute><DashboardWrapper initialTab="dashboard" /></ProtectedRoute>, title: 'Dashboard' },
   { path: '/faculty', element: <ProtectedRoute roles={['admin']}><DashboardWrapper initialTab="faculty" /></ProtectedRoute>, title: 'Manage Faculty' },
   { path: '/courses', element: <ProtectedRoute><DashboardWrapper initialTab="courses" /></ProtectedRoute>, title: 'Manage Courses' },

@@ -1169,7 +1169,7 @@ const AllocationPage = ({ isAdmin = true }) => {
 
       {isAdmin && (
         <div className="ap-autofill-notice">
-          ?? <strong>R1</strong> (Main Faculty) is locked to workload assignment. Selecting faculty in <strong>L R1</strong> auto-fills
+          ℹ️ <strong>R1</strong> (Main Faculty) is locked to workload assignment. Selecting faculty in <strong>L R1</strong> auto-fills
           <strong> T R1</strong> and <strong>P R1</strong> instantly.
           &nbsp;|&nbsp; <strong>R2, R3, R4</strong> are reserved for <strong>Supporting Faculty</strong> and <strong>TA</strong> only.
           &nbsp;|&nbsp; Assigning a TA in <strong>T R2/R3/R4</strong> automatically mirrors to the same <strong>P row</strong> (and vice-versa).

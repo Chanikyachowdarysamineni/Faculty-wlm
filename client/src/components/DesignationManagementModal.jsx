@@ -5,6 +5,7 @@ import { authJsonHeaders } from '../utils/apiFetchAll';
 import { useToast } from '../Toast';
 import { FieldError } from './FieldError';
 import { MESSAGES, formatApiError } from '../utils/messages';
+import { isNativeMobileApp } from '../utils/mobileApp';
 import './DesignationManagementModal.css';
 
 const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
@@ -205,6 +206,43 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
       <div className="dmm-list-wrap">
         {loading ? (
           <p style={{ padding: '12px' }}>Loading...</p>
+        ) : isNativeMobileApp() ? (
+          <div className="nm-card-list">
+            {designations.length === 0 ? (
+              <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '18px' }}>
+                No designations found.
+              </div>
+            ) : designations.map((d) => (
+              <div key={d._id} className="nm-card">
+                <div className="nm-card-head">
+                  <div className="nm-card-identity">
+                    <span className="nm-avatar" style={{ width: '34px', height: '34px', fontSize: '12px' }}>#{d.order}</span>
+                    <div className="nm-card-title-wrap">
+                      <h4 className="nm-card-title">{d.name}</h4>
+                      <div className="nm-card-sub">
+                        {d.category === 'TA_INSTRUCTOR' ? (
+                          <span className="nm-badge nm-badge-amber">TA / Instructor (R2-R4 Only)</span>
+                        ) : (
+                          <span className="nm-badge nm-badge-indigo">Regular Faculty</span>
+                        )}
+                        {d.isEnabled === false && (
+                          <span className="nm-badge nm-badge-slate">Disabled</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="nm-card-actions">
+                  <button type="button" className="nm-action-btn nm-action-edit" disabled={isSaving || isDeleting} onClick={() => handleEdit(d)}>
+                    ✎ Edit
+                  </button>
+                  <button type="button" className="nm-action-btn nm-action-delete" disabled={isSaving || isDeleting} onClick={() => handleDelete(d._id, d.name)}>
+                    🗑 Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <table className="dmm-table">
             <thead>

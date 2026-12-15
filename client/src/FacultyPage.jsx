@@ -14,6 +14,7 @@ import { useApiForm } from './utils/useApiForm';
 import { useToast } from './Toast';
 import { MESSAGES, formatApiError } from './utils/messages';
 import { ErrorMessage, FormGroup } from './components/FormElements';
+import { isNativeMobileApp } from './utils/mobileApp';
 import './FacultyPage.css';
 
 const EMPTY_FORM = { empId: '', name: '', designation: '', mobile: '', email: '', capacity: '', joiningDate: '', relievingDate: '' };
@@ -652,7 +653,101 @@ const FacultyPage = () => {
         </p>
       )}
 
-      {/* ── Table ── */}
+      {/* ── Table (Web) / Mobile App Cards (Android/iOS Native) ── */}
+      {isNativeMobileApp() ? (
+        <div className="nm-card-list">
+          {displayList.length === 0 ? (
+            <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+              {restoreMode ? 'No deleted records.' : 'No faculty records found.'}
+            </div>
+          ) : (
+            displayList.map((f, i) => {
+              const initials = String(f.name || 'F')
+                .replace(/^(Dr\.|Prof\.|Mr\.|Ms\.|Mrs\.)\s*/i, '')
+                .trim()
+                .split(/\s+/)
+                .map((w) => w[0])
+                .filter(Boolean)
+                .slice(0, 2)
+                .join('')
+                .toUpperCase() || 'F';
+              const statusTone =
+                f.status === 'Available'
+                  ? 'nm-badge-green'
+                  : f.status === 'Nearly Full'
+                  ? 'nm-badge-amber'
+                  : f.status === 'Overloaded'
+                  ? 'nm-badge-red'
+                  : 'nm-badge-slate';
+              return (
+                <div key={f.empId} className="nm-card">
+                  <div className="nm-card-head">
+                    <div className="nm-card-identity">
+                      <span className="nm-avatar">{initials}</span>
+                      <div className="nm-card-title-wrap">
+                        <h4 className="nm-card-title">{f.name}</h4>
+                        <div className="nm-card-sub">
+                          <span>#{i + 1}</span>
+                          <span>ID: <strong>{f.empId}</strong></span>
+                          <span>{f.department || 'CSE'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <span className={`nm-badge ${statusTone}`}>{f.status || 'Available'}</span>
+                  </div>
+
+                  <div className="nm-card-meta-row">
+                    <span className="nm-badge nm-badge-indigo">{f.designation || 'Faculty'}</span>
+                    {f.mobile && <span>📱 {f.mobile}</span>}
+                  </div>
+
+                  <div className="nm-metrics-grid cols-5">
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">L / T / P</span>
+                      <span className="nm-metric-val">{f.lectureHours || 0}/{f.tutorialHours || 0}/{f.practicalHours || 0}</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Alloc</span>
+                      <span className="nm-metric-val">{f.allocated || 0}</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Cap</span>
+                      <span className="nm-metric-val">{f.capacity || 0}</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Rem</span>
+                      <span className="nm-metric-val">{f.remaining ?? (f.capacity || getDefaultCapacity(f.designation))}</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Load</span>
+                      <span className="nm-metric-val">{f.workloadPercentage ? `${f.workloadPercentage}%` : '0%'}</span>
+                    </div>
+                  </div>
+
+                  {!isDragMode && (
+                    <div className="nm-card-actions">
+                      {restoreMode ? (
+                        <button type="button" className="nm-action-btn nm-action-primary" onClick={() => handleRestore(f.empId)}>
+                          ↺ Restore Faculty
+                        </button>
+                      ) : (
+                        <>
+                          <button type="button" className="nm-action-btn nm-action-edit" onClick={() => openEdit(f)}>
+                            ✎ Edit
+                          </button>
+                          <button type="button" className="nm-action-btn nm-action-delete" onClick={() => setDeleteConfirm(f)}>
+                            🗑 Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
       <div className="fp-table-wrap" ref={tableWrapRef}>
         <table className="fp-table">
           <thead>
@@ -763,6 +858,7 @@ const FacultyPage = () => {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* ── Add / Edit Modal ── */}
       {showModal && (

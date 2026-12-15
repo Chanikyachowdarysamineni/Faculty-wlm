@@ -11,6 +11,7 @@ import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError } from './utils/messages';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
+import { isNativeMobileApp } from './utils/mobileApp';
 import {
   DEFAULT_SECTIONS,
   fetchSectionsConfig,
@@ -2260,6 +2261,75 @@ const WorkloadPage = ({ submissions }) => {
                         </button>
                       </div>
                     </div>
+                    {isNativeMobileApp() ? (() => {
+                      let totalManualL = 0, totalManualT = 0, totalManualP = 0, grandTotal = 0;
+                      fac.rows.forEach((w) => {
+                        totalManualL += Number(w.manualL || 0);
+                        totalManualT += Number(w.manualT || 0);
+                        totalManualP += Number(w.manualP || 0);
+                        grandTotal += (Number(w.manualL || 0) + Number(w.manualT || 0) + Number(w.manualP || 0));
+                      });
+                      const rowIsOverloaded = summary.target > 0 && summary.assigned > summary.target;
+                      return (
+                        <div className="nm-wl-list">
+                          {fac.rows.map((w, i) => {
+                            const rowTotal = (w.manualL || 0) + (w.manualT || 0) + (w.manualP || 0);
+                            return (
+                              <div key={w.id} className="nm-wl-subcard">
+                                <div className="nm-card-head">
+                                  <div className="nm-card-title-wrap">
+                                    <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                                      <span>#{i + 1}</span>
+                                      <span className="nm-badge nm-badge-indigo">{w.subjectCode}</span>
+                                      <span className="nm-badge nm-badge-slate">{w.program || (PROGRAMS[0] || 'B.Tech')} · {w.year} · Sec {w.section}</span>
+                                    </div>
+                                    <h4 className="nm-card-title">{w.subjectName}</h4>
+                                    <div className="nm-card-sub" style={{ marginTop: '3px' }}>
+                                      <span>{w.facultyRole || 'Main Faculty'}{w.allocationRow ? ` (R${Number(w.allocationRow) + 1})` : ''}</span>
+                                    </div>
+                                  </div>
+                                  <span className={`nm-badge ${rowIsOverloaded ? 'nm-badge-red' : 'nm-badge-green'}`}>
+                                    {rowIsOverloaded ? '⚠ Overload' : `${rowTotal}h`}
+                                  </span>
+                                </div>
+
+                                <div className="nm-metrics-grid">
+                                  <div className="nm-metric-tile">
+                                    <span className="nm-metric-label">L (Hrs)</span>
+                                    <span className="nm-metric-val">{w.manualL || 0}</span>
+                                  </div>
+                                  <div className="nm-metric-tile">
+                                    <span className="nm-metric-label">T (Hrs)</span>
+                                    <span className="nm-metric-val">{w.manualT || 0}</span>
+                                  </div>
+                                  <div className="nm-metric-tile">
+                                    <span className="nm-metric-label">P (Hrs)</span>
+                                    <span className="nm-metric-val">{w.manualP || 0}</span>
+                                  </div>
+                                  <div className="nm-metric-tile">
+                                    <span className="nm-metric-label">Credits</span>
+                                    <span className="nm-metric-val">{w.C || 0}</span>
+                                  </div>
+                                </div>
+
+                                <div className="nm-card-actions">
+                                  <button type="button" className="nm-action-btn nm-action-edit" onClick={() => openEdit(w)}>
+                                    ✎ Edit
+                                  </button>
+                                  <button type="button" className="nm-action-btn nm-action-delete" onClick={() => setDeleteTarget(w)}>
+                                    ✕ Delete
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div className="nm-wl-total-bar">
+                            <span>Assigned Total: L {totalManualL} · T {totalManualT} · P {totalManualP}</span>
+                            <span>{grandTotal} hrs/wk</span>
+                          </div>
+                        </div>
+                      );
+                    })() : (
                     <div className="wl-faculty-table-scroll">
                     <table className="wl-table">
                       <thead>
@@ -2352,6 +2422,7 @@ const WorkloadPage = ({ submissions }) => {
                       </tbody>
                     </table>
                     </div>
+                    )}
                   </div>
                 );
               })}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import API from './config';
 import './LoginPage.css';
 
@@ -1157,6 +1158,29 @@ const LoginPage = ({ onLogin }) => {
               </button>
             </>
           )}
+
+          <div
+            style={{
+              marginTop: '18px',
+              paddingTop: '12px',
+              borderTop: '1px solid rgba(255,255,255,0.12)',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: '10px',
+              flexWrap: 'wrap',
+              fontSize: '12px',
+              color: 'rgba(255,255,255,0.65)',
+            }}
+          >
+            <Link to="/privacy-policy" style={{ color: '#c7d2fe', textDecoration: 'none', fontWeight: 500 }}>
+              Privacy Policy
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/terms" style={{ color: '#c7d2fe', textDecoration: 'none', fontWeight: 500 }}>
+              Terms &amp; Conditions
+            </Link>
+          </div>
 
         </div>
       </div>

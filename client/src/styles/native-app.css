@@ -1,0 +1,958 @@
+/* ============================================================================
+   native-app.css — Pure Gradient Mobile-App UI (Active ONLY in Mobile APK/AAB)
+   Scoped strictly under html.native-mobile-app so desktop/web client is untouched.
+   ============================================================================ */
+
+/* 1. Remove web-browser feel & establish luminous soft-indigo app canvas */
+html.native-mobile-app,
+html.native-mobile-app body {
+  background: linear-gradient(180deg, #eef2ff 0%, #f5f7ff 42%, #f8fafc 100%) !important;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+html.native-mobile-app button,
+html.native-mobile-app .dash-card,
+html.native-mobile-app .nm-card,
+html.native-mobile-app .mbn-item {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.native-mobile-app input,
+html.native-mobile-app textarea,
+html.native-mobile-app select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* 2. Gradient App Bar (.dash-topbar) — Fix Logout & control clipping completely */
+html.native-mobile-app .dash-topbar {
+  background: linear-gradient(135deg, #090e22 0%, #141f4c 58%, #1e2d6b 100%) !important;
+  border-bottom: 1px solid rgba(129, 140, 248, 0.25);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  padding: 10px 12px 11px !important;
+  gap: 8px !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  position: sticky !important;
+  top: 0;
+  z-index: 90;
+}
+
+html.native-mobile-app .dash-topbar-brand {
+  width: 100% !important;
+  gap: 10px !important;
+  align-items: center !important;
+}
+
+html.native-mobile-app .sidebar-toggle-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+html.native-mobile-app .dash-logo-mark {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+html.native-mobile-app .dash-site-name {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, #ffffff 0%, #c7d2fe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+html.native-mobile-app .dash-role-badge {
+  border-radius: 999px !important;
+  padding: 2px 8px !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.04em;
+}
+
+/* Balanced wrapped action row — ZERO clipped Logout button */
+html.native-mobile-app .dash-topbar-right {
+  width: 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  overflow: visible !important;
+}
+
+html.native-mobile-app .dash-semester-toggle {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px !important;
+  padding: 2px !important;
+  height: 32px !important;
+}
+
+html.native-mobile-app .dash-period-select {
+  height: 26px !important;
+  min-height: 26px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  padding: 0 6px !important;
+  color: #f8fafc !important;
+}
+
+html.native-mobile-app .dash-semester-toggle .dash-switch-btn {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  transition: all 0.18s ease;
+}
+
+html.native-mobile-app .dash-semester-toggle .dash-switch-btn.active {
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.45);
+}
+
+html.native-mobile-app .dash-topbar-right > .dash-switch-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(59, 130, 246, 0.3)) !important;
+  border: 1px solid rgba(165, 180, 252, 0.4) !important;
+  color: #e0e7ff !important;
+}
+
+html.native-mobile-app .dash-logout-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 10px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(220, 38, 38, 0.22)) !important;
+  border: 1px solid rgba(252, 165, 165, 0.45) !important;
+  color: #fecaca !important;
+  margin-left: auto;
+}
+
+/* 3. Clean App Content Spacing above Floating Bottom Dock */
+html.native-mobile-app .dash-page,
+html.native-mobile-app .main-content {
+  padding: 12px 12px calc(94px + env(safe-area-inset-bottom, 12px)) !important;
+  background: transparent !important;
+}
+
+html.native-mobile-app .fp-wrapper,
+html.native-mobile-app .cp-wrapper,
+html.native-mobile-app .wl-wrapper,
+html.native-mobile-app .ap-wrapper,
+html.native-mobile-app .ff-wrapper,
+html.native-mobile-app .smp-wrapper,
+html.native-mobile-app .pr-wrapper,
+html.native-mobile-app .aym-container,
+html.native-mobile-app .dd-wrapper,
+html.native-mobile-app .mw-wrapper,
+html.native-mobile-app .ms-wrapper {
+  padding: 4px 0 calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  background: transparent !important;
+}
+
+/* 4. Luminous Gradient Floating Bottom Navigation Dock */
+html.native-mobile-app .mbn-dock-wrap {
+  bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
+  max-width: calc(100vw - 14px) !important;
+}
+
+html.native-mobile-app .mbn-pill {
+  background: linear-gradient(135deg, rgba(10, 16, 36, 0.96) 0%, rgba(23, 34, 77, 0.96) 100%) !important;
+  border: 1px solid rgba(129, 140, 248, 0.3) !important;
+  box-shadow:
+    0 14px 32px rgba(15, 23, 42, 0.42),
+    0 2px 10px rgba(99, 102, 241, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  padding: 5px 7px !important;
+}
+
+html.native-mobile-app .mbn-item {
+  border-radius: 999px !important;
+  padding: 6px 12px !important;
+  color: rgba(203, 213, 225, 0.78) !important;
+}
+
+html.native-mobile-app .mbn-item.active {
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+html.native-mobile-app .mbn-arrow-btn {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(59, 130, 246, 0.25)) !important;
+  border: 1px solid rgba(165, 180, 252, 0.35) !important;
+  color: #ffffff !important;
+  width: 24px !important;
+  height: 36px !important;
+  border-radius: 999px !important;
+}
+
+/* 5. Dashboard Overview & KPI Gradient Cards */
+html.native-mobile-app .dash-section-title,
+html.native-mobile-app .fp-heading,
+html.native-mobile-app .cp-heading,
+html.native-mobile-app .wl-heading,
+html.native-mobile-app .ap-heading,
+html.native-mobile-app .ff-title,
+html.native-mobile-app .smp-title,
+html.native-mobile-app .dd-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  letter-spacing: -0.02em;
+}
+
+html.native-mobile-app .dash-cards:not(.dash-desig-grid) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+/* Designation-Wise Workload Cards: Single-column crisp full-width gradient cards on mobile */
+html.native-mobile-app .dash-cards.dash-desig-grid,
+html.native-mobile-app .admin-desig-grid {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 12px !important;
+  width: 100% !important;
+}
+
+@media (min-width: 640px) {
+  html.native-mobile-app .dash-cards.dash-desig-grid,
+  html.native-mobile-app .admin-desig-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+html.native-mobile-app .dash-desig-tabs,
+html.native-mobile-app .admin-desig-tabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 8px !important;
+  padding: 6px 2px 12px !important;
+  margin-bottom: 14px !important;
+  border-bottom: 1px solid rgba(199, 210, 254, 0.55) !important;
+}
+
+html.native-mobile-app .dash-desig-tabs::-webkit-scrollbar,
+html.native-mobile-app .admin-desig-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+html.native-mobile-app .dash-desig-tabs > button,
+html.native-mobile-app .admin-desig-tabs > button {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+  min-height: 34px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border: 1px solid #dbe4f3 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+html.native-mobile-app .dash-desig-tabs > button[style*="4f46e5"],
+html.native-mobile-app .admin-desig-tabs > button[style*="4f46e5"] {
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.34) !important;
+}
+
+html.native-mobile-app .dash-card.dash-desig-card,
+html.native-mobile-app .stat-card.admin-desig-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+  background: linear-gradient(145deg, #ffffff 0%, #f3f6ff 100%) !important;
+  border: 1px solid rgba(199, 210, 254, 0.85) !important;
+  border-radius: 18px !important;
+  padding: 15px 15px 13px !important;
+  box-shadow: 0 6px 20px rgba(30, 41, 59, 0.07) !important;
+  gap: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+}
+
+html.native-mobile-app .dash-card.dash-desig-card.is-overloaded,
+html.native-mobile-app .stat-card.admin-desig-item.is-overloaded {
+  background: linear-gradient(145deg, #ffffff 0%, #fef2f2 100%) !important;
+  border: 1.5px solid #fca5a5 !important;
+}
+
+html.native-mobile-app .dash-desig-head {
+  align-items: center !important;
+  gap: 10px !important;
+  margin-bottom: 11px !important;
+}
+
+html.native-mobile-app .dash-desig-head .dash-card-icon {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 12px !important;
+  flex-shrink: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+html.native-mobile-app .dash-desig-name {
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  line-height: 1.25 !important;
+  word-break: break-word;
+}
+
+html.native-mobile-app .dash-desig-sub {
+  font-size: 11px !important;
+  color: #64748b !important;
+  margin-top: 2px;
+}
+
+html.native-mobile-app .dash-desig-count-box {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  padding: 5px 10px;
+  min-width: 54px;
+  text-align: center !important;
+}
+
+html.native-mobile-app .dash-desig-count {
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  display: block;
+}
+
+html.native-mobile-app .dash-desig-count-lbl {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #4f46e5;
+  letter-spacing: 0.05em;
+  margin-top: 1px;
+}
+
+html.native-mobile-app .dash-desig-metrics {
+  border-top: 1px solid rgba(203, 213, 225, 0.55) !important;
+  padding-top: 10px !important;
+  gap: 8px !important;
+}
+
+html.native-mobile-app .dash-desig-metric {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2ff 100%) !important;
+  border: 1px solid #dbe4f3 !important;
+  border-radius: 11px !important;
+  padding: 7px 4px !important;
+}
+
+.nm-desig-footer {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(226, 232, 240, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nm-desig-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nm-desig-bar-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.nm-desig-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1 0%, #38bdf8 100%);
+  transition: width 0.35s ease;
+}
+
+.nm-desig-bar-fill.is-over {
+  background: linear-gradient(90deg, #ef4444 0%, #f97316 100%);
+}
+
+.nm-desig-pct {
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  min-width: 34px;
+  text-align: right;
+}
+
+.nm-desig-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nm-desig-status {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nm-desig-status.ok {
+  color: #15803d;
+}
+
+.nm-desig-status.over {
+  color: #dc2626;
+}
+
+.nm-desig-cta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+/* AdminDashboard Overview & Welcome Gradient Polish */
+html.native-mobile-app .welcome-card {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4338ca 100%) !important;
+  color: #ffffff !important;
+  border-radius: 18px !important;
+  box-shadow: 0 10px 24px rgba(49, 46, 129, 0.28) !important;
+  border: 1px solid rgba(165, 180, 252, 0.28) !important;
+}
+
+html.native-mobile-app .welcome-card h1,
+html.native-mobile-app .welcome-card .emp-id {
+  color: #ffffff !important;
+}
+
+html.native-mobile-app .admin-desig-section {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, #ffffff 100%) !important;
+  border: 1px solid rgba(199, 210, 254, 0.65) !important;
+  border-radius: 18px !important;
+  padding: 14px 12px !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.native-mobile-app .admin-stats:not(.admin-desig-grid) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+html.native-mobile-app .admin-stats:not(.admin-desig-grid) > .stat-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7ff 100%) !important;
+  border: 1px solid rgba(199, 210, 254, 0.72) !important;
+  border-radius: 16px !important;
+  padding: 13px 11px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+}
+
+html.native-mobile-app .dash-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f4f7ff 100%) !important;
+  border: 1px solid rgba(199, 210, 254, 0.65) !important;
+  border-radius: 16px !important;
+  padding: 13px 12px !important;
+  box-shadow: 0 4px 16px rgba(30, 41, 59, 0.06) !important;
+  gap: 10px !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+html.native-mobile-app .dash-card:active {
+  transform: scale(0.98);
+}
+
+html.native-mobile-app .dash-card-icon {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+html.native-mobile-app .dash-card-value {
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+}
+
+html.native-mobile-app .dash-card-label {
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  color: #475569 !important;
+}
+
+/* 6. Clean Search Bars — Fix overlapping icon over placeholder "Search" */
+html.native-mobile-app .fp-search,
+html.native-mobile-app .cp-search,
+html.native-mobile-app .wl-search,
+html.native-mobile-app .ff-search,
+html.native-mobile-app .ff-faculty-search-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: #ffffff !important;
+  border: 1.5px solid #dbe4f3 !important;
+  border-radius: 12px !important;
+  min-height: 42px !important;
+  padding: 9px 36px 9px 38px !important;
+  font-size: 14px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+
+html.native-mobile-app .ff-faculty-search-input-wrap,
+html.native-mobile-app .ff-search-wrap {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+html.native-mobile-app .ff-search-icon,
+html.native-mobile-app .ff-faculty-search-icon,
+html.native-mobile-app .fp-search-icon,
+html.native-mobile-app .cp-search-icon,
+html.native-mobile-app .wl-search-icon {
+  position: absolute !important;
+  left: 12px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  z-index: 2;
+  color: #6366f1 !important;
+}
+
+/* 7. Segmented Gradient Tabs & Action Buttons */
+html.native-mobile-app .ff-tab-group {
+  display: flex !important;
+  width: 100% !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  gap: 6px !important;
+  padding: 4px !important;
+  border-radius: 14px !important;
+  background: rgba(226, 232, 240, 0.55) !important;
+}
+
+html.native-mobile-app .ff-tab-group::-webkit-scrollbar {
+  display: none;
+}
+
+html.native-mobile-app .ff-tab {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  border-radius: 10px !important;
+  padding: 8px 13px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  min-height: 36px !important;
+}
+
+html.native-mobile-app .ff-tab.ff-tab-active {
+  background: linear-gradient(135deg, #6366f1 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+}
+
+html.native-mobile-app .cp-prog-tab.active,
+html.native-mobile-app .cp-year-tab.active,
+html.native-mobile-app .ap-prog-tab.active,
+html.native-mobile-app .ap-year-tab.active,
+html.native-mobile-app .smp-prog-btn.active,
+html.native-mobile-app .smp-year-pill.active,
+html.native-mobile-app .wl-year-tab.active {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3) !important;
+}
+
+html.native-mobile-app .fp-btn-add,
+html.native-mobile-app .cp-btn-add,
+html.native-mobile-app .wl-btn-add,
+html.native-mobile-app .ff-btn-submit,
+html.native-mobile-app .dmm-btn-save {
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.32) !important;
+}
+
+html.native-mobile-app .fp-btn-export,
+html.native-mobile-app .cp-export-csv,
+html.native-mobile-app .wl-btn-csv,
+html.native-mobile-app .wl-btn-excel,
+html.native-mobile-app .wl-btn-pdf {
+  border-radius: 11px !important;
+  font-weight: 600 !important;
+}
+
+html.native-mobile-app .fp-btn,
+html.native-mobile-app .cp-btn,
+html.native-mobile-app .ap-btn {
+  border-radius: 11px !important;
+  min-height: 38px !important;
+}
+
+/* 8. Profile Hero Card & Personal Details Gradient Styling */
+html.native-mobile-app .pr-hero-card {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 52%, #4338ca 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(165, 180, 252, 0.3) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 12px 28px rgba(49, 46, 129, 0.28) !important;
+}
+
+html.native-mobile-app .pr-hero-card .pr-name {
+  color: #ffffff !important;
+}
+
+html.native-mobile-app .pr-hero-card .pr-desig-pill {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #e0e7ff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+html.native-mobile-app .pr-hero-card .pr-empid-label {
+  color: #c7d2fe !important;
+}
+
+html.native-mobile-app .pr-hero-card .pr-stat-val {
+  color: #ffffff !important;
+}
+
+html.native-mobile-app .pr-hero-card .pr-stat-lbl {
+  color: #c7d2fe !important;
+}
+
+html.native-mobile-app .pr-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f8faff 100%) !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* 9. Allocation Page Notice & Matrix Tuning on Phones */
+html.native-mobile-app .ap-autofill-notice {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+  border: 1px solid #fcd34d !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+
+html.native-mobile-app .ap-th-course,
+html.native-mobile-app .ap-td-course {
+  min-width: 112px !important;
+  max-width: 126px !important;
+  padding: 8px 6px !important;
+  font-size: 11px !important;
+}
+
+/* 10. Section Management Mobile Cards with Gradients */
+html.native-mobile-app .smp-stat-card,
+html.native-mobile-app .smp-add-card,
+html.native-mobile-app .smp-section-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f5f7ff 100%) !important;
+  border: 1px solid #dbe4f3 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* 11. Reusable Native Mobile List Card System (.nm-card-list / .nm-card) */
+.nm-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 100%;
+}
+
+.nm-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f6f8ff 100%);
+  border: 1px solid rgba(199, 210, 254, 0.72);
+  border-radius: 16px;
+  padding: 13px 14px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nm-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nm-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.nm-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(99, 102, 241, 0.28);
+}
+
+.nm-card-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.nm-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.nm-card-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #64748b;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.nm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nm-badge-indigo {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.nm-badge-green {
+  background: linear-gradient(135deg, #ecfdf5 0%, #dcfce7 100%);
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.nm-badge-amber {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.nm-badge-red {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.nm-badge-slate {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.nm-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nm-metrics-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.nm-metrics-grid.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.nm-metric-tile {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2ff 100%);
+  border: 1px solid #dbe4f3;
+  border-radius: 10px;
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.nm-metric-label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.nm-metric-val {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.nm-card-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.nm-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+.nm-action-btn {
+  flex: 1;
+  min-height: 38px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.nm-action-edit {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  color: #4338ca;
+  border-color: #c7d2fe;
+}
+
+.nm-action-delete {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.nm-action-primary {
+  background: linear-gradient(135deg, #6366f1 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
+}
+
+/* Native Mobile Workload Sub-cards */
+.nm-wl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+.nm-wl-subcard {
+  background: linear-gradient(145deg, #ffffff 0%, #f8faff 100%);
+  border: 1px solid #dbe4f3;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nm-wl-total-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border: 1px solid #c7d2fe;
+  font-size: 12px;
+  font-weight: 700;
+  color: #312e81;
+}
+
+/* Hide desktop 4-way scroll arrow overlay inside native mobile card mode */
+html.native-mobile-app .fp-scroll-ctrl {
+  display: none !important;
+}
+
+/* Bottom-sheet polish for modals in Mobile App */
+html.native-mobile-app .fp-modal,
+html.native-mobile-app .cp-modal,
+html.native-mobile-app .wl-modal,
+html.native-mobile-app .dmm-modal {
+  border-radius: 22px !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.35) !important;
+  border: 1px solid rgba(199, 210, 254, 0.6) !important;
+}
+
+html.native-mobile-app .dmm-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  background: linear-gradient(145deg, #ffffff 0%, #f5f7ff 100%) !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid #dbe4f3 !important;
+  margin-bottom: 14px !important;
+}
+
+html.native-mobile-app .dmm-form input,
+html.native-mobile-app .dmm-form select,
+html.native-mobile-app .dmm-btn-save {
+  width: 100% !important;
+  min-height: 44px !important;
+  border-radius: 11px !important;
+}

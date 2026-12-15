@@ -4,6 +4,7 @@ import { authJsonHeaders } from '../utils/apiFetchAll';
 import { useToast } from '../Toast';
 import { MESSAGES, formatApiError } from '../utils/messages';
 import { useAcademicPeriod } from '../AcademicPeriodContext';
+import { isNativeMobileApp } from '../utils/mobileApp';
 
 const AdminManagement = ({ user }) => {
   const { showToast } = useToast();
@@ -150,6 +151,50 @@ const AdminManagement = ({ user }) => {
               }}
             />
           </div>
+          {isNativeMobileApp() ? (
+            <div className="nm-card-list">
+              {filteredUsers.length === 0 ? (
+                <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+                  No faculty records found matching &quot;{searchTerm}&quot;.
+                </div>
+              ) : filteredUsers.map((u, idx) => (
+                <div key={u.empId} className="nm-card">
+                  <div className="nm-card-head">
+                    <div className="nm-card-title-wrap">
+                      <h4 className="nm-card-title">{u.name}</h4>
+                      <div className="nm-card-sub">
+                        <span>#{u.slNo || idx + 1}</span>
+                        <span>ID: <strong>{u.empId}</strong></span>
+                        <span>{u.department || 'CSE'}</span>
+                      </div>
+                    </div>
+                    <span className={`nm-badge ${u.isEffectiveAdmin ? 'nm-badge-green' : 'nm-badge-slate'}`}>
+                      {u.isEffectiveAdmin ? 'Admin' : 'Faculty'}
+                    </span>
+                  </div>
+                  <div className="nm-card-meta-row">
+                    <span className="nm-badge nm-badge-indigo">{u.designation}</span>
+                  </div>
+                  <div className="nm-card-actions">
+                    {u.isEnvAdmin ? (
+                      <span style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic' }}>System Configured Admin</span>
+                    ) : (user && u.empId === (user.id || user.empId)) ? (
+                      <span style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic' }}>Current Signed-In User</span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={updatingEmpId === u.empId}
+                        onClick={() => handleToggleAdmin(u.empId, u.isEffectiveAdmin)}
+                        className={`nm-action-btn ${u.isEffectiveAdmin ? 'nm-action-delete' : 'nm-action-primary'}`}
+                      >
+                        {u.isEffectiveAdmin ? 'Remove Admin Access' : 'Grant Admin Access'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
           <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '14px' }}>
             <thead>
@@ -218,6 +263,7 @@ const AdminManagement = ({ user }) => {
             </tbody>
           </table>
           </div>
+          )}
         </>
       )}
     </div>

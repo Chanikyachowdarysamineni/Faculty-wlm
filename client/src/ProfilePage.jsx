@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import './ProfilePage.css';
 import API from './config';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
@@ -860,6 +861,58 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
           >
             Logout
           </button>
+        </section>
+
+        {/* Legal & Policies Card */}
+        <section className="pp-card" style={{ borderLeft: '4px solid #6366f1' }}>
+          <h2 className="pp-card-title">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            Legal &amp; Policies
+          </h2>
+          <p style={{ marginBottom: '14px', fontSize: '13.5px', color: '#64748b' }}>
+            Review how CSE Faculty Work collects, uses, and safeguards institutional faculty &amp; workload information.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <Link
+              to="/privacy-policy"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '9px 15px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)',
+                color: '#4338ca',
+                border: '1px solid #c7d2fe',
+                textDecoration: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              Privacy Policy →
+            </Link>
+            <Link
+              to="/terms"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '9px 15px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+                color: '#334155',
+                border: '1px solid #cbd5e1',
+                textDecoration: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              Terms &amp; Conditions →
+            </Link>
+          </div>
         </section>
 
       </div>

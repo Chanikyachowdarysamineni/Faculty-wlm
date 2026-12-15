@@ -11,6 +11,7 @@ import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
 import { publicRoutes, protectedRoutes } from './routes';
 import InstallAppBanner from './components/InstallAppBanner';
+import { isNativeMobileApp } from './utils/mobileApp';
 
 // Restore a previously saved session (token and user payload saved at login)
 function loadSavedUser() {
@@ -90,6 +91,19 @@ function App() {
     window.addEventListener('wlm:unauthorized', onUnauthorized);
     return () => window.removeEventListener('wlm:unauthorized', onUnauthorized);
   }, [handleLogout]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const isNative = isNativeMobileApp();
+    if (isNative) {
+      document.documentElement.classList.add('native-mobile-app');
+      document.body.classList.add('native-mobile-app');
+    }
+    return () => {
+      document.documentElement.classList.remove('native-mobile-app');
+      document.body.classList.remove('native-mobile-app');
+    };
+  }, []);
 
   useEffect(() => {
     const cap = typeof window !== 'undefined' ? window.Capacitor : null;

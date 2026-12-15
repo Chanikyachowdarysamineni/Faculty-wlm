@@ -564,6 +564,17 @@ const registerApiRoutes = (prefix) => {
 registerApiRoutes('/deva');
 registerApiRoutes('/csefaculty/deva');
 
+// ── Public Legal Pages (Google Play Store & Institutional Compliance) ──
+const { renderLegalHtml } = require('./utils/legalPages');
+app.get(['/privacy-policy', '/deva/privacy-policy'], (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.status(200).send(renderLegalHtml('privacy'));
+});
+app.get(['/terms', '/terms-and-conditions', '/deva/terms', '/deva/terms-and-conditions'], (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.status(200).send(renderLegalHtml('terms'));
+});
+
 // ── Serve React production build ───────────────────────────
 // Express serves the frontend at /csefaculty so a single process handles everything
 const clientBuildPath = path.join(__dirname, '..', '..', 'client', 'build');
