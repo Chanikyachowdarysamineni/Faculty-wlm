@@ -152,7 +152,8 @@ const WorkloadPage = ({ submissions }) => {
     .map(r => (typeof r === 'string' ? r : (r.value || r.name || r.label)))
     .filter(Boolean);
   const FACULTY_ROLES = Array.from(new Set([
-    ...(configuredFacultyRoles.length > 0 ? configuredFacultyRoles : DEFAULT_FACULTY_ROLES)
+    ...DEFAULT_FACULTY_ROLES,
+    ...configuredFacultyRoles
   ])).filter(Boolean);
 
   const DEFAULT_PROGRAMS = ['B.Tech', 'M.Tech'];
@@ -556,10 +557,8 @@ const WorkloadPage = ({ submissions }) => {
   });
 
   const isMainOrSupportingRole = form.facultyRole === 'Main Faculty' || form.facultyRole === 'Supporting Faculty';
-  const filteredFaculty = allMatchingFaculty.filter(f => {
-    if (isMainOrSupportingRole && isTaDesignationFaculty(f)) return false;
-    return true;
-  });
+  // Always keep TA / Instructors selectable directly in the employee dropdown (handleEmpIdChange auto-switches role to TA)
+  const filteredFaculty = allMatchingFaculty;
   const matchedTaFaculty = allMatchingFaculty.filter(f => isTaDesignationFaculty(f));
 
   // ── Fetch faculty workload hours summary ──
@@ -728,13 +727,25 @@ const WorkloadPage = ({ submissions }) => {
   const openAdd = async (selectedFaculty = null) => {
     const emptyFormData = { ...emptyForm };
 
-    // If a faculty is selected and they already have capacity set, auto-use their capacity
-    if (selectedFaculty) {
-      const existingCapacity = getFacultyExistingCapacity(selectedFaculty);
+    // Only treat string empIds as preselected faculty (avoid React Click SyntheticEvent)
+    const preselectedEmpId = typeof selectedFaculty === 'string' ? selectedFaculty.trim() : '';
+    if (preselectedEmpId) {
+      const existingCapacity = getFacultyExistingCapacity(preselectedEmpId);
       if (existingCapacity !== null) {
         emptyFormData.capacity = String(existingCapacity);
       }
-      emptyFormData.empId = selectedFaculty;
+      emptyFormData.empId = preselectedEmpId;
+      const fac = facultyList.find(f => f.empId === preselectedEmpId);
+      if (fac) {
+        emptyFormData.empName = fac.name || '';
+        emptyFormData.designation = fac.designation || '';
+        emptyFormData.mobile = fac.mobile || '';
+        if (isTaDesignationFaculty(fac)) {
+          emptyFormData.facultyRole = 'TA';
+          emptyFormData.manualL = '0';
+          emptyFormData.taAllocationRow = 'R2';
+        }
+      }
     }
 
     setForm(emptyFormData);
@@ -921,15 +932,44 @@ const WorkloadPage = ({ submissions }) => {
         return;
       }
 
+      const selectedCourseObj = courseList.find(c => String(c.id || c.courseId) === String(resolvedCrsId));
+      const toIntOrZero = (val, fallback = 0) => {
+        if (val !== undefined && val !== null && String(val).trim() !== '') {
+          const parsed = Number.parseInt(val, 10);
+          if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+        }
+        const fb = Number.parseInt(fallback, 10);
+        return Number.isFinite(fb) && fb >= 0 ? fb : 0;
+      };
+
+      const resolvedTaRowNum = (() => {
+        if (selectedRole !== 'TA') return undefined;
+        if (form.taAllocationRow && ({ R2: 1, R3: 2, R4: 3 }[form.taAllocationRow])) {
+          return { R2: 1, R3: 2, R4: 3 }[form.taAllocationRow];
+        }
+        const usedRows = new Set(
+          workloads
+            .filter((w) => (
+              String(w.facultyRole || '') === 'TA'
+              && Number(w.courseId || 0) === Number(resolvedCrsId || 0)
+              && String(w.year) === String(normalizedYear)
+              && String(w.section) === String(resolvedSection)
+              && (!editTarget || String(w.id) !== String(editTarget.id))
+            ))
+            .map((w) => Number(w.allocationRow || 1))
+        );
+        return [1, 2, 3].find((r) => !usedRows.has(r)) || 1;
+      })();
+
       const payload = {
         empId: resolvedEmpId,
         courseId: resolvedCrsId,
         facultyRole: selectedRole,
         year: normalizedYear,  // Use normalized year (I, II, III, IV)
         section: String(resolvedSection).trim() || 'default',  // Fallback section
-        manualL: selectedRole === 'TA' ? 0 : (form.manualL !== '' ? parseInt(form.manualL) : (courseList.find(c => String(c.id || c.courseId) === String(resolvedCrsId))?.L || 0)),
-        manualT: form.manualT !== '' ? parseInt(form.manualT) : (courseList.find(c => String(c.id || c.courseId) === String(resolvedCrsId))?.T || 0),
-        manualP: form.manualP !== '' ? parseInt(form.manualP) : (courseList.find(c => String(c.id || c.courseId) === String(resolvedCrsId))?.P || 0),
+        manualL: selectedRole === 'TA' ? 0 : toIntOrZero(form.manualL, selectedCourseObj?.L ?? 0),
+        manualT: toIntOrZero(form.manualT, selectedCourseObj?.T ?? 0),
+        manualP: toIntOrZero(form.manualP, selectedCourseObj?.P ?? 0),
         // capacity is now purely derived from Faculty
         ...(form.empId === '__other__' && {
           empNameOverride: form.empNameOther.trim() || 'Other Faculty',
@@ -943,7 +983,7 @@ const WorkloadPage = ({ submissions }) => {
             : form.courseType
         }),
         ...(selectedRole === 'TA' && {
-          allocationRow: { R2: 1, R3: 2, R4: 3 }[form.taAllocationRow] || 1
+          allocationRow: resolvedTaRowNum
         }),
         allowOverload: form.allowOverload,
         semester: selectedSemester,
@@ -1011,11 +1051,12 @@ const WorkloadPage = ({ submissions }) => {
               subjectName: existingWorkload.subjectName,
               year: existingWorkload.year,
               section: existingWorkload.section,
-              manualL: String(existingWorkload.manualL || ''),
-              manualT: String(existingWorkload.manualT || ''),
-              manualP: String(existingWorkload.manualP || ''),
-              facultyRole: existingWorkload.facultyRole,
-              allocationRow: existingWorkload.allocationRow || ''
+              manualL: existingWorkload.facultyRole === 'TA' ? '0' : String(existingWorkload.manualL ?? ''),
+              manualT: String(existingWorkload.manualT ?? ''),
+              manualP: String(existingWorkload.manualP ?? ''),
+              facultyRole: existingWorkload.facultyRole || 'Main Faculty',
+              taAllocationRow: { 1: 'R2', 2: 'R3', 3: 'R4' }[existingWorkload.allocationRow] || 'R2',
+              allowOverload: false
             });
             showToast({ type: 'success', message: 'This workload exists. Opening for editing...' });
             setSaving(false);
@@ -1421,7 +1462,7 @@ const WorkloadPage = ({ submissions }) => {
           >
             📄&nbsp;{showForms ? 'Hide Forms' : 'Workload Forms'}
           </button>
-          <button className="wl-btn wl-btn-add" onClick={openAdd}>
+          <button className="wl-btn wl-btn-add" onClick={() => openAdd()}>
             +&nbsp;Assign Workload
           </button>
           <button

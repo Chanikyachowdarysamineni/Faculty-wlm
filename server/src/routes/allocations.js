@@ -360,12 +360,14 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
 
     const year = normalizeYear(rawYear);
 
-    const semType = req.academicPeriod?.academicYearSemester?.semesterType || semester ;
-    const yearName = req.academicPeriod?.academicYear?.name;
+    const semType = req.academicPeriod?.academicYearSemester?.semesterType || semester || req.query?.semester || req.headers['x-semester'];
+    const yearName = req.academicPeriod?.academicYear?.name || req.body?.academicYear || req.query?.academicYear || req.headers['x-academic-year'];
     const semId = req.getSemesterId();
 
     if (!yearName) {
-      return sendError(res, 'Validation failed', 400);
+      await session.abortTransaction();
+      session.endSession();
+      return sendError(res, 'Validation failed: Academic Year is required', 400);
     }
 
     const allSlots = [

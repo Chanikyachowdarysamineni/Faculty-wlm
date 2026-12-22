@@ -48,6 +48,25 @@ const EXACT_DUPLICATE_MSG = 'Workload already assigned. This course is already a
 // C-4 FIX: Define FACULTY_ROLES constant (was referenced but never declared, causing ReferenceError)
 const FACULTY_ROLES = ['Main Faculty', 'Supporting Faculty', 'TA'];
 
+const normalizeFacultyRoleInput = (rawRole, fallback = 'Main Faculty') => {
+  const cleaned = String(rawRole || '').trim().toLowerCase();
+  if (!cleaned) return fallback;
+  if (cleaned === 'ta' || cleaned === 'teaching assistant' || cleaned === 'teaching associate') return 'TA';
+  if (cleaned === 'supporting faculty' || cleaned === 'supporting') return 'Supporting Faculty';
+  if (cleaned === 'main faculty' || cleaned === 'main') return 'Main Faculty';
+  return FACULTY_ROLES.includes(String(rawRole).trim()) ? String(rawRole).trim() : fallback;
+};
+
+const parseTaAllocationRow = (rawRow) => {
+  if (rawRow === undefined || rawRow === null || String(rawRow).trim() === '') return null;
+  const upper = String(rawRow).trim().toUpperCase();
+  if (upper === 'R2') return 1;
+  if (upper === 'R3') return 2;
+  if (upper === 'R4') return 3;
+  const parsed = Number(rawRow);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 3 ? parsed : NaN;
+};
+
 const MAIN_FACULTY_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
 const ROLE_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
 const TA_SECTION_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
@@ -1396,9 +1415,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
             facultyRole, allocationRow,
             empNameOverride, designationOverride, mobileOverride, courseNameOverride, courseTypeOverride } = req.body;
 
-          const normalizedFacultyRole = FACULTY_ROLES.includes(String(facultyRole || '').trim())
-            ? String(facultyRole).trim()
-            : 'Main Faculty';
+          const normalizedFacultyRole = normalizeFacultyRoleInput(facultyRole, 'Main Faculty');
 
           // CRITICAL: Normalize year to canonical format (I/II/III/IV or M.Tech)
           const normalizedYear = normalizeYear(year);
@@ -1445,12 +1462,13 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         designation: designationOverride || 'Other',
       };
 
-      // TA designations can ONLY be allocated as TA (R2, R3, R4)
+      // TA designations default to 'TA' when facultyRole is omitted, and cannot be Main/Supporting Faculty
       const isMemberTa = await isTaDesignationAsync(effectiveMember.designation);
-      if (isMemberTa && (normalizedFacultyRole === 'Main Faculty' || normalizedFacultyRole === 'Supporting Faculty')) {
+      const effectiveRole = (!facultyRole && isMemberTa) ? 'TA' : normalizedFacultyRole;
+      if (isMemberTa && (effectiveRole === 'Main Faculty' || effectiveRole === 'Supporting Faculty')) {
         await session.abortTransaction();
         session.endSession();
-        return sendError(res, `${effectiveMember.designation} can only be allocated as TA (R2, R3, R4), not as ${normalizedFacultyRole}.`, 400);
+        return sendError(res, `${effectiveMember.designation} can only be allocated as TA (R2, R3, R4), not as ${effectiveRole}.`, 400);
       }
 
       const course = courseId > 0 ? await Course.findOne({ courseId: Number(courseId) }).session(session).lean() : null;
@@ -1488,14 +1506,20 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
       const yearName = req.academicPeriod?.academicYear?.name || req.body?.academicYear || req.query?.academicYear || req.headers['x-academic-year'];
       const semType = req.academicPeriod?.academicYearSemester?.semesterType || req.body?.semester || req.query?.semester || req.headers['x-semester'];
       if (!semType) {
+        await session.abortTransaction();
+        session.endSession();
         return sendError(res, 'Validation failed: Semester is required', 400);
       }
       if (course && course.semester && course.semester !== semType) {
+        await session.abortTransaction();
+        session.endSession();
         return sendError(res, `Course belongs to ${course.semester} semester, but active context is ${semType} semester.`, 400);
       }
       const semId = req.getSemesterId();
       
       if (!yearName) {
+        await session.abortTransaction();
+        session.endSession();
         return sendError(res, 'Validation failed: Academic Year is required', 400);
       }
 
@@ -1523,7 +1547,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
       }
 
       const courseTypeKey = normalizeCourseTypeKey(effectiveCourse.courseType);
-      if (normalizedFacultyRole === 'Main Faculty' && courseTypeKey === 'DE' && isRestrictedDeYear(normalizedYear)) {
+      if (effectiveRole === 'Main Faculty' && courseTypeKey === 'DE' && isRestrictedDeYear(normalizedYear)) {
         const filter = buildDeSectionConflictFilter({
           year: normalizedYear,
           section: normalizedSection,
@@ -1539,7 +1563,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         }
       }
 
-      if (normalizedFacultyRole === 'Main Faculty') {
+      if (effectiveRole === 'Main Faculty') {
         const existingMainFilter = {
           courseId: effectiveCourse.courseId,
           year: normalizedYear,
@@ -1590,12 +1614,36 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         }
       }
 
-      if (normalizedFacultyRole === 'TA') {
-        const parsedRow = Number(allocationRow);
-        if (!Number.isInteger(parsedRow) || parsedRow < 1 || parsedRow > 3) {
+      let resolvedTaRow = null;
+      if (effectiveRole === 'TA') {
+        let parsedRow = parseTaAllocationRow(allocationRow);
+        if (parsedRow === null) {
+          // Auto-select first open TA slot (R2=1, R3=2, R4=3) for this course+year+section
+          const existingTaRows = await Workload.find({
+            courseId: effectiveCourse.courseId,
+            year: normalizedYear,
+            section: normalizedSection,
+            facultyRole: 'TA',
+            isDeleted: { $ne: true },
+            empId: { $ne: '' },
+            academicYear: yearName,
+            semester: semType,
+          }).select('allocationRow empId').session(session).lean();
+          const sameEmpRow = existingTaRows.find(r => r.empId === effectiveMember.empId && r.allocationRow >= 1 && r.allocationRow <= 3);
+          if (sameEmpRow) {
+            parsedRow = Number(sameEmpRow.allocationRow);
+          } else {
+            const usedSet = new Set(existingTaRows.map(r => Number(r.allocationRow)));
+            parsedRow = [1, 2, 3].find(r => !usedSet.has(r)) || 1;
+          }
+        }
+        if (Number.isNaN(parsedRow) || parsedRow < 1 || parsedRow > 3) {
           logger.warn('Invalid allocation row for TA', { allocationRow, userId: req.user.id });
+          await session.abortTransaction();
+          session.endSession();
           return sendError(res, 'TA allocationRow must be 1, 2, or 3 (R2, R3, R4).', 400);
         }
+        resolvedTaRow = parsedRow;
 
         const existingTaFilter = {
           courseId: effectiveCourse.courseId,
@@ -1603,20 +1651,24 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
           section: normalizedSection,
           facultyRole: 'TA',
           isDeleted: { $ne: true },
-          empId: { $ne: '' },
           academicYear: yearName,
           semester: semType,
-          allocationRow: parsedRow,
+          allocationRow: resolvedTaRow,
         };
         if (effectiveCourse.courseId === 0) {
           existingTaFilter.subjectName = effectiveCourse.subjectName;
         }
         const existingTa = await Workload.findOne(existingTaFilter).session(session);
         if (existingTa) {
-          if (existingTa.empId === effectiveMember.empId) {
+          if (!existingTa.empId || existingTa.empId === effectiveMember.empId) {
+            existingTa.empId = effectiveMember.empId;
+            existingTa.empName = effectiveMember.name;
+            existingTa.designation = effectiveMember.designation;
+            existingTa.department = effectiveMember.department || 'CSE';
+            existingTa.mobile = effectiveMember.mobile || '';
             existingTa.manualL = 0; // TAs cannot have lecture hours
-            existingTa.manualT = manualT ?? effectiveCourse.T;
-            existingTa.manualP = manualP ?? effectiveCourse.P;
+            existingTa.manualT = manualT !== undefined && manualT !== null && manualT !== '' ? Number(manualT) : effectiveCourse.T;
+            existingTa.manualP = manualP !== undefined && manualP !== null && manualP !== '' ? Number(manualP) : effectiveCourse.P;
             await existingTa.save({ session });
             await syncTAToAllocation({
               courseId: existingTa.courseId,
@@ -1632,16 +1684,21 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
             wsHandler.broadcast({ type: 'workload_updated' });
             return sendSuccess(res, toClient(existingTa), 200, { message: 'TA workload updated successfully.' });
           } else {
-            logger.warn('TA already assigned for section', { courseId: effectiveCourse.courseId, year: normalizedYear, section: normalizedSection, allocationRow: parsedRow, userId: req.user.id });
-            return sendConflict(res, `TA slot R${parsedRow + 1} is already assigned to ${existingTa.empName || existingTa.empId} for this course and section.`);
+            logger.warn('TA already assigned for section', { courseId: effectiveCourse.courseId, year: normalizedYear, section: normalizedSection, allocationRow: resolvedTaRow, userId: req.user.id });
+            await session.abortTransaction();
+            session.endSession();
+            return sendConflict(res, `TA slot R${resolvedTaRow + 1} is already assigned to ${existingTa.empName || existingTa.empId} for this course and section.`);
           }
         }
       }
 
       // CRITICAL: Validate workload hours capacity
-      const lectureHours = normalizedFacultyRole === 'TA' ? 0 : (manualL ?? effectiveCourse.L);
-      const tutorialHours = manualT ?? effectiveCourse.T;
-      const practicalHours = manualP ?? effectiveCourse.P;
+      const parsedManualL = manualL !== undefined && manualL !== null && manualL !== '' ? Number(manualL) : effectiveCourse.L;
+      const parsedManualT = manualT !== undefined && manualT !== null && manualT !== '' ? Number(manualT) : effectiveCourse.T;
+      const parsedManualP = manualP !== undefined && manualP !== null && manualP !== '' ? Number(manualP) : effectiveCourse.P;
+      const lectureHours = effectiveRole === 'TA' ? 0 : (Number.isFinite(parsedManualL) ? parsedManualL : 0);
+      const tutorialHours = Number.isFinite(parsedManualT) ? parsedManualT : 0;
+      const practicalHours = Number.isFinite(parsedManualP) ? parsedManualP : 0;
       const hoursToAssign = lectureHours + tutorialHours + practicalHours;
 
       try {
@@ -1673,7 +1730,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         courseId: effectiveCourse.courseId,
         year: normalizedYear,
         section: normalizedSection,
-        facultyRole: normalizedFacultyRole,
+        facultyRole: effectiveRole,
         isDeleted: { $ne: true },
         academicYear: yearName,
         semester: semType,
@@ -1683,15 +1740,15 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
       }
       const duplicateRole = await Workload.findOne(duplicateRoleFilter).session(session);
       if (duplicateRole) {
-        duplicateRole.manualL = normalizedFacultyRole === 'TA' ? 0 : (manualL ?? effectiveCourse.L);
-        duplicateRole.manualT = manualT ?? effectiveCourse.T;
-        duplicateRole.manualP = manualP ?? effectiveCourse.P;
-        if (normalizedFacultyRole === 'TA' && allocationRow !== undefined) {
-          duplicateRole.allocationRow = Number(allocationRow);
+        duplicateRole.manualL = lectureHours;
+        duplicateRole.manualT = tutorialHours;
+        duplicateRole.manualP = practicalHours;
+        if (effectiveRole === 'TA' && resolvedTaRow !== null) {
+          duplicateRole.allocationRow = resolvedTaRow;
         }
         await duplicateRole.save({ session });
 
-        if (normalizedFacultyRole === 'Main Faculty') {
+        if (effectiveRole === 'Main Faculty') {
           await syncMainFacultyToAllocation({
             courseId: duplicateRole.courseId,
             year: duplicateRole.year,
@@ -1704,7 +1761,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
               designation: duplicateRole.designation,
             },
           }, session);
-        } else if (normalizedFacultyRole === 'TA') {
+        } else if (effectiveRole === 'TA') {
           await syncTAToAllocation({
             courseId: duplicateRole.courseId,
             year: duplicateRole.year,
@@ -1725,7 +1782,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
       const createdDocs = await Workload.create([{
         empId: effectiveMember.empId,
         empName: effectiveMember.name,
-        facultyRole: normalizedFacultyRole,
+        facultyRole: effectiveRole,
         mobile: effectiveMember.mobile || '',
         department: effectiveMember.department || 'CSE',
         designation: effectiveMember.designation,
@@ -1737,17 +1794,17 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         year: normalizedYear,
         section: normalizedSection,
         fixedL: effectiveCourse.L, fixedT: effectiveCourse.T, fixedP: effectiveCourse.P, C: effectiveCourse.C,
-        manualL: normalizedFacultyRole === 'TA' ? 0 : (manualL ?? effectiveCourse.L),
-        manualT: manualT ?? effectiveCourse.T,
-        manualP: manualP ?? effectiveCourse.P,
-        allocationRow: normalizedFacultyRole === 'TA' ? Number(allocationRow) : null,
+        manualL: lectureHours,
+        manualT: tutorialHours,
+        manualP: practicalHours,
+        allocationRow: effectiveRole === 'TA' ? resolvedTaRow : null,
         academicYear: yearName,
         academicYearSemesterId: semId,
         semester: semType,
       }], { session });
       const doc = createdDocs[0];
 
-      if (normalizedFacultyRole === 'Main Faculty') {
+      if (effectiveRole === 'Main Faculty') {
         await syncMainFacultyToAllocation({
           courseId: doc.courseId,
           year: doc.year,
@@ -1762,7 +1819,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         }, session); // H-5: Pass session so sync is part of the same transaction
       }
 
-      if (normalizedFacultyRole === 'TA') {
+      if (effectiveRole === 'TA') {
         await syncTAToAllocation({
           courseId: doc.courseId,
           year: doc.year,
@@ -1831,9 +1888,10 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       facultyRole,
     } = updates;
 
-    const normalizedFacultyRole = FACULTY_ROLES.includes(String(facultyRole || '').trim())
-      ? String(facultyRole).trim()
-      : String(current.facultyRole || 'Main Faculty');
+    const normalizedFacultyRole = normalizeFacultyRoleInput(
+      facultyRole,
+      String(current.facultyRole || 'Main Faculty')
+    );
 
     const nextCourseId = Number(updates.courseId ?? current.courseId);
     const nextYear = String(updates.year ?? current.year).trim();
@@ -1981,19 +2039,21 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
     }
 
     if (normalizedFacultyRole === 'TA') {
-        const nextAllocationRow = (() => {
-          const parsed = Number(updates.allocationRow !== undefined ? updates.allocationRow : existing.allocationRow);
-          return Number.isInteger(parsed) ? parsed : null;
+        const nextAllocationRowCheck = (() => {
+          const parsed = updates.allocationRow !== undefined
+            ? parseTaAllocationRow(updates.allocationRow)
+            : Number(current.allocationRow);
+          return Number.isInteger(parsed) && parsed >= 1 && parsed <= 3 ? parsed : null;
         })();
         
-        if (nextAllocationRow !== null) {
+        if (nextAllocationRowCheck !== null) {
           const duplicateTa = await Workload.findOne({
             _id: { $ne: targetId },
             courseId: effectiveCourse.courseId,
             year: nextYear,
             section: nextSection,
             facultyRole: 'TA',
-            allocationRow: nextAllocationRow,
+            allocationRow: nextAllocationRowCheck,
             isDeleted: { $ne: true },
             empId: { $ne: '' },
             academicYear: yearName,
@@ -2001,6 +2061,8 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
           }).session(session).lean();
           if (duplicateTa) {
             logger.warn('TA duplicate in update', { id: req.params.id, courseId: effectiveCourse.courseId, year: nextYear, section: nextSection, userId: req.user.id });
+            await session.abortTransaction();
+            session.endSession();
             return sendConflict(res, TA_SECTION_DUPLICATE_MSG);
           }
         }
@@ -2020,12 +2082,14 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
 
     if (duplicateRole) {
       logger.warn('Duplicate role in update', { id: req.params.id, empId: effectiveMember.empId, courseId: effectiveCourse.courseId, year: nextYear, section: nextSection, role: normalizedFacultyRole, userId: req.user.id });
+      await session.abortTransaction();
+      session.endSession();
       return sendConflict(res, ROLE_DUPLICATE_MSG);
     }
 
     const nextAllocationRow = (() => {
       if (normalizedFacultyRole !== 'TA') return null;
-      const parsed = Number(updates.allocationRow);
+      const parsed = parseTaAllocationRow(updates.allocationRow);
       if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 3) return parsed;
       return Number(current.allocationRow) || 1;
     })();

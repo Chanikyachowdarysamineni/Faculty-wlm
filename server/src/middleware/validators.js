@@ -32,13 +32,28 @@ const handleValidationErrors = (req, res, next) => {
  * ═══════════════════════════════════════════════════════════
  */
 
+const CANONICAL_YEARS = ['1', '2', '3', '4', '5', '6', 'I', 'II', 'III', 'IV', 'V', 'VI', 'M.TECH_I', 'M.TECH_II', 'OTHER', 'ALL'];
+
+const parseHoursValidator = (label) => (
+  body(label)
+    .optional({ nullable: true, checkFalsy: true })
+    .custom((value) => {
+      if (value === undefined || value === null || String(value).trim() === '') return true;
+      const num = Number(value);
+      if (!Number.isInteger(num) || num < 0 || num > 100) {
+        throw new Error(`${label} must be an integer between 0 and 100`);
+      }
+      return true;
+    })
+);
+
 const validateWorkloadCreate = [
   body('empId')
     .trim()
     .notEmpty()
     .withMessage('Employee ID is required')
-    .isLength({ min: 2, max: 30 })
-    .withMessage('Employee ID must be 2-30 characters'),
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Employee ID must be 1-50 characters'),
 
   body('courseId')
     .custom((value) => {
@@ -56,9 +71,9 @@ const validateWorkloadCreate = [
     .notEmpty()
     .withMessage('Year is required')
     .custom(async (value) => {
-      // Accept various formats and normalize
+      // Accept various formats and canonical years regardless of partial SystemConfig state
       const trimmed = String(value || '').trim().toUpperCase();
-      const valid = await isValidConfigValue('years', trimmed) || ['1', '2', '3', '4', 'ALL'].includes(trimmed);
+      const valid = await isValidConfigValue('years', trimmed) || CANONICAL_YEARS.includes(trimmed);
       if (!valid) throw new Error('Invalid year according to system configuration.');
       return true;
     }),
@@ -68,20 +83,9 @@ const validateWorkloadCreate = [
     .notEmpty()
     .withMessage('Section is required'),
 
-  body('manualL')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Lecture hours (L) must be 0-20'),
-
-  body('manualT')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Tutorial hours (T) must be 0-20'),
-
-  body('manualP')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Practical hours (P) must be 0-20'),
+  parseHoursValidator('manualL'),
+  parseHoursValidator('manualT'),
+  parseHoursValidator('manualP'),
 
   handleValidationErrors,
 ];
@@ -96,13 +100,13 @@ const validateWorkloadUpdate = [
 
   // All body fields are optional for updates (partial update support)
   body('empId')
-    .optional({ checkFalsy: true })
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
-    .isLength({ min: 2, max: 30 })
-    .withMessage('Employee ID must be 2-30 characters'),
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Employee ID must be 1-50 characters'),
 
   body('courseId')
-    .optional({ checkFalsy: true })
+    .optional({ nullable: true, checkFalsy: true })
     .custom((value) => {
       const num = Number(value);
       if (num === 0) return true;
@@ -113,33 +117,22 @@ const validateWorkloadUpdate = [
     }),
 
   body('year')
-    .optional({ checkFalsy: true })
+    .optional({ nullable: true, checkFalsy: true })
     .trim()
     .custom(async (value) => {
       const trimmed = String(value || '').trim().toUpperCase();
-      const valid = await isValidConfigValue('years', trimmed) || ['1', '2', '3', '4', 'ALL'].includes(trimmed);
+      const valid = await isValidConfigValue('years', trimmed) || CANONICAL_YEARS.includes(trimmed);
       if (!valid) throw new Error('Invalid year according to system configuration.');
       return true;
     }),
 
   body('section')
-    .optional({ checkFalsy: true })
+    .optional({ nullable: true, checkFalsy: true })
     .trim(),
 
-  body('manualL')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Lecture hours (L) must be 0-20'),
-
-  body('manualT')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Tutorial hours (T) must be 0-20'),
-
-  body('manualP')
-    .optional({ checkFalsy: true })
-    .isInt({ min: 0, max: 20 })
-    .withMessage('Practical hours (P) must be 0-20'),
+  parseHoursValidator('manualL'),
+  parseHoursValidator('manualT'),
+  parseHoursValidator('manualP'),
 
   handleValidationErrors,
 ];
