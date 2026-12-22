@@ -56,6 +56,7 @@ import './mobile-optimization.css';       // Mobile optimizations
 import './mobile-component-fixes.css';    // Component-specific fixes
 import './mobile-responsive.css';         // Mobile responsive utilities
 import './styles/native-app.css';         // Mobile-only gradient app UI (active on html.native-mobile-app)
+import './styles/inkora-mobile.css';      // Inkora light native mobile app UI (<= 767px + mobile app)
 
 // Enforce production anti-inspect / source protection in all production builds
 initProductionSecurityGuard();

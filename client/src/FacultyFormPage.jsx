@@ -6,6 +6,7 @@ import { useAcademicPeriod } from './AcademicPeriodContext';
 import { exportAsCSV, exportAsExcel, exportAsPDF, downloadBlob } from './utils/exportUtils';
 import './FacultyFormPage.css';
 import { useToast } from './Toast';
+import { useMobileExperience } from './utils/mobileApp';
 
 const toRoman = (val) => {
   if (!val) return '';
@@ -19,6 +20,7 @@ const FacultyFormPage = ({
   submissions, onSubmit, onUpdateSubmission, onDeleteSubmission,
   isAdmin, currentUser,
 }) => {
+  const isMobile = useMobileExperience();
   const { faculty: contextFaculty, courses: contextCourses, designations: contextDesignations, setDesignations, systemConfig } = useSharedData();
   const { selectedSemester, selectedAcademicYear } = useAcademicPeriod();
   const { showToast } = useToast();
@@ -1020,6 +1022,101 @@ const cancelEdit = () => {
                   : 'Try clearing the search filter.'}
               </div>
             </div>
+          ) : isMobile ? (
+            <div className="nm-card-list">
+              {filteredSubs.map((s) => (
+                <div
+                  key={s.id}
+                  className="nm-card"
+                  onClick={() => setExpandRow(expandRow === s.id ? null : s.id)}
+                >
+                  <div className="nm-card-head">
+                    <div className="nm-card-title-wrap">
+                      <h4 className="nm-card-title">{s.empName || s.name}</h4>
+                      <div className="nm-card-sub">
+                        <span className="nm-badge nm-badge-indigo">{s.empId}</span>
+                        <span>{s.designation}</span>
+                      </div>
+                    </div>
+                    <span className={`nm-badge ${submissionFilter === 'notsubmitted' ? 'nm-badge-amber' : 'nm-badge-green'}`}>
+                      {submissionFilter === 'notsubmitted' ? 'Pending' : 'Submitted'}
+                    </span>
+                  </div>
+
+                  {submissionFilter === 'notsubmitted' ? (
+                    <div className="nm-card-actions">
+                      <button
+                        type="button"
+                        className="nm-action-btn nm-action-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startNewSubmission(s.empId);
+                        }}
+                      >
+                        ➕ Create Submission
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="nm-card-meta-row">
+                        {(s.prefs || []).slice(0, 5).map((cid, pi) => {
+                          const c = getCourse(cid);
+                          return c ? (
+                            <span key={pi} className="nm-badge nm-badge-slate">
+                              P{pi + 1}: {c.shortName || c.subjectCode}
+                            </span>
+                          ) : null;
+                        })}
+                      </div>
+                      {expandRow === s.id && s.prefs && (
+                        <div className="ff-detail-prefs" style={{ marginTop: 4 }}>
+                          {s.prefs.map((cid, pi) => {
+                            const c = getCourse(cid);
+                            return c ? (
+                              <div key={pi} className="ff-detail-pref-item">
+                                <span className="ff-detail-pnum">Pref {pi + 1}</span>
+                                <span className="ff-detail-code">{c.subjectCode}</span>
+                                <span className="ff-detail-sname">{c.subjectName}</span>
+                              </div>
+                            ) : null;
+                          })}
+                        </div>
+                      )}
+                      <div className="nm-card-actions">
+                        <button
+                          type="button"
+                          className="nm-action-btn nm-action-edit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandRow(expandRow === s.id ? null : s.id);
+                          }}
+                        >
+                          {expandRow === s.id ? 'Hide Details' : 'View Preferences'}
+                        </button>
+                        <button
+                          type="button"
+                          className="nm-action-btn nm-action-delete"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (!window.confirm('Delete this submission?')) return;
+                            try {
+                              const res = await fetch(`${API}/deva/submissions/${s.id}?semester=${selectedSemester}&academicYear=${selectedAcademicYear}`, {
+                                method: 'DELETE', headers: authHeaders(),
+                              });
+                              const data = await res.json();
+                              if (res.ok) onDeleteSubmission(s.id);
+                              else showToast({ type: 'error', message: data.message || 'Delete failed.' });
+                            } catch (err) { showToast({ type: 'error', message: 'Failed to delete submission' }); }
+                          }}
+                        >
+                          ✕ Remove
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="ff-table-wrap">
               <table className="ff-table">
@@ -1399,6 +1496,32 @@ const cancelEdit = () => {
                     Reset Filters
                   </button>
                 )}
+              </div>
+            ) : isMobile ? (
+              <div className="nm-card-list">
+                {analysisData.faculty.map((f) => (
+                  <div key={`${f.empId}_${f.courseId}_${f.preferenceLevel}`} className="nm-card">
+                    <div className="nm-card-head">
+                      <div className="nm-card-title-wrap">
+                        <h4 className="nm-card-title">{f.empName}</h4>
+                        <div className="nm-card-sub">
+                          <span className="nm-badge nm-badge-indigo">{f.empId}</span>
+                          <span>{f.designation}</span>
+                        </div>
+                      </div>
+                      <span className={`ff-pref-level-pill ff-pref-pill-${f.preferenceLevel}`}>
+                        Pref {f.preferenceLevel}
+                      </span>
+                    </div>
+                    <div className="nm-card-meta-row">
+                      <span><strong>[{f.subjectCode}]</strong> {f.subjectName}</span>
+                    </div>
+                    <div className="nm-card-sub">
+                      <span className="nm-badge nm-badge-slate">{f.department || 'CSE'}</span>
+                      {f.program && <span className="nm-badge nm-badge-slate">{f.program}{f.year ? ` · Yr ${toRoman(f.year)}` : ''}</span>}
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="ff-table-wrap">

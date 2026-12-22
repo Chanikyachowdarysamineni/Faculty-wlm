@@ -11,11 +11,16 @@ import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import { exportAsCSV, exportAsExcel } from './utils/exportUtils';
 import API from './config';
 import { useToast } from './Toast';
+import { useMobileExperience } from './utils/mobileApp';
+import { useAuth } from './AuthContext';
+import MobileAppTopBar from './components/MobileAppTopBar';
 import './DesignationDetailsPage.css';
 
 const DesignationDetailsPage = () => {
   const { designationId } = useParams();
   const navigate = useNavigate();
+  const isMobile = useMobileExperience();
+  const { currentUser, onLogout } = useAuth();
   const { selectedAcademicYear, selectedSemester } = useAcademicPeriod();
   const { showToast } = useToast();
 
@@ -194,7 +199,22 @@ const DesignationDetailsPage = () => {
 
   return (
     <div className="dd-container">
-      {/* ── Top Bar ── */}
+      {isMobile ? (
+        <MobileAppTopBar
+          title={designation.name || 'Designation'}
+          subtitle={`${summary.totalFaculty} Faculty · ${summary.remainingCapacity}h left`}
+          user={currentUser}
+          isAdmin={true}
+          onBack={() => {
+            try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
+            navigate('/dashboard');
+          }}
+          backLabel="Back to Dashboard"
+          onOpenProfile={() => navigate('/profile')}
+          onLogout={onLogout}
+        />
+      ) : (
+      /* ── Top Bar ── */
       <div className="dd-topbar">
         <div className="dd-topbar-left">
           <button
@@ -236,6 +256,7 @@ const DesignationDetailsPage = () => {
           <GlobalPeriodSelector />
         </div>
       </div>
+      )}
 
       {/* ── Summary Cards ── */}
       <div className="dd-summary-grid">
@@ -404,6 +425,51 @@ const DesignationDetailsPage = () => {
                 ? 'Try adjusting your search query or status filter.'
                 : 'No faculty members are currently assigned under this designation for the selected academic context.'}
             </div>
+          </div>
+        ) : isMobile ? (
+          <div className="nm-card-list" style={{ padding: '10px' }}>
+            {paginatedFaculty.map((f, idx) => {
+              const isOver = f.status === 'Overload' || (f.remainingCapacity ?? 0) < 0;
+              const isFull = (f.remainingCapacity ?? 0) === 0 && (f.capacity ?? 0) > 0;
+              return (
+                <div key={f.empId || idx} className="nm-card">
+                  <div className="nm-card-head">
+                    <div className="nm-card-title-wrap">
+                      <h4 className="nm-card-title">{f.name}</h4>
+                      <div className="nm-card-sub">
+                        <span className="nm-badge nm-badge-indigo">{f.empId}</span>
+                        <span>{f.designation || designation.name || '—'}</span>
+                      </div>
+                    </div>
+                    <span className={`dd-status-badge ${isOver ? 'dd-status-overload' : isFull ? 'dd-status-normal' : 'dd-status-available'}`}>
+                      {isOver ? 'Overload' : isFull ? 'Normal' : 'Available'}
+                    </span>
+                  </div>
+                  {(f.mobile || f.email) && (
+                    <div className="nm-card-meta-row">
+                      {f.mobile && <span>📱 {f.mobile}</span>}
+                      {f.email && <span>✉ {f.email}</span>}
+                    </div>
+                  )}
+                  <div className="nm-metrics-grid cols-3">
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Assigned</span>
+                      <span className="nm-metric-val">{f.assignedHours}h</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Capacity</span>
+                      <span className="nm-metric-val">{f.capacity}h</span>
+                    </div>
+                    <div className="nm-metric-tile">
+                      <span className="nm-metric-label">Remaining</span>
+                      <span className="nm-metric-val" style={{ color: isOver ? '#dc2626' : isFull ? '#16a34a' : '#0284c7' }}>
+                        {f.remainingCapacity}h
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="dd-table-scroll">

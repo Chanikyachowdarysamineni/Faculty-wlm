@@ -4,10 +4,12 @@ import './ProfilePage.css';
 import API from './config';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
+import { useMobileExperience } from './utils/mobileApp';
 
 
 
 const ProfilePage = ({ user, submissions = [], onLogout }) => {
+  const isMobile = useMobileExperience();
   const { faculty: contextFaculty, setFaculty, courses: contextCourses, selectedSemester, selectedAcademicYear } = useSharedData();
   const userId = user?.id || user?.empId || '';
 
@@ -575,6 +577,42 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
           </h2>
 
           {myWorkloads.length > 0 ? (
+            isMobile ? (
+              <div className="nm-card-list">
+                {myWorkloads.map((w) => (
+                  <div key={w.id} className="nm-card">
+                    <div className="nm-card-head">
+                      <div className="nm-card-title-wrap">
+                        <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                          <span className="nm-badge nm-badge-indigo">{w.subjectCode}</span>
+                          <span className="nm-badge nm-badge-slate">Yr {w.year}</span>
+                          <span className="nm-badge nm-badge-amber">Sec {w.section}</span>
+                        </div>
+                        <h4 className="nm-card-title">{w.subjectName}</h4>
+                      </div>
+                    </div>
+                    <div className="nm-metrics-grid">
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">L</span>
+                        <span className="nm-metric-val">{w.manualL}</span>
+                      </div>
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">T</span>
+                        <span className="nm-metric-val">{w.manualT}</span>
+                      </div>
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">P</span>
+                        <span className="nm-metric-val">{w.manualP}</span>
+                      </div>
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">C</span>
+                        <span className="nm-metric-val">{w.C}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div className="pp-wl-table-wrap">
               <table className="pp-wl-table">
                 <thead>
@@ -607,6 +645,7 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                 </tbody>
               </table>
             </div>
+            )
           ) : (
             <div className="pp-empty">
               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"

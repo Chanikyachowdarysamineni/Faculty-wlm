@@ -117,8 +117,8 @@ export const protectedRoutes = [
   { path: '/myworkload', element: <ProtectedRoute><DashboardWrapper initialTab="myworkload" /></ProtectedRoute>, title: 'My Workload' },
   { path: '/profile', element: <ProtectedRoute><DashboardWrapper initialTab="profile" /></ProtectedRoute>, title: 'Profile' },
   { path: '/admin-dashboard', element: <ProtectedRoute roles={['admin']}><AdminDashboardWrapper /></ProtectedRoute>, title: 'Admin Dashboard' },
-  { path: '/course-wise-workload', element: <ProtectedRoute><CourseWiseWorkloadPageWrapper /></ProtectedRoute>, title: 'Course Wise Workload Details' },
-  { path: '/course-loads', element: <ProtectedRoute><CourseLoadsPageWrapper /></ProtectedRoute>, title: 'Course Loads' },
+  { path: '/course-wise-workload', element: <ProtectedRoute roles={['admin']}><CourseWiseWorkloadPageWrapper /></ProtectedRoute>, title: 'Course Wise Workload Details' },
+  { path: '/course-loads', element: <ProtectedRoute roles={['admin']}><CourseLoadsPageWrapper /></ProtectedRoute>, title: 'Course Loads' },
   { path: '/admin/designations/:designationId', element: <ProtectedRoute roles={['admin']}><DesignationDetailsPageWrapper /></ProtectedRoute>, title: 'Designation Workload Details' },
   { path: '/admin-dashboard/designation/:designationId', element: <ProtectedRoute roles={['admin']}><DesignationDetailsPageWrapper /></ProtectedRoute>, title: 'Designation Workload Details' }
 ];

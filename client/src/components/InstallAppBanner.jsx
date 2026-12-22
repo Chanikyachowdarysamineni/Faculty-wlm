@@ -45,6 +45,7 @@ export default function InstallAppBanner() {
     if (isRunningStandalone()) return undefined;
 
     const handleBeforeInstall = (event) => {
+      if (wasRecentlyDismissed()) return;
       event.preventDefault();
       setDeferredPrompt(event);
     };

@@ -6,7 +6,7 @@
  * Fully responsive with mobile sidebar toggle
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import { useNavigate } from 'react-router-dom';
@@ -14,16 +14,19 @@ import { useAuth } from './AuthContext';
 import AdminManagement from './components/AdminManagement';
 import DesignationManagementModal from './components/DesignationManagementModal';
 import MobileBottomNav from './components/MobileBottomNav';
+import MobileAppTopBar from './components/MobileAppTopBar';
+import { InkoraAdminOverview } from './components/InkoraOverview';
 import { authJsonHeaders } from './utils/apiFetchAll';
 import API from './config';
 import { useSharedData } from './DataContext';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { useMobileExperience } from './utils/mobileApp';
 import './Dashboard.css';
 
 const AdminDashboard = () => {
   const { currentUser, onLogout } = useAuth();
   const navigate = useNavigate();
-  const { selectedSemester } = useAcademicPeriod();
+  const isMobile = useMobileExperience();
+  const { selectedAcademicYear, selectedSemester } = useAcademicPeriod();
   const [activeTab, setActiveTab] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -180,6 +183,17 @@ const AdminDashboard = () => {
 
   return (
     <div className="dashboard">
+      {isMobile ? (
+        <MobileAppTopBar
+          title="Admin Portal"
+          user={currentUser}
+          isAdmin={true}
+          canSwitchRole={Boolean(currentUser?.canAccessAdmin)}
+          onSwitchRole={() => navigate('/')}
+          onOpenProfile={() => navigate('/profile')}
+          onLogout={handleLogout}
+        />
+      ) : (
       <header className="dash-topbar">
         <button
           type="button"
@@ -225,6 +239,7 @@ const AdminDashboard = () => {
           </button>
         </div>
       </header>
+      )}
 
       <div className="dashboard-content">
         {/* Mobile sidebar overlay */}
@@ -344,10 +359,26 @@ const AdminDashboard = () => {
       </div>
 
       <MobileBottomNav
-        items={adminDockItems}
+        items={[
+          ...adminDockItems,
+          { key: 'course-wise-workload', path: '/course-wise-workload', label: 'Course Plan', mobileLabel: 'Plan', icon: adminDockItems[2].icon },
+          { key: 'course-loads', path: '/course-loads', label: 'Course Loads', mobileLabel: 'Loads', icon: adminDockItems[2].icon },
+          { key: 'profile', path: '/profile', label: 'My Profile', mobileLabel: 'Profile', icon: adminDockItems[1].icon },
+        ]}
+        primaryKeys={['overview', 'faculty', 'courses']}
         activeKey={activeTab}
         onSelect={(item) => handleNavClick(item.key, item.path)}
+        showFab={true}
+        fabKey="workload"
+        onFabClick={() => navigate('/workload')}
+        fabLabel="Open Workload"
+        roleLabel="Administrator Portal"
         userName={currentUser?.name}
+        userEmpId={currentUser?.id || currentUser?.empId || ''}
+        canSwitchRole={Boolean(currentUser?.canAccessAdmin)}
+        onSwitchRole={() => navigate('/')}
+        onLogout={handleLogout}
+        periodLabel={selectedAcademicYear ? `${selectedAcademicYear} · ${selectedSemester || 'ODD'}` : ''}
       />
     </div>
   );
@@ -358,6 +389,7 @@ const AdminDashboard = () => {
  */
 const AdminOverview = ({ user }) => {
   const navigate = useNavigate();
+  const isMobile = useMobileExperience();
   const { selectedAcademicYear, selectedSemester } = useAcademicPeriod();
   const [stats, setStats] = useState({ overloaded: [], pending: [], perfect: [], designationStats: [] });
   const [loading, setLoading] = useState(true);
@@ -438,6 +470,82 @@ const AdminOverview = ({ user }) => {
   }, [displayedDesignationStats]);
 
   const activeList = getActiveList();
+
+  const totalCap = useMemo(() => (rawDesignations || []).reduce((s, d) => s + (Number(d.totalCapacity) || 0), 0), [rawDesignations]);
+  const totalAlloc = useMemo(() => (rawDesignations || []).reduce((s, d) => s + (Number(d.totalAllocated) || 0), 0), [rawDesignations]);
+  const avgUtilPct = totalCap > 0 ? Math.round((totalAlloc / totalCap) * 100) : 0;
+
+  if (isMobile) {
+    return (
+      <div className="admin-overview">
+        <InkoraAdminOverview
+          totalCapacity={totalCap}
+          totalAllocated={totalAlloc}
+          remainingCapacity={totalCap - totalAlloc}
+          avgUtilPct={avgUtilPct}
+          totalFaculty={(stats.overloaded.length + stats.pending.length + stats.perfect.length)}
+          overloadedCount={stats.overloaded.length}
+          pendingCount={stats.pending.length}
+          perfectCount={stats.perfect.length}
+          expandedCard={expandedCard}
+          onToggleExpand={(cat) => handleCardClick(cat)}
+          rawDesignations={rawDesignations}
+          displayedDesignations={displayedDesignationStats}
+          desigTab={desigTab}
+          onChangeDesigTab={setDesigTab}
+          taDesignationsCount={taDesignationsCount}
+          facultyDesignationsCount={facultyDesignationsCount}
+          onOpenDesignation={(desigId) => navigate(`/admin/designations/${desigId}`)}
+          onNavigate={(path) => navigate(path)}
+          loading={loading}
+        />
+
+        {activeList && (
+          <div className="ik-expanded-panel">
+            <div className="ik-expanded-head">
+              <h3 style={{ color: activeList.color }}>{activeList.title} ({activeList.data.length})</h3>
+              <button type="button" onClick={() => setExpandedCard(null)} aria-label="Close">✕</button>
+            </div>
+            {activeList.data.length === 0 ? (
+              <div className="ik-grouped-empty">No faculty found in this category.</div>
+            ) : (
+              <div className="nm-card-list">
+                {activeList.data.map((f) => (
+                  <div key={f.empId} className="nm-card">
+                    <div className="nm-card-head">
+                      <div className="nm-card-title-wrap">
+                        <h4 className="nm-card-title">{f.name}</h4>
+                        <div className="nm-card-sub">
+                          <span>ID: <strong>{f.empId}</strong></span>
+                          <span>{f.designation}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="nm-metrics-grid cols-3">
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">Capacity</span>
+                        <span className="nm-metric-val">{f.capacity}h</span>
+                      </div>
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">Assigned</span>
+                        <span className="nm-metric-val" style={{ color: activeList.color }}>{f.assignedHours}h</span>
+                      </div>
+                      <div className="nm-metric-tile">
+                        <span className="nm-metric-label">Remaining</span>
+                        <span className="nm-metric-val" style={{ color: f.pendingLoad < 0 ? '#dc2626' : f.pendingLoad > 0 ? '#ca8a04' : '#16a34a' }}>
+                          {f.pendingLoad > 0 ? `+${f.pendingLoad}h` : `${f.pendingLoad}h`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="admin-overview">
@@ -650,7 +758,7 @@ const AdminOverview = ({ user }) => {
               const allocHrs = Number(item.totalAllocated ?? 0);
               const capHrs = Number(item.totalCapacity ?? 0);
               const utilPct = capHrs > 0 ? Math.min(100, Math.max(0, Math.round((allocHrs / capHrs) * 100))) : 0;
-              const nativeApp = isNativeMobileApp();
+              const nativeApp = isMobile;
               return (
                 <div
                   className={`stat-card admin-desig-item${isOver ? ' is-overloaded' : ''}`}
@@ -754,7 +862,7 @@ const AdminOverview = ({ user }) => {
           
           {activeList.data.length === 0 ? (
             <p style={{ color: '#6b7280', fontStyle: 'italic' }}>No faculty found in this category.</p>
-          ) : isNativeMobileApp() ? (
+          ) : isMobile ? (
             <div className="nm-card-list">
               {activeList.data.map((f) => (
                 <div key={f.empId} className="nm-card">

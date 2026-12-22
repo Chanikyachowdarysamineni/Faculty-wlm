@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import API from './config';
 import { useSharedData } from './DataContext';
+import { useMobileExperience } from './utils/mobileApp';
 import './AcademicYearManagementPage.css'; // Optional styling
 
 const AcademicYearManagementPage = () => {
+  const isMobile = useMobileExperience();
   const [years, setYears] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -171,6 +173,71 @@ const AcademicYearManagementPage = () => {
         </form>
       )}
       
+      {isMobile ? (
+        <div className="nm-card-list">
+          {years.length === 0 ? (
+            <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+              No academic years found.
+            </div>
+          ) : years.map(y => editingId === y._id ? (
+            <div key={`edit-${y._id}`} className="nm-card">
+              <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Name</label>
+                  <input type="text" className="form-input" required value={editYear.name} onChange={e => setEditYear({...editYear, name: e.target.value})} style={{ width: '100%' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>Start Date</label>
+                  <input type="date" className="form-input" required value={editYear.startDate} onChange={e => setEditYear({...editYear, startDate: e.target.value})} style={{ width: '100%' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: '#64748b' }}>End Date</label>
+                  <input type="date" className="form-input" required value={editYear.endDate} onChange={e => setEditYear({...editYear, endDate: e.target.value})} style={{ width: '100%' }} />
+                </div>
+                <div className="nm-card-actions">
+                  <button type="submit" className="nm-action-btn nm-action-primary">Save</button>
+                  <button type="button" className="nm-action-btn nm-action-edit" onClick={() => setEditingId(null)}>Cancel</button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div key={y._id} className="nm-card">
+              <div className="nm-card-head">
+                <div className="nm-card-title-wrap">
+                  <h4 className="nm-card-title">{y.name}</h4>
+                  <div className="nm-card-sub">
+                    <span>{new Date(y.startDate).toLocaleDateString()} – {new Date(y.endDate).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {y.isCurrent && <span className="nm-badge nm-badge-green">CURRENT</span>}
+                  <span className="nm-badge nm-badge-indigo">{y.status}</span>
+                </div>
+              </div>
+              {y.semesters?.length > 0 && (
+                <div className="nm-card-meta-row">
+                  {y.semesters.map(s => (
+                    <span key={s._id} className="nm-badge nm-badge-slate">
+                      {s.semesterType}: Form {s.formEnabled ? 'ON' : 'OFF'} · Edit {s.editEnabled ? 'ON' : 'OFF'}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="nm-card-actions">
+                {!y.isCurrent && (
+                  <button type="button" className="nm-action-btn nm-action-primary" onClick={() => handleSetCurrent(y._id)}>
+                    Set Current
+                  </button>
+                )}
+                <button type="button" className="nm-action-btn nm-action-edit" onClick={() => handleEdit(y)}>✎ Edit</button>
+                {!y.isCurrent && (
+                  <button type="button" className="nm-action-btn nm-action-delete" onClick={() => handleDelete(y._id)}>✕ Delete</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="table-container">
         <table className="data-table">
           <thead>
@@ -243,6 +310,7 @@ const AcademicYearManagementPage = () => {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 };

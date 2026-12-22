@@ -4,11 +4,17 @@ import API from './config';
 import { fetchJsonWithRetry } from './utils/apiFetchAll';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import { exportAsCSV, exportAsExcel, exportAsPDF } from './utils/exportUtils';
+import { useMobileExperience } from './utils/mobileApp';
+import { useAuth } from './AuthContext';
+import MobileAppTopBar from './components/MobileAppTopBar';
 import './CourseLoadsPage.css';
 import './WorkloadPage.css'; // Use workload styling
 
 const CourseLoadsPage = () => {
   const navigate = useNavigate();
+  const isMobile = useMobileExperience();
+  const { currentUser, onLogout } = useAuth();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Admin' || Boolean(currentUser?.canAccessAdmin);
   const { selectedAcademicYear, selectedSemester } = useAcademicPeriod();
   
   const [loading, setLoading] = useState(true);
@@ -393,8 +399,21 @@ const CourseLoadsPage = () => {
 
   return (
     <div className="course-loads-page">
+      {isMobile && (
+        <MobileAppTopBar
+          title="Course Loads"
+          subtitle={`${flatCourses.length} courses`}
+          user={currentUser}
+          isAdmin={isAdmin}
+          onBack={() => navigate('/dashboard')}
+          backLabel="Back to Dashboard"
+          onOpenProfile={() => navigate('/profile')}
+          onLogout={onLogout}
+        />
+      )}
       <div className="clp-header-sticky">
         <div className="clp-topbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          {!isMobile && (
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <button className="clp-back-btn" onClick={() => {
               try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
@@ -411,6 +430,7 @@ const CourseLoadsPage = () => {
               {flatCourses.length} courses
             </span>
           </div>
+          )}
 
           <div className="clp-export-bar" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
@@ -548,6 +568,54 @@ const CourseLoadsPage = () => {
               </div>
               <span className="clp-desktop-only" style={{ fontSize: '12px', color: '#64748b' }}>💡 Tip: Click and drag table with mouse in any direction, or use mouse wheel with Shift</span>
             </div>
+            {isMobile ? (
+              <div className="nm-card-list">
+                {flatCourses.map((row, i) => (
+                  <div key={i} className="nm-card">
+                    <div className="nm-card-head">
+                      <div className="nm-card-title-wrap">
+                        <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                          <span className="nm-badge nm-badge-indigo">{row.courseCode}</span>
+                          <span className="nm-badge nm-badge-slate">{row.program}</span>
+                          <span className="nm-badge nm-badge-slate">Yr {toRoman(row.year)}</span>
+                        </div>
+                        <h4 className="nm-card-title">{row.courseName}</h4>
+                      </div>
+                      <span className={`nm-badge ${row.notAllocatedSections?.length ? 'nm-badge-amber' : 'nm-badge-green'}`}>
+                        {row.notAllocatedSections?.length ? `${row.notAllocatedSections.length} pending` : 'Complete'}
+                      </span>
+                    </div>
+
+                    <div className="nm-card-meta-row" style={{ flexDirection: 'column', gap: '6px' }}>
+                      <div>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#15803d', display: 'block', marginBottom: 4 }}>
+                          Allocated ({row.allocatedSections?.length || 0})
+                        </span>
+                        {row.allocatedSections?.length > 0 ? (
+                          <div className="clp-badge-wrap">
+                            {row.allocatedSections.map(sec => (
+                              <span key={sec} className="clp-sec-pill clp-sec-pill-allocated">{sec}</span>
+                            ))}
+                          </div>
+                        ) : <span className="clp-empty-text">None</span>}
+                      </div>
+                      <div>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#b45309', display: 'block', marginBottom: 4 }}>
+                          Pending ({row.notAllocatedSections?.length || 0})
+                        </span>
+                        {row.notAllocatedSections?.length > 0 ? (
+                          <div className="clp-badge-wrap">
+                            {row.notAllocatedSections.map(sec => (
+                              <span key={sec} className="clp-sec-pill clp-sec-pill-not-allocated">{sec}</span>
+                            ))}
+                          </div>
+                        ) : <span className="clp-all-allocated-badge">All Allocated ✓</span>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div
               ref={tableContainerRef}
               className="wl-table-container clp-table-scroll-container"
@@ -644,6 +712,7 @@ const CourseLoadsPage = () => {
                 </tfoot>
               </table>
             </div>
+            )}
           </div>
         )}
       </div>

@@ -14,12 +14,13 @@ import { useApiForm } from './utils/useApiForm';
 import { useToast } from './Toast';
 import { MESSAGES, formatApiError } from './utils/messages';
 import { ErrorMessage, FormGroup } from './components/FormElements';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { useMobileExperience } from './utils/mobileApp';
 import './FacultyPage.css';
 
 const EMPTY_FORM = { empId: '', name: '', designation: '', mobile: '', email: '', capacity: '', joiningDate: '', relievingDate: '' };
 
 const FacultyPage = () => {
+  const isMobile = useMobileExperience();
   const { currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Admin';
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
@@ -654,7 +655,7 @@ const FacultyPage = () => {
       )}
 
       {/* ── Table (Web) / Mobile App Cards (Android/iOS Native) ── */}
-      {isNativeMobileApp() ? (
+      {isMobile ? (
         <div className="nm-card-list">
           {displayList.length === 0 ? (
             <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>

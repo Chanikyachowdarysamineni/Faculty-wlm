@@ -5,10 +5,11 @@ import { authJsonHeaders } from '../utils/apiFetchAll';
 import { useToast } from '../Toast';
 import { FieldError } from './FieldError';
 import { MESSAGES, formatApiError } from '../utils/messages';
-import { isNativeMobileApp } from '../utils/mobileApp';
+import { useMobileExperience } from '../utils/mobileApp';
 import './DesignationManagementModal.css';
 
 const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
+  const isMobile = useMobileExperience();
   const { showToast } = useToast();
   const [designations, setDesignations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -206,7 +207,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
       <div className="dmm-list-wrap">
         {loading ? (
           <p style={{ padding: '12px' }}>Loading...</p>
-        ) : isNativeMobileApp() ? (
+        ) : isMobile ? (
           <div className="nm-card-list">
             {designations.length === 0 ? (
               <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '18px' }}>

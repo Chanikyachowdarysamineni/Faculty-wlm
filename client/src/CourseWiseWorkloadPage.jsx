@@ -6,11 +6,17 @@ import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { exportAsCSV, exportAsExcel, exportAsPDF } from './utils/exportUtils';
 import CourseMainFacultyExportModal from './components/CourseMainFacultyExportModal';
 import { useNavigate } from 'react-router-dom';
+import { useMobileExperience } from './utils/mobileApp';
+import { useAuth } from './AuthContext';
+import MobileAppTopBar from './components/MobileAppTopBar';
 import './WorkloadPage.css';
 
 const CourseWiseWorkloadPage = () => {
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
   const navigate = useNavigate();
+  const isMobile = useMobileExperience();
+  const { currentUser, onLogout } = useAuth();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Admin' || Boolean(currentUser?.canAccessAdmin);
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -450,7 +456,23 @@ const CourseWiseWorkloadPage = () => {
 
   return (
     <div className="wl-wrapper">
+      {isMobile && (
+        <MobileAppTopBar
+          title="Course Wise Plan"
+          subtitle={`${displayData.length} courses`}
+          user={currentUser}
+          isAdmin={isAdmin}
+          onBack={() => {
+            try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
+            navigate('/dashboard');
+          }}
+          backLabel="Back to Dashboard"
+          onOpenProfile={() => navigate('/profile')}
+          onLogout={onLogout}
+        />
+      )}
       <div className="wl-topbar">
+        {!isMobile && (
         <div className="wl-topbar-left" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px 14px' }}>
           <button className="wl-btn wl-btn-forms" onClick={() => {
             try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
@@ -461,9 +483,10 @@ const CourseWiseWorkloadPage = () => {
           <h2 className="wl-heading">Course Wise Workload Details</h2>
           <span className="wl-count-badge">{displayData.length} courses</span>
         </div>
+        )}
         
         <div className="wl-topbar-right">
-          <GlobalPeriodSelector />
+          {!isMobile && <GlobalPeriodSelector />}
           <div className="wl-search-wrap" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', maxWidth: '100%' }}>
             <select 
               className="wl-search" 
@@ -568,6 +591,99 @@ const CourseWiseWorkloadPage = () => {
         <div style={{ padding: '20px', color: '#64748b' }}>Loading courses...</div>
       ) : error ? (
         <div style={{ padding: '20px', color: '#ef4444' }}>Error: {error}</div>
+      ) : isMobile ? (
+        <div className="nm-card-list" style={{ marginTop: 12 }}>
+          {displayData.length === 0 ? (
+            <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>
+              No courses found for the selected academic period.
+            </div>
+          ) : displayData.map((row) => {
+            const totals = calculateTotals(row);
+            const hasEdits = !!editMap[row.courseOfferingId];
+            return (
+              <div
+                key={row.courseOfferingId}
+                className="nm-card"
+                style={hasEdits ? { borderColor: '#22c55e', background: 'linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%)' } : undefined}
+              >
+                <div className="nm-card-head">
+                  <div className="nm-card-title-wrap">
+                    <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                      <span className="nm-badge nm-badge-indigo">{row.subjectCode}</span>
+                      <span className="nm-badge nm-badge-slate">{row.program}</span>
+                      <span className="nm-badge nm-badge-slate">Yr {toRoman(row.year)}</span>
+                    </div>
+                    <h4 className="nm-card-title">{row.subjectName}</h4>
+                    <div className="nm-card-sub">{row.courseType} · L:{row.L} T:{row.T} P:{row.P} C:{row.C}</div>
+                  </div>
+                  <span className="nm-badge nm-badge-green">{totals.total} hrs</span>
+                </div>
+
+                <div className="nm-metrics-grid cols-3">
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">T&amp;P Batches</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="wl-cw-input"
+                      style={{ width: '100%', minHeight: 38, marginTop: 4 }}
+                      value={getRowVal(row, 'tpBatches')}
+                      onChange={(e) => handleEdit(row.courseOfferingId, 'tpBatches', e.target.value)}
+                    />
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Sections</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="wl-cw-input"
+                      style={{ width: '100%', minHeight: 38, marginTop: 4 }}
+                      value={getRowVal(row, 'noOfSections')}
+                      onChange={(e) => handleEdit(row.courseOfferingId, 'noOfSections', e.target.value)}
+                    />
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Strength</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="wl-cw-input"
+                      style={{ width: '100%', minHeight: 38, marginTop: 4 }}
+                      value={getRowVal(row, 'studentStrength')}
+                      onChange={(e) => handleEdit(row.courseOfferingId, 'studentStrength', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="nm-metrics-grid">
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Total L</span>
+                    <span className="nm-metric-val">{totals.totalL}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Total T</span>
+                    <span className="nm-metric-val">{totals.totalT}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Total P</span>
+                    <span className="nm-metric-val">{totals.totalP}</span>
+                  </div>
+                  <div className="nm-metric-tile">
+                    <span className="nm-metric-label">Grand</span>
+                    <span className="nm-metric-val" style={{ color: '#2557d6' }}>{totals.total}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {unsaved && (
+            <div className="ik-sticky-save-bar">
+              <button type="button" className="ik-sheet-primary-btn" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving changes…' : '💾 Save All Plan Changes'}
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
         <div
           ref={tableContainerRef}

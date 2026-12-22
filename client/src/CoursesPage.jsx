@@ -8,7 +8,7 @@ import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError, extractFieldErrors } from './utils/messages';
 import { useSharedData } from './DataContext';
 import ManageCourseTypesModal from './ManageCourseTypesModal';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { useMobileExperience } from './utils/mobileApp';
 import './CoursesPage.css';
 
 // const PROGRAMS removed
@@ -27,6 +27,7 @@ const emptyCourseForm = {
 
 // ── CoursesPage ────────────────────────────────────────────────
 const CoursesPage = ({ isAdmin = true }) => {
+  const isMobile = useMobileExperience();
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
 
   const { courses: contextCourses, setCourses: setContextCourses, systemConfig, setSystemConfig } = useSharedData();
@@ -539,7 +540,7 @@ const CoursesPage = ({ isAdmin = true }) => {
           )}
         </div>
 
-        {isNativeMobileApp() ? (
+        {isMobile ? (
           <div className="nm-card-list">
             {displayCourses.length === 0 ? (
               <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>

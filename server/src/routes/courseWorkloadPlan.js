@@ -66,7 +66,7 @@ const resolvePeriod = async (req) => {
 
 // GET /api/course-workload-plan
 // Fetch all workload plans for the active semester, outer joined with CourseOfferings
-router.get('/', requireAuth, requireAcademicPeriod, async (req, res, next) => {
+router.get('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.set('Pragma', 'no-cache');
   try {

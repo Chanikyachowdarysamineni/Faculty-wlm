@@ -23,7 +23,9 @@ import { fetchSectionsConfig } from './utils/sectionsApi';
 import { logAuthDiagnostics } from './utils/authDiagnostics';
 import { useSharedData } from './DataContext';
 import wsClient from './utils/WebSocketClient';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { useMobileExperience } from './utils/mobileApp';
+import MobileAppTopBar from './components/MobileAppTopBar';
+import { InkoraAdminOverview, InkoraFacultyOverview } from './components/InkoraOverview';
 import './Dashboard.css';
 
 const DESIGNATION_COLOR_PALETTE = [
@@ -234,6 +236,7 @@ const AUTO_REFRESH_MS = 60000;
 const Dashboard = ({ user = {}, onLogout, initialTab }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobile = useMobileExperience();
   const publicUrl = process.env.PUBLIC_URL || '';
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const urlTab = searchParams.get('tab');
@@ -269,10 +272,8 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
   useEffect(() => {
     const tabFromUrl = searchParams.get('tab');
-    const effective = initialTab || tabFromUrl;
-    if (effective && effective !== activeNav) {
-      setActiveNav(effective);
-    }
+    const effective = initialTab || tabFromUrl || 'dashboard';
+    setActiveNav(prev => (prev !== effective ? effective : prev));
   }, [initialTab, searchParams]);
 
   const handleNavClick = (tabKey) => {
@@ -865,12 +866,114 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
       icon: item.icon,
       hasDot: item.key === 'mysubmissions' && !!mySubmission,
     })),
+    ...(isAdmin ? [
+      {
+        key: 'course-wise-workload',
+        label: 'Course Plan',
+        mobileLabel: 'Plan',
+        fullLabel: 'Course Wise Workload Details',
+        path: '/course-wise-workload',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+        ),
+      },
+      {
+        key: 'course-loads',
+        label: 'Course Loads',
+        mobileLabel: 'Loads',
+        fullLabel: 'Course Loads',
+        path: '/course-loads',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" /><line x1="3" y1="9" x2="21" y2="9" /><line x1="9" y1="21" x2="9" y2="9" />
+          </svg>
+        ),
+      },
+    ] : []),
     {
       key: 'profile',
       label: 'Profile',
       mobileLabel: 'Profile',
       fullLabel: 'Profile',
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+        </svg>
+      ),
       isProfile: true,
+    },
+  ];
+
+  const mobilePrimaryKeys = isAdmin
+    ? ['dashboard', 'faculty', 'courses']
+    : ['dashboard', 'facultyform', 'myworkload'];
+
+  const mobileQuickActions = isAdmin ? [
+    {
+      key: 'qa-workload',
+      label: 'Assign Workload',
+      subtitle: 'Allocate hours & TA/Main slots',
+      icon: NAV_ITEMS.find(i => i.key === 'workload')?.icon,
+      onClick: () => handleNavClick('workload'),
+    },
+    {
+      key: 'qa-faculty',
+      label: 'Manage Faculty',
+      subtitle: 'Add, search & import faculty members',
+      icon: NAV_ITEMS.find(i => i.key === 'faculty')?.icon,
+      onClick: () => handleNavClick('faculty'),
+    },
+    {
+      key: 'qa-courses',
+      label: 'Manage Courses',
+      subtitle: 'View & edit curriculum subjects',
+      icon: NAV_ITEMS.find(i => i.key === 'courses')?.icon,
+      onClick: () => handleNavClick('courses'),
+    },
+    {
+      key: 'qa-allocation',
+      label: 'Allocation Matrix',
+      subtitle: 'Section-wise L / T / P grid',
+      icon: NAV_ITEMS.find(i => i.key === 'allocation')?.icon,
+      onClick: () => handleNavClick('allocation'),
+    },
+    {
+      key: 'qa-cww',
+      label: 'Course Wise Plan',
+      subtitle: 'Batches, sections & student strength',
+      icon: NAV_ITEMS.find(i => i.key === 'courses')?.icon,
+      onClick: () => navigate('/course-wise-workload'),
+    },
+  ] : [
+    {
+      key: 'qa-form',
+      label: 'Course Preference Form',
+      subtitle: formEnabled ? 'Form is open — submit choices' : 'View current preference form status',
+      icon: NAV_ITEMS.find(i => i.key === 'facultyform')?.icon,
+      onClick: () => handleNavClick('facultyform'),
+    },
+    {
+      key: 'qa-myworkload',
+      label: 'My Assigned Workload',
+      subtitle: 'Check weekly L / T / P schedule',
+      icon: NAV_ITEMS.find(i => i.key === 'myworkload')?.icon,
+      onClick: () => handleNavClick('myworkload'),
+    },
+    {
+      key: 'qa-mysub',
+      label: 'My Submissions',
+      subtitle: mySubmission ? 'Review or edit submitted preferences' : 'No preferences submitted yet',
+      icon: NAV_ITEMS.find(i => i.key === 'mysubmissions')?.icon,
+      onClick: () => handleNavClick('mysubmissions'),
+    },
+    {
+      key: 'qa-courses',
+      label: 'Browse Courses',
+      subtitle: 'Explore department curriculum',
+      icon: NAV_ITEMS.find(i => i.key === 'courses')?.icon,
+      onClick: () => handleNavClick('courses'),
     },
   ];
 
@@ -1128,7 +1231,17 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
         },
       ];
 
-      return { summaryStats, analyticsStats };
+      return {
+        summaryStats,
+        analyticsStats,
+        capacityOverview: {
+          totalCapacity,
+          totalAllocated,
+          remainingCapacity,
+          avgUtilization,
+          totalFacultyCount,
+        },
+      };
     }
 
     // Faculty stats - show faculty-specific metrics based on submissions and form status
@@ -1158,10 +1271,10 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
         color: '#3b82f6', bg: '#dbeafe',
       },
     ];
-    return { summaryStats, analyticsStats: [] };
+    return { summaryStats, analyticsStats: [], capacityOverview: null };
   }, [isAdmin, mySubmission, submissions.length, dashboardComputed.overloadedFaculty?.length, dashboardComputed.availableFaculty?.length, dashboardComputed.fullyLoadedFaculty?.length, liveFaculty?.length, analytics, myAssignedCourseCount]);
 
-  const { summaryStats, analyticsStats } = getMyStats;
+  const { summaryStats, analyticsStats, capacityOverview } = getMyStats;
 
   const rawDesignations = useMemo(() => {
     return analytics.designationStats || analytics.taDesignationStats || [];
@@ -1289,7 +1402,28 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
   return (
     <div className="dash-wrapper">
 
-      {/* Top bar */}
+      {/* Top bar — Inkora clean frosted mobile bar on <=767px / native app; desktop topbar preserved */}
+      {isMobile ? (
+        <MobileAppTopBar
+          title={activeNav === 'dashboard' ? (isAdmin ? 'Admin Overview' : 'CSE Faculty') : (NAV_ITEMS.find(n => n.key === activeNav)?.label || (activeNav === 'profile' ? 'My Profile' : 'CSE Work'))}
+          user={user}
+          isAdmin={isAdmin}
+          canSwitchRole={Boolean(user?.canAccessAdmin)}
+          onSwitchRole={() => { setDashMode(null); setActiveNav('dashboard'); }}
+          onOpenProfile={() => handleNavClick('profile')}
+          onLogout={onLogout}
+          hasAttentionDot={Boolean(dashboardSyncError || submissionsSyncError || (isAdmin && dashboardComputed.overloadedFaculty?.length > 0))}
+          onRefresh={() => {
+            refreshSubmissions();
+            if (isAdmin) {
+              refreshDashboardData();
+              fetchSections();
+            } else {
+              refreshMasterData();
+            }
+          }}
+        />
+      ) : (
       <header className="dash-topbar">
         <button
           type="button"
@@ -1381,6 +1515,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
           </button>
         </div>
       </header>
+      )}
 
       <div className="dash-layout">
         {/* Sidebar */}
@@ -1500,6 +1635,98 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
                             /* ── Dashboard overview ── */
                             <main className="dash-main">
+                              {isMobile ? (
+                                <>
+                                  {(dashboardSyncError || submissionsSyncError) && (
+                                    <div className="dash-live-warning dash-live-warning-row">
+                                      <span>⚠️ {dashboardSyncError || submissionsSyncError}</span>
+                                      <button
+                                        className="dash-inline-retry"
+                                        onClick={() => {
+                                          refreshSubmissions();
+                                          if (isAdmin) {
+                                            refreshDashboardData();
+                                            fetchSections();
+                                          } else {
+                                            refreshMasterData();
+                                          }
+                                        }}
+                                      >
+                                        Retry
+                                      </button>
+                                    </div>
+                                  )}
+
+                                  {isAdmin ? (
+                                    <InkoraAdminOverview
+                                      totalCapacity={capacityOverview?.totalCapacity ?? 0}
+                                      totalAllocated={capacityOverview?.totalAllocated ?? 0}
+                                      remainingCapacity={capacityOverview?.remainingCapacity ?? 0}
+                                      avgUtilPct={capacityOverview?.avgUtilization ?? 0}
+                                      totalFaculty={capacityOverview?.totalFacultyCount ?? 0}
+                                      overloadedCount={dashboardComputed.overloadedFaculty?.length || 0}
+                                      pendingCount={dashboardComputed.availableFaculty?.length || 0}
+                                      perfectCount={dashboardComputed.fullyLoadedFaculty?.length || 0}
+                                      expandedCard={
+                                        expandedCard === 'Overloaded Faculty' ? 'overloaded'
+                                        : expandedCard === 'Pending Faculty' ? 'pending'
+                                        : expandedCard === 'Perfectly Assigned' ? 'perfect'
+                                        : null
+                                      }
+                                      onToggleExpand={(cat) => {
+                                        const map = {
+                                          overloaded: 'Overloaded Faculty',
+                                          pending: 'Pending Faculty',
+                                          perfect: 'Perfectly Assigned',
+                                        };
+                                        const label = map[cat];
+                                        setExpandedCard(expandedCard === label ? null : label);
+                                      }}
+                                      rawDesignations={rawDesignations}
+                                      displayedDesignations={displayedDesignationStats}
+                                      desigTab={desigTab}
+                                      onChangeDesigTab={setDesigTab}
+                                      taDesignationsCount={taDesignationsCount}
+                                      facultyDesignationsCount={facultyDesignationsCount}
+                                      onOpenDesignation={(desigId) => navigate(`/admin/designations/${desigId}`)}
+                                      onNavigate={(path) => {
+                                        if (path === '/faculty') {
+                                          handleNavClick('faculty');
+                                        } else {
+                                          navigate(path);
+                                        }
+                                      }}
+                                      onRetrySync={() => {
+                                        refreshSubmissions();
+                                        refreshDashboardData();
+                                        fetchSections();
+                                      }}
+                                      syncText={`Synced ${formatSyncedAt(dashboardLastSyncedAt)}`}
+                                      loading={analytics.loading || dashboardData.loading}
+                                    />
+                                  ) : (
+                                    <InkoraFacultyOverview
+                                      user={user}
+                                      myAssignedCourseCount={myAssignedCourseCount}
+                                      liveCoursesCount={liveCourses.length}
+                                      submissionsCount={submissions.length}
+                                      mySubmission={mySubmission}
+                                      formEnabled={formEnabled}
+                                      editEnabled={editEnabled}
+                                      selectedAcademicYear={selectedAcademicYear}
+                                      selectedSemester={selectedSemester}
+                                      onNavigateTab={handleNavClick}
+                                      onNavigatePath={(p) => navigate(p)}
+                                      onRetrySync={() => {
+                                        refreshSubmissions();
+                                        refreshMasterData();
+                                      }}
+                                      syncText={`Synced ${formatSyncedAt(submissionsLastSyncedAt)}`}
+                                    />
+                                  )}
+                                </>
+                              ) : (
+                              <>
                               <h1 className="dash-heading">
                                 {isAdmin ? 'Admin Overview' : `Welcome, ${user?.name || 'Faculty'}`}
                               </h1>
@@ -1747,7 +1974,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                         const allocHrs = Number(item.totalAllocated ?? 0);
                                         const capHrs = Number(item.totalCapacity ?? 0);
                                         const utilPct = capHrs > 0 ? Math.min(100, Math.max(0, Math.round((allocHrs / capHrs) * 100))) : 0;
-                                        const nativeApp = isNativeMobileApp();
+                                        const nativeApp = isMobile;
 
                                         return (
                                           <div
@@ -1907,7 +2134,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                     </div>
                                     {activeList.data.length === 0 ? (
                                       <p style={{ color: '#6b7280', fontStyle: 'italic' }}>No records found in this category.</p>
-                                    ) : isNativeMobileApp() && listType === 'faculty' ? (
+                                    ) : isMobile && listType === 'faculty' ? (
                                       <div className="nm-card-list">
                                         {activeList.data.map((item) => (
                                           <div key={item.empId} className="nm-card">
@@ -2037,6 +2264,60 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                   </div>
                                 </>
                               )}
+                              </>
+                              )}
+
+                              {/* Expanded list renders seamlessly below mobile Inkora overview when tapped */}
+                              {isMobile && isAdmin && expandedCard && (() => {
+                                let activeList = null;
+                                if (expandedCard === 'Overloaded Faculty') activeList = { title: 'Overloaded Faculty', data: dashboardComputed.overloadedFaculty || [], color: '#dc2626' };
+                                if (expandedCard === 'Pending Faculty') activeList = { title: 'Pending Faculty', data: dashboardComputed.availableFaculty || [], color: '#ca8a04' };
+                                if (expandedCard === 'Perfectly Assigned') activeList = { title: 'Perfectly Assigned Faculty', data: dashboardComputed.fullyLoadedFaculty || [], color: '#16a34a' };
+                                if (!activeList) return null;
+                                return (
+                                  <div className="ik-expanded-panel">
+                                    <div className="ik-expanded-head">
+                                      <h3 style={{ color: activeList.color }}>{activeList.title} ({activeList.data.length})</h3>
+                                      <button type="button" onClick={() => setExpandedCard(null)} aria-label="Close">✕</button>
+                                    </div>
+                                    {activeList.data.length === 0 ? (
+                                      <div className="ik-grouped-empty">No records in this category.</div>
+                                    ) : (
+                                      <div className="nm-card-list">
+                                        {activeList.data.map((item) => (
+                                          <div key={item.empId} className="nm-card">
+                                            <div className="nm-card-head">
+                                              <div className="nm-card-title-wrap">
+                                                <h4 className="nm-card-title">{item.name}</h4>
+                                                <div className="nm-card-sub">
+                                                  <span>ID: <strong>{item.empId}</strong></span>
+                                                  <span>{item.designation || 'Faculty'}</span>
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div className="nm-metrics-grid cols-3">
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Capacity</span>
+                                                <span className="nm-metric-val">{item.capacity}h</span>
+                                              </div>
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Assigned</span>
+                                                <span className="nm-metric-val" style={{ color: activeList.color }}>{item.assignedHours}h</span>
+                                              </div>
+                                              <div className="nm-metric-tile">
+                                                <span className="nm-metric-label">Remaining</span>
+                                                <span className="nm-metric-val" style={{ color: item.overloadStatus === 'Overload' ? '#dc2626' : item.pendingLoad > 0 ? '#ca8a04' : '#16a34a' }}>
+                                                  {item.pendingLoad > 0 ? `+${item.pendingLoad}h` : `${item.pendingLoad}h`}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </main>}
         </div>{/* end dash-page */}
       </div>{/* end dash-layout */}
@@ -2084,10 +2365,26 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
       <MobileBottomNav
         items={mobileDockItems}
+        primaryKeys={mobilePrimaryKeys}
         activeKey={activeNav}
-        onSelect={(item) => handleNavClick(item.key)}
+        onSelect={(item) => {
+          if (item.path) {
+            navigate(item.path);
+          } else {
+            handleNavClick(item.key);
+          }
+        }}
+        showFab={isAdmin}
+        fabKey="workload"
+        onFabClick={() => handleNavClick('workload')}
+        fabLabel="Open Workload"
+        roleLabel={isAdmin ? 'Administrator Features' : 'Faculty Features'}
         userName={user?.name}
-        profileBadgeDot={!!mySubmission || (isAdmin && (dashboardData.faculty?.some(f => f.status === 'Overloaded')))}
+        userEmpId={user?.id || user?.empId || ''}
+        canSwitchRole={Boolean(user?.canAccessAdmin)}
+        onSwitchRole={() => { setDashMode(null); setActiveNav('dashboard'); }}
+        onLogout={onLogout}
+        periodLabel={selectedAcademicYear ? `${selectedAcademicYear} · ${selectedSemester || 'ODD'}` : ''}
       />
     </div>
   );

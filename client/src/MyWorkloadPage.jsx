@@ -3,6 +3,7 @@ import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import { getDefaultCapacity } from './utils/designationUtils';
+import { useMobileExperience } from './utils/mobileApp';
 import './MyWorkloadPage.css';
 
 const authHeader = () => ({
@@ -16,6 +17,7 @@ const YEAR_COLOR = { I: '#6b74e8', II: '#22c55e', III: '#f59e0b', IV: '#ec4899' 
 const AUTO_REFRESH_MS = 60000;
 
 const MyWorkloadPage = ({ currentUser }) => {
+  const isMobile = useMobileExperience();
   const { selectedSemester, selectedAcademicYear } = useAcademicPeriod();
   const { faculty } = useSharedData();
   const [workloads, setWorkloads] = useState([]);
@@ -219,6 +221,49 @@ const MyWorkloadPage = ({ currentUser }) => {
                 <span className="mwl-year-count">{uniqueCoursesInYear} course{uniqueCoursesInYear !== 1 ? 's' : ''}</span>
               </div>
 
+              {isMobile ? (
+                <div className="nm-card-list">
+                  {grouped[year].map((w) => {
+                    const l = w.manualL ?? w.fixedL ?? 0;
+                    const t = w.manualT ?? w.fixedT ?? 0;
+                    const p = w.manualP ?? w.fixedP ?? 0;
+                    const totalCourseHrs = l + t + p;
+                    return (
+                      <div key={w.id} className="nm-card">
+                        <div className="nm-card-head">
+                          <div className="nm-card-title-wrap">
+                            <div className="nm-card-sub" style={{ marginBottom: '4px' }}>
+                              <span className="nm-badge nm-badge-indigo">{w.subjectCode}</span>
+                              {w.program && <span className="nm-badge nm-badge-slate">{w.program}</span>}
+                              <span className="nm-badge nm-badge-amber">Sec {w.section}</span>
+                            </div>
+                            <h4 className="nm-card-title">{w.subjectName}</h4>
+                          </div>
+                          <span className="nm-badge nm-badge-green">{totalCourseHrs} hrs</span>
+                        </div>
+                        <div className="nm-metrics-grid">
+                          <div className="nm-metric-tile">
+                            <span className="nm-metric-label">L</span>
+                            <span className="nm-metric-val">{l}</span>
+                          </div>
+                          <div className="nm-metric-tile">
+                            <span className="nm-metric-label">T</span>
+                            <span className="nm-metric-val">{t}</span>
+                          </div>
+                          <div className="nm-metric-tile">
+                            <span className="nm-metric-label">P</span>
+                            <span className="nm-metric-val">{p}</span>
+                          </div>
+                          <div className="nm-metric-tile">
+                            <span className="nm-metric-label">Total</span>
+                            <span className="nm-metric-val" style={{ color: '#2557d6' }}>{totalCourseHrs}h</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
               <div className="mwl-table-wrap">
                 <table className="mwl-table">
                   <thead>
@@ -276,6 +321,7 @@ const MyWorkloadPage = ({ currentUser }) => {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           );
           })}

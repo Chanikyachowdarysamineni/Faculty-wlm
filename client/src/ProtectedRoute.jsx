@@ -22,7 +22,8 @@ export const ProtectedRoute = ({ children, roles = [] }) => {
   }
 
   if (roles.length > 0) {
-    const hasRole = roles.some(r => r.toLowerCase() === (currentUser?.role || '').toLowerCase());
+    const isAdminAllowed = roles.some(r => r.toLowerCase() === 'admin') && Boolean(currentUser?.canAccessAdmin);
+    const hasRole = isAdminAllowed || roles.some(r => r.toLowerCase() === (currentUser?.role || '').toLowerCase());
     if (!hasRole) {
       return <Navigate to="/" replace />;
     }

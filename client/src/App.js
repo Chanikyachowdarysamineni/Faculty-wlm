@@ -11,7 +11,7 @@ import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
 import { publicRoutes, protectedRoutes } from './routes';
 import InstallAppBanner from './components/InstallAppBanner';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { isNativeMobileApp, isMobileExperience } from './utils/mobileApp';
 
 // Restore a previously saved session (token and user payload saved at login)
 function loadSavedUser() {
@@ -93,15 +93,23 @@ function App() {
   }, [handleLogout]);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const isNative = isNativeMobileApp();
-    if (isNative) {
-      document.documentElement.classList.add('native-mobile-app');
-      document.body.classList.add('native-mobile-app');
-    }
+    if (typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    const syncClasses = () => {
+      const isNative = isNativeMobileApp();
+      const isMobile = isMobileExperience();
+      document.documentElement.classList.toggle('native-mobile-app', isNative);
+      document.body.classList.toggle('native-mobile-app', isNative);
+      document.documentElement.classList.toggle('inkora-mobile', isMobile);
+      document.body.classList.toggle('inkora-mobile', isMobile);
+    };
+    syncClasses();
+    window.addEventListener('resize', syncClasses);
+    window.addEventListener('orientationchange', syncClasses);
     return () => {
-      document.documentElement.classList.remove('native-mobile-app');
-      document.body.classList.remove('native-mobile-app');
+      window.removeEventListener('resize', syncClasses);
+      window.removeEventListener('orientationchange', syncClasses);
+      document.documentElement.classList.remove('native-mobile-app', 'inkora-mobile');
+      document.body.classList.remove('native-mobile-app', 'inkora-mobile');
     };
   }, []);
 
@@ -109,8 +117,8 @@ function App() {
     const cap = typeof window !== 'undefined' ? window.Capacitor : null;
     if (!cap?.isNativePlatform?.()) return undefined;
 
-    cap.Plugins?.StatusBar?.setBackgroundColor?.({ color: '#0d0d0d' }).catch(() => {});
-    cap.Plugins?.StatusBar?.setStyle?.({ style: 'DARK' }).catch(() => {});
+    cap.Plugins?.StatusBar?.setBackgroundColor?.({ color: '#eef2fb' }).catch(() => {});
+    cap.Plugins?.StatusBar?.setStyle?.({ style: 'LIGHT' }).catch(() => {});
     cap.Plugins?.SplashScreen?.hide?.().catch(() => {});
 
     const backSub = cap.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
@@ -133,7 +141,10 @@ function App() {
       : '/csefaculty';
 
   return (
-    <Router basename={routerBasename}>
+    <Router
+      basename={routerBasename}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
       <ErrorBoundary>
         <DataProvider>
           <AuthProvider 

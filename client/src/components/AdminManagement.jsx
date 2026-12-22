@@ -4,9 +4,10 @@ import { authJsonHeaders } from '../utils/apiFetchAll';
 import { useToast } from '../Toast';
 import { MESSAGES, formatApiError } from '../utils/messages';
 import { useAcademicPeriod } from '../AcademicPeriodContext';
-import { isNativeMobileApp } from '../utils/mobileApp';
+import { useMobileExperience } from '../utils/mobileApp';
 
 const AdminManagement = ({ user }) => {
+  const isMobile = useMobileExperience();
   const { showToast } = useToast();
   const { selectedAcademicYear, selectedSemester, selectedAcademicYearId } = useAcademicPeriod();
   const [users, setUsers] = useState([]);
@@ -151,7 +152,7 @@ const AdminManagement = ({ user }) => {
               }}
             />
           </div>
-          {isNativeMobileApp() ? (
+          {isMobile ? (
             <div className="nm-card-list">
               {filteredUsers.length === 0 ? (
                 <div className="nm-card" style={{ textAlign: 'center', color: '#64748b', padding: '24px' }}>

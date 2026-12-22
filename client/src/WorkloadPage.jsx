@@ -11,7 +11,7 @@ import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError } from './utils/messages';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
-import { isNativeMobileApp } from './utils/mobileApp';
+import { useMobileExperience } from './utils/mobileApp';
 import {
   DEFAULT_SECTIONS,
   fetchSectionsConfig,
@@ -125,6 +125,7 @@ const authHeader = () => authJsonHeaders();
 
 // ─────────────────────────────────────────────────
 const WorkloadPage = ({ submissions }) => {
+  const isMobile = useMobileExperience();
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
 
   const { faculty: contextFaculty, courses: contextCourses, systemConfig, setSystemConfig, setFaculty } = useSharedData();
@@ -2302,7 +2303,7 @@ const WorkloadPage = ({ submissions }) => {
                         </button>
                       </div>
                     </div>
-                    {isNativeMobileApp() ? (() => {
+                    {isMobile ? (() => {
                       let totalManualL = 0, totalManualT = 0, totalManualP = 0, grandTotal = 0;
                       fac.rows.forEach((w) => {
                         totalManualL += Number(w.manualL || 0);

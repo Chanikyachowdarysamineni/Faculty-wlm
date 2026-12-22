@@ -1,0 +1,1478 @@
+/* ============================================================================
+   inkora-mobile.css
+   Clean, light, native mobile app UI system matching the Inkora mobile aesthetic.
+   Scoped strictly to `html.inkora-mobile` / `html.native-mobile-app` so all
+   desktop and laptop (>= 768px web) layouts stay 100% preserved.
+   ============================================================================ */
+
+/* 1. Airy Cool Lavender-Blue Native Canvas */
+html.inkora-mobile,
+html.inkora-mobile body,
+html.native-mobile-app,
+html.native-mobile-app body {
+  background: radial-gradient(125% 58% at 50% 0%, #e4e9fb 0%, #f1f4fc 44%, #f7f9fe 100%) !important;
+  color: #0f172a;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip !important;
+}
+
+/* Hide legacy desktop sidebar/hamburger chrome in mobile app view */
+html.inkora-mobile .dash-sidebar,
+html.inkora-mobile .sidebar,
+html.inkora-mobile .sidebar-overlay,
+html.inkora-mobile .sidebar-toggle-btn,
+html.inkora-mobile .clp-desktop-only,
+html.inkora-mobile .cww-desktop-scroll-ctrl,
+html.inkora-mobile .fp-scroll-ctrl {
+  display: none !important;
+}
+
+/* Reset shell wrappers */
+html.inkora-mobile .dash-wrapper,
+html.inkora-mobile .dashboard {
+  background: transparent !important;
+  min-height: 100dvh;
+}
+
+html.inkora-mobile .dash-layout,
+html.inkora-mobile .dashboard-content {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html.inkora-mobile .dash-page,
+html.inkora-mobile .main-content,
+html.inkora-mobile .course-loads-page,
+html.inkora-mobile .dd-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 8px calc(86px + env(safe-area-inset-bottom, 12px)) !important;
+  background: transparent !important;
+  box-sizing: border-box !important;
+}
+
+html.inkora-mobile .dash-main,
+html.inkora-mobile .dash-main > *,
+html.inkora-mobile .fp-wrapper > *,
+html.inkora-mobile .cp-wrapper > *,
+html.inkora-mobile .wl-wrapper > *,
+html.inkora-mobile .ap-wrapper > *,
+html.inkora-mobile .ff-wrapper > *,
+html.inkora-mobile .smp-wrapper > *,
+html.inkora-mobile .pr-wrapper > *,
+html.inkora-mobile .mwl-wrapper > *,
+html.inkora-mobile .ms-wrapper > *,
+html.inkora-mobile .pp-wrapper > * {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.inkora-mobile .fp-wrapper,
+html.inkora-mobile .cp-wrapper,
+html.inkora-mobile .wl-wrapper,
+html.inkora-mobile .ap-wrapper,
+html.inkora-mobile .ff-wrapper,
+html.inkora-mobile .smp-wrapper,
+html.inkora-mobile .pr-wrapper,
+html.inkora-mobile .aym-container,
+html.inkora-mobile .mwl-wrapper,
+html.inkora-mobile .ms-wrapper {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 2px 0 calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  background: transparent !important;
+  box-sizing: border-box !important;
+}
+
+/* Standalone /course-wise-workload needs outer bottom clearance too */
+html.inkora-mobile > body .wl-wrapper:not(.dash-page .wl-wrapper) {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 8px calc(86px + env(safe-area-inset-bottom, 12px)) !important;
+}
+
+/* 2. Inkora Light Frosted Top App Bar */
+.ik-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top, 8px)) 10px 8px;
+  background: rgba(235, 240, 253, 0.92);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(203, 213, 235, 0.55);
+  box-sizing: border-box;
+}
+
+.ik-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ik-app-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid #dbe4f5;
+  box-shadow: 0 3px 10px rgba(37, 87, 214, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ik-app-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.ik-back-circle {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #dfe5f2;
+  background: #ffffff;
+  color: #1e293b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ik-topbar-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ik-topbar-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ik-topbar-period-sub {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f6484;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.ik-sub-caret {
+  font-size: 10px;
+  color: #2557d6;
+}
+
+.ik-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.ik-circle-icon-btn {
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #dfe6f5;
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  cursor: pointer;
+}
+
+.ik-bell-dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #84cc16;
+  border: 1.5px solid #ffffff;
+}
+
+.ik-bell-dot.is-warn {
+  background: #f97316;
+}
+
+.ik-avatar-btn {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(37, 87, 214, 0.25);
+  cursor: pointer;
+}
+
+.ik-avatar-badge-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 1.8px solid #ffffff;
+}
+
+/* Period & Account Sheets */
+.ik-period-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ik-period-field label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+
+.ik-pill-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ik-choice-pill {
+  appearance: none;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  border: 1px solid #dbe4f5;
+  background: #f8faff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ik-choice-pill.active {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(37, 87, 214, 0.26);
+}
+
+.ik-sheet-primary-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 46px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  box-shadow: 0 6px 18px rgba(37, 87, 214, 0.28);
+  cursor: pointer;
+}
+
+.ik-account-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ik-account-avatar-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #2d5ee8 0%, #4338ca 100%);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ik-account-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.ik-account-name {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.ik-account-sub {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* 3. Inkora Overview Bento & Grouped Cards (Compact, Clean Proportions) */
+.ik-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.ik-sync-bar-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.ik-strip-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(226, 232, 244, 0.95);
+  border-radius: 17px;
+  padding: 10px 12px;
+  box-shadow: 0 3px 12px rgba(24, 39, 75, 0.04);
+}
+
+.ik-strip-sync {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.ik-inline-sync-btn {
+  appearance: none;
+  border: 1px solid #dbe4f5;
+  background: #ffffff;
+  color: #2557d6;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ik-fac-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ik-fac-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.ik-fac-meta {
+  font-size: 11px;
+  color: #4f6484;
+  margin-top: 2px;
+}
+
+.ik-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.ik-bento-card {
+  appearance: none;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(226, 232, 244, 0.95);
+  border-radius: 17px;
+  padding: 11px 12px 10px;
+  box-shadow: 0 3px 14px rgba(24, 39, 75, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.ik-bento-card:active {
+  transform: scale(0.975);
+}
+
+.ik-bento-card.is-selected {
+  border-color: #2557d6;
+  box-shadow: 0 6px 18px rgba(37, 87, 214, 0.14);
+}
+
+.ik-bento-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ik-bento-big {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ik-bento-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ik-bento-viz {
+  margin-top: 7px;
+  height: 30px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.ik-mini-svg {
+  width: 100%;
+  height: 30px;
+  display: block;
+}
+
+.ik-bento-compact {
+  padding: 10px 12px;
+  border-radius: 16px;
+}
+
+.ik-dot-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.ik-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ik-status-dot.is-orange { background: #ef4444; }
+.ik-status-dot.is-amber { background: #f59e0b; }
+.ik-status-dot.is-green { background: #16a34a; }
+.ik-status-dot.is-cobalt { background: #2557d6; }
+.ik-status-dot.is-indigo { background: #6366f1; }
+
+/* Single-Row 4 Faculty Status Cards (Total, Overload, Pending, Perfect) */
+.ik-status-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  width: 100%;
+}
+
+.ik-mini-stat-card {
+  appearance: none;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #e6ebf6;
+  border-radius: 16px;
+  padding: 9px 4px 10px;
+  box-shadow: 0 3px 12px rgba(24, 39, 75, 0.045);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.ik-mini-stat-card:active {
+  transform: scale(0.955);
+}
+
+.ik-mini-accent-bar {
+  width: 20px;
+  height: 3.5px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.ik-mini-stat-val {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ik-mini-stat-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #475569;
+  margin-top: 3px;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+/* Tone accents & active selected glow */
+.ik-mini-stat-card.is-tone-indigo {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f6ff 100%);
+  border-color: #dde4fb;
+}
+.ik-mini-stat-card.is-tone-indigo .ik-mini-accent-bar { background: #4f46e5; }
+.ik-mini-stat-card.is-tone-indigo .ik-mini-stat-val { color: #312e81; }
+
+.ik-mini-stat-card.is-tone-red {
+  background: linear-gradient(180deg, #ffffff 0%, #fff6f6 100%);
+  border-color: #f9dede;
+}
+.ik-mini-stat-card.is-tone-red .ik-mini-accent-bar { background: #ef4444; }
+.ik-mini-stat-card.is-tone-red .ik-mini-stat-val { color: #dc2626; }
+.ik-mini-stat-card.is-tone-red.is-selected {
+  border-color: #ef4444;
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  box-shadow: 0 5px 14px rgba(239, 68, 68, 0.16);
+}
+
+.ik-mini-stat-card.is-tone-amber {
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+  border-color: #fae8b8;
+}
+.ik-mini-stat-card.is-tone-amber .ik-mini-accent-bar { background: #f59e0b; }
+.ik-mini-stat-card.is-tone-amber .ik-mini-stat-val { color: #b45309; }
+.ik-mini-stat-card.is-tone-amber.is-selected {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow: 0 5px 14px rgba(245, 158, 11, 0.18);
+}
+
+.ik-mini-stat-card.is-tone-green {
+  background: linear-gradient(180deg, #ffffff 0%, #f3fdf6 100%);
+  border-color: #ccefd7;
+}
+.ik-mini-stat-card.is-tone-green .ik-mini-accent-bar { background: #16a34a; }
+.ik-mini-stat-card.is-tone-green .ik-mini-stat-val { color: #15803d; }
+.ik-mini-stat-card.is-tone-green.is-selected {
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+  box-shadow: 0 5px 14px rgba(22, 163, 74, 0.16);
+}
+
+.ik-compact-stack {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  min-width: 0;
+}
+
+.ik-compact-val {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ik-compact-link {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #2557d6;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.ik-compact-sub {
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ik-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px 0;
+}
+
+.ik-section-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.ik-view-all-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #2557d6;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 2px;
+  font-family: inherit;
+}
+
+.ik-pill-tabs {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.ik-pill-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ik-pill-tab {
+  appearance: none;
+  flex: 0 0 auto;
+  border: 1px solid #dfe5f3;
+  background: rgba(255, 255, 255, 0.85);
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.ik-pill-tab.active {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(37, 87, 214, 0.25);
+}
+
+.ik-grouped-card {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(226, 232, 244, 0.95);
+  border-radius: 22px;
+  box-shadow: 0 6px 22px rgba(24, 39, 75, 0.05);
+  overflow: hidden;
+}
+
+.ik-grouped-empty {
+  padding: 22px 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.ik-grouped-row {
+  appearance: none;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #f1f4fa;
+  background: transparent;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s ease;
+}
+
+.ik-grouped-row:last-child {
+  border-bottom: none;
+}
+
+.ik-grouped-row:active {
+  background: #f5f8ff;
+}
+
+.ik-row-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #eef3ff;
+  color: #2557d6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 17px;
+}
+
+.ik-row-icon-box.is-warn {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.ik-row-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ik-row-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ik-row-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.ik-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ik-mini-dot.is-green { background: #16a34a; }
+.ik-mini-dot.is-orange { background: #f97316; }
+
+.ik-row-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.ik-row-amount {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ik-row-cap {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.ik-row-cap.is-warn {
+  color: #dc2626;
+}
+
+.ik-expanded-panel {
+  margin-top: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f5;
+  border-radius: 22px;
+  padding: 14px;
+  box-shadow: 0 6px 22px rgba(24, 39, 75, 0.055);
+}
+
+.ik-expanded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.ik-expanded-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ik-expanded-head button {
+  appearance: none;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ik-sticky-save-bar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: max(72px, calc(66px + env(safe-area-inset-bottom, 0px)));
+  z-index: 105;
+  margin: 0 auto;
+}
+
+/* 4. Unify All Sub-Page Headers, Toolbars, Cards & Forms to Inkora Surface */
+html.inkora-mobile .fp-topbar,
+html.inkora-mobile .cp-topbar,
+html.inkora-mobile .wl-topbar,
+html.inkora-mobile .ap-topbar,
+html.inkora-mobile .ff-header,
+html.inkora-mobile .mwl-header,
+html.inkora-mobile .clp-header-sticky,
+html.inkora-mobile .dd-controls-bar,
+html.inkora-mobile .dd-table-card,
+html.inkora-mobile .smp-add-section,
+html.inkora-mobile .smp-year-info,
+html.inkora-mobile .wl-form-card,
+html.inkora-mobile .pp-section,
+html.inkora-mobile .pr-card,
+html.inkora-mobile .ms-profile-card,
+html.inkora-mobile .ff-form-card {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 17px !important;
+  box-shadow: 0 3px 14px rgba(24, 39, 75, 0.04) !important;
+}
+
+html.inkora-mobile .fp-topbar,
+html.inkora-mobile .cp-topbar,
+html.inkora-mobile .wl-topbar,
+html.inkora-mobile .ap-topbar,
+html.inkora-mobile .clp-header-sticky {
+  padding: 10px 11px !important;
+  margin-bottom: 10px !important;
+  gap: 8px !important;
+}
+
+html.inkora-mobile .ff-header,
+html.inkora-mobile .mwl-header,
+html.inkora-mobile .dd-controls-bar,
+html.inkora-mobile .smp-add-section,
+html.inkora-mobile .smp-year-info,
+html.inkora-mobile .wl-form-card,
+html.inkora-mobile .pp-section,
+html.inkora-mobile .pr-card,
+html.inkora-mobile .ms-profile-card,
+html.inkora-mobile .ff-form-card {
+  padding: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+html.inkora-mobile .nm-card-list {
+  gap: 8px !important;
+}
+
+html.inkora-mobile .nm-card {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 16px !important;
+  padding: 10px 12px !important;
+  gap: 7px !important;
+  box-shadow: 0 3px 14px rgba(24, 39, 75, 0.04) !important;
+}
+
+html.inkora-mobile .nm-card-title {
+  font-size: 13.5px !important;
+  line-height: 1.25 !important;
+}
+
+html.inkora-mobile .nm-card-sub {
+  font-size: 11px !important;
+  gap: 5px !important;
+}
+
+html.inkora-mobile .nm-badge {
+  font-size: 10px !important;
+  padding: 2px 7px !important;
+}
+
+html.inkora-mobile .nm-metrics-grid {
+  gap: 5px !important;
+}
+
+html.inkora-mobile .nm-metric-tile {
+  background: #f5f7fd !important;
+  border: 1px solid #e6ecf8 !important;
+  border-radius: 10px !important;
+  padding: 5px 4px !important;
+}
+
+html.inkora-mobile .nm-metric-label {
+  font-size: 9px !important;
+}
+
+html.inkora-mobile .nm-metric-val {
+  font-size: 12px !important;
+}
+
+html.inkora-mobile .nm-wl-subcard {
+  border-radius: 13px !important;
+  padding: 10px !important;
+  gap: 6px !important;
+}
+
+html.inkora-mobile .nm-card-actions {
+  padding-top: 6px !important;
+  gap: 6px !important;
+}
+
+html.inkora-mobile .nm-action-btn {
+  min-height: 35px !important;
+  border-radius: 10px !important;
+  font-size: 11.5px !important;
+}
+
+html.inkora-mobile .nm-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 12px !important;
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  border-radius: 11px !important;
+}
+
+html.inkora-mobile .nm-action-primary,
+html.inkora-mobile .fp-btn-add,
+html.inkora-mobile .cp-btn-add,
+html.inkora-mobile .wl-btn-add,
+html.inkora-mobile .ff-btn-submit,
+html.inkora-mobile .smp-btn-add,
+html.inkora-mobile .dmm-btn-save {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 11px !important;
+  min-height: 38px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  box-shadow: 0 3px 10px rgba(37, 87, 214, 0.22) !important;
+}
+
+/* Compact secondary toolbar buttons on mobile pages */
+html.inkora-mobile .fp-btn,
+html.inkora-mobile .cp-btn,
+html.inkora-mobile .wl-btn,
+html.inkora-mobile .ap-btn {
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  font-size: 11.5px !important;
+  border-radius: 10px !important;
+}
+
+/* Compact Profile & Section cards on mobile */
+html.inkora-mobile .pr-hero-card,
+html.inkora-mobile .pp-hero {
+  border-radius: 18px !important;
+  padding: 14px !important;
+}
+
+html.inkora-mobile .smp-section-card {
+  border-radius: 14px !important;
+  padding: 10px !important;
+}
+
+/* Horizontal momentum-scrolling filter tabs across all pages */
+html.inkora-mobile .cp-prog-tabs,
+html.inkora-mobile .cp-year-tabs,
+html.inkora-mobile .ap-prog-tabs,
+html.inkora-mobile .ap-year-tabs,
+html.inkora-mobile .wl-year-tabs,
+html.inkora-mobile .smp-prog-tabs,
+html.inkora-mobile .smp-year-tabs,
+html.inkora-mobile .ff-tab-group {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 8px !important;
+}
+
+html.inkora-mobile .cp-prog-tabs::-webkit-scrollbar,
+html.inkora-mobile .cp-year-tabs::-webkit-scrollbar,
+html.inkora-mobile .ap-prog-tabs::-webkit-scrollbar,
+html.inkora-mobile .ap-year-tabs::-webkit-scrollbar,
+html.inkora-mobile .wl-year-tabs::-webkit-scrollbar,
+html.inkora-mobile .smp-prog-tabs::-webkit-scrollbar,
+html.inkora-mobile .smp-year-tabs::-webkit-scrollbar,
+html.inkora-mobile .ff-tab-group::-webkit-scrollbar {
+  display: none;
+}
+
+html.inkora-mobile .cp-prog-tab,
+html.inkora-mobile .cp-year-tab,
+html.inkora-mobile .ap-prog-tab,
+html.inkora-mobile .ap-year-tab,
+html.inkora-mobile .wl-year-tab,
+html.inkora-mobile .smp-prog-btn,
+html.inkora-mobile .smp-year-pill,
+html.inkora-mobile .ff-tab {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+}
+
+html.inkora-mobile .cp-prog-tab.active,
+html.inkora-mobile .cp-year-tab.active,
+html.inkora-mobile .ap-prog-tab.active,
+html.inkora-mobile .ap-year-tab.active,
+html.inkora-mobile .wl-year-tab.active,
+html.inkora-mobile .smp-prog-btn.active,
+html.inkora-mobile .smp-year-pill.active,
+html.inkora-mobile .ff-tab.ff-tab-active {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* MyWorkload Summary 2-column Compact Bento on mobile */
+html.inkora-mobile .mwl-summary {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+}
+
+html.inkora-mobile .mwl-sum-card {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 16px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 3px 12px rgba(24, 39, 75, 0.04) !important;
+}
+
+html.inkora-mobile .mwl-sum-val {
+  font-size: 20px !important;
+}
+
+html.inkora-mobile .mwl-sum-total-hrs {
+  grid-column: 1 / -1;
+}
+
+/* DesignationDetails & FacultyForm Preference Cards Compact Grid */
+html.inkora-mobile .dd-stats-grid,
+html.inkora-mobile .ff-pref-cards-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html.inkora-mobile .dd-stat-card,
+html.inkora-mobile .ff-pref-card {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 16px !important;
+  padding: 10px 11px !important;
+  box-shadow: 0 3px 12px rgba(24, 39, 75, 0.04) !important;
+}
+
+html.inkora-mobile .dd-stat-value,
+html.inkora-mobile .ff-pref-card-val {
+  font-size: 20px !important;
+}
+
+/* Section Management Compact Stat Strip */
+html.inkora-mobile .smp-stats {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+html.inkora-mobile .smp-stat-item {
+  border-radius: 15px !important;
+  padding: 10px 11px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+}
+
+/* AllocationPage CellPicker Popover — Center Bottom-Sheet on phones so it never clips */
+@media (max-width: 767px) {
+  .ap-dd {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 68dvh !important;
+    border-radius: 22px !important;
+    z-index: 300 !important;
+    box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.25) !important;
+  }
+}
+
+/* Form touch & zoom prevention on < 768px */
+@media (max-width: 767px) {
+  html.inkora-mobile input:not([type="checkbox"]):not([type="radio"]),
+  html.inkora-mobile select,
+  html.inkora-mobile textarea {
+    font-size: 16px !important;
+    min-height: 42px;
+    border-radius: 12px;
+  }
+}
+
+/* Dual-Access Role Picker Cards on Mobile */
+html.inkora-mobile .rp-overlay {
+  background: radial-gradient(125% 58% at 50% 0%, #e4e9fb 0%, #f1f4fc 44%, #f7f9fe 100%) !important;
+}
+
+html.inkora-mobile .rp-brand-name,
+html.inkora-mobile .rp-welcome {
+  color: #0f172a !important;
+}
+
+html.inkora-mobile .rp-brand-sub,
+html.inkora-mobile .rp-sub {
+  color: #475569 !important;
+}
+
+html.inkora-mobile .rp-card {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid #e2e8f5 !important;
+  border-radius: 22px !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 24px rgba(24, 39, 75, 0.06) !important;
+}
+
+html.inkora-mobile .rp-card-title {
+  color: #0f172a !important;
+}
+
+html.inkora-mobile .rp-card-desc,
+html.inkora-mobile .rp-card-perks li {
+  color: #475569 !important;
+}
+
+/* Inkora Login Screen Polish on Mobile */
+html.inkora-mobile .wlm-wrapper {
+  background: radial-gradient(125% 58% at 50% 0%, #e4e9fb 0%, #f1f4fc 44%, #f7f9fe 100%) !important;
+  background-image: none !important;
+  padding: 18px 14px !important;
+}
+
+html.inkora-mobile .wlm-card {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 26px !important;
+  box-shadow: 0 12px 34px rgba(24, 39, 75, 0.08) !important;
+  color: #0f172a !important;
+}
+
+html.inkora-mobile .wlm-left {
+  border-right: none !important;
+  border-bottom: 1px solid #eef2fa !important;
+  padding: 20px 16px 14px !important;
+}
+
+html.inkora-mobile .wlm-site-name,
+html.inkora-mobile .wlm-title,
+html.inkora-mobile .wlm-dev-name {
+  color: #0f172a !important;
+}
+
+html.inkora-mobile .wlm-dev-label,
+html.inkora-mobile .wlm-forgot-link {
+  color: #2557d6 !important;
+}
+
+html.inkora-mobile .wlm-auth-tabs {
+  background: #f1f4fb !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+}
+
+html.inkora-mobile .wlm-auth-tab {
+  color: #475569 !important;
+  border-radius: 11px !important;
+}
+
+html.inkora-mobile .wlm-auth-tab.active {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(37, 87, 214, 0.25) !important;
+}
+
+html.inkora-mobile .wlm-input {
+  background: #f8faff !important;
+  border: 1px solid #dbe4f5 !important;
+  color: #0f172a !important;
+}
+
+html.inkora-mobile .wlm-input-icon,
+html.inkora-mobile .wlm-eye-btn {
+  color: #64748b !important;
+}
+
+html.inkora-mobile .wlm-login-btn {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(37, 87, 214, 0.28) !important;
+}
+
+/* 5. Toast Positioning Above Bottom Bar (Top-Anchored Below App Bar on Mobile) */
+html.inkora-mobile .toast-container {
+  top: calc(62px + env(safe-area-inset-top, 8px)) !important;
+  bottom: auto !important;
+  left: 10px !important;
+  right: 10px !important;
+  max-width: 100% !important;
+  z-index: 9999 !important;
+}
+
+html.inkora-mobile .toast {
+  border-radius: 15px !important;
+  padding: 11px 14px !important;
+  font-size: 13px !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* 6. ProfilePage (.pp-*) Crisp Native Card Polish */
+html.inkora-mobile .pp-hero {
+  background: linear-gradient(145deg, #2557d6 0%, #1e3a8a 100%) !important;
+  border-radius: 20px !important;
+  padding: 16px 14px !important;
+  border: 1px solid rgba(199, 210, 254, 0.35) !important;
+  box-shadow: 0 10px 26px rgba(37, 87, 214, 0.22) !important;
+  color: #ffffff !important;
+}
+
+html.inkora-mobile .pp-hero .pp-name,
+html.inkora-mobile .pp-hero .pp-hstat-val,
+html.inkora-mobile .pp-hero .pp-emp-val {
+  color: #ffffff !important;
+}
+
+html.inkora-mobile .pp-hero .pp-emp-label,
+html.inkora-mobile .pp-hero .pp-hstat-label {
+  color: #dbeafe !important;
+}
+
+html.inkora-mobile .pp-hero .pp-designation-badge {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+}
+
+html.inkora-mobile .pp-detail-cell {
+  background: #f8faff !important;
+  border: 1px solid #e6ecf8 !important;
+  border-radius: 13px !important;
+  padding: 9px 11px !important;
+}
+
+/* 7. FacultyFormPage (.ff-*), MySubmissionsPage (.ms-*), WorkloadPage (.wl-*) */
+html.inkora-mobile .ff-card,
+html.inkora-mobile .ff-pref-row,
+html.inkora-mobile .ms-page-header,
+html.inkora-mobile .ms-pref-card,
+html.inkora-mobile .ms-empty,
+html.inkora-mobile .wl-faculty-block {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid #e6ebf6 !important;
+  border-radius: 17px !important;
+  box-shadow: 0 3px 14px rgba(24, 39, 75, 0.04) !important;
+}
+
+html.inkora-mobile .ff-card,
+html.inkora-mobile .ms-page-header,
+html.inkora-mobile .ms-empty {
+  padding: 12px !important;
+}
+
+html.inkora-mobile .wl-faculty-block {
+  overflow: hidden !important;
+  margin-bottom: 12px !important;
+}
+
+html.inkora-mobile .wl-faculty-head {
+  padding: 11px 12px !important;
+  gap: 6px !important;
+}
+
+html.inkora-mobile .ff-faculty-search-input-wrap,
+html.inkora-mobile .ff-search-wrap,
+html.inkora-mobile .fp-search-wrap,
+html.inkora-mobile .cp-search-wrap,
+html.inkora-mobile .wl-search-wrap {
+  position: relative !important;
+  width: 100% !important;
+}
+
+html.inkora-mobile .ff-faculty-search-input,
+html.inkora-mobile .ff-search,
+html.inkora-mobile .fp-search,
+html.inkora-mobile .cp-search,
+html.inkora-mobile .wl-search {
+  padding-left: 36px !important;
+  padding-right: 36px !important;
+  background: #ffffff !important;
+  border: 1px solid #dbe4f5 !important;
+}
+
+html.inkora-mobile .ff-search-clear,
+html.inkora-mobile .ff-faculty-search-clear,
+html.inkora-mobile .fp-search-clear,
+html.inkora-mobile .cp-search-clear,
+html.inkora-mobile .wl-search-clear,
+html.inkora-mobile .dd-search-clear {
+  min-height: 28px !important;
+  min-width: 28px !important;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+}
+
+html.inkora-mobile .ff-filter-group {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+html.inkora-mobile .ff-filter-btn {
+  border-radius: 999px !important;
+  min-height: 34px !important;
+  padding: 5px 12px !important;
+  font-size: 11.5px !important;
+}
+
+html.inkora-mobile .ff-filter-btn.ff-filter-active {
+  background: linear-gradient(145deg, #2d5ee8 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* 8. AllocationPage Matrix & Notice Clean Mobile Frame */
+html.inkora-mobile .ap-autofill-notice {
+  background: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  border-radius: 14px !important;
+  padding: 9px 11px !important;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+  margin-bottom: 10px !important;
+}
+
+html.inkora-mobile .ap-table-wrap {
+  border-radius: 17px !important;
+  border: 1px solid #e2e8f5 !important;
+  background: #ffffff !important;
+  box-shadow: 0 3px 14px rgba(24, 39, 75, 0.045) !important;
+  max-height: 66dvh !important;
+  overflow: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+html.inkora-mobile .ap-th-course,
+html.inkora-mobile .ap-td-course {
+  min-width: 106px !important;
+  max-width: 122px !important;
+  padding: 7px 6px !important;
+  font-size: 11px !important;
+}
+
+/* 9. Clean Mobile Modals Across All Pages */
+html.inkora-mobile .fp-modal,
+html.inkora-mobile .cp-modal,
+html.inkora-mobile .wl-modal,
+html.inkora-mobile .dmm-modal,
+html.inkora-mobile .pp-modal {
+  width: calc(100vw - 20px) !important;
+  max-width: 100% !important;
+  max-height: 88dvh !important;
+  border-radius: 22px !important;
+  overflow-y: auto !important;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.25) !important;
+}
+
+/* 10. Accessible Keyboard Focus Ring */
+html.inkora-mobile button:focus-visible,
+html.inkora-mobile input:focus-visible,
+html.inkora-mobile select:focus-visible,
+html.inkora-mobile textarea:focus-visible {
+  outline: 2px solid #2557d6 !important;
+  outline-offset: 1px !important;
+}

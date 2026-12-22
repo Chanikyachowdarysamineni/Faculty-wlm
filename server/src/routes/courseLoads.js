@@ -19,7 +19,7 @@ const router = express.Router();
 /**
  * GET /api/course-loads/filters
  */
-router.get('/filters', requireAuth, async (req, res) => {
+router.get('/filters', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { academicYear, semesterType } = req.query;
 
@@ -131,7 +131,7 @@ router.get('/filters', requireAuth, async (req, res) => {
 /**
  * GET /api/course-loads
  */
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     // Disable caching to prevent stale allocation data
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
