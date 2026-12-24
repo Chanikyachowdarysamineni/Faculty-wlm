@@ -254,24 +254,38 @@ router.put('/bulk/update', requireAuth, requireAdmin, requireAcademicPeriod, asy
       return sendError(res, 'Validation failed: items must be an array.', 400);
     }
 
-    const bulkOps = items.map(item => ({
-      updateOne: {
-        filter: { 
-          academicYearId, 
-          semesterType: semType, 
-          courseOfferingId: item.courseOfferingId 
-        },
-        update: { 
-          $set: {
-            tpBatches: Number(item.tpBatches) || 0,
-            noOfSections: Number(item.noOfSections) || 0,
-            studentStrength: Number(item.studentStrength) || 0,
-            updatedBy: req.user?._id?.toString() || 'Admin'
-          }
-        },
-        upsert: true
+    const bulkOps = items.map(item => {
+      const setFields = {
+        updatedBy: req.user?._id?.toString() || 'Admin'
+      };
+      const setOnInsertFields = {};
+      ['tpBatches', 'noOfSections', 'studentStrength'].forEach((field) => {
+        if (item[field] !== undefined && item[field] !== null && item[field] !== '') {
+          setFields[field] = Number(item[field]) || 0;
+        } else if (item[field] === '') {
+          setFields[field] = 0;
+        } else {
+          setOnInsertFields[field] = 0;
+        }
+      });
+
+      const updateDoc = { $set: setFields };
+      if (Object.keys(setOnInsertFields).length > 0) {
+        updateDoc.$setOnInsert = setOnInsertFields;
       }
-    }));
+
+      return {
+        updateOne: {
+          filter: {
+            academicYearId,
+            semesterType: semType,
+            courseOfferingId: item.courseOfferingId
+          },
+          update: updateDoc,
+          upsert: true
+        }
+      };
+    });
 
     if (bulkOps.length > 0) {
       await CourseWorkloadPlan.bulkWrite(bulkOps);

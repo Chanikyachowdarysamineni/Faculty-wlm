@@ -83,6 +83,7 @@ class WebSocketClient {
     }
 
     try {
+      this.manualDisconnect = false;
       this.ws = new WebSocket(this.url);
 
       this.ws.onopen = () => {
@@ -113,7 +114,7 @@ class WebSocketClient {
 
       this.ws.onclose = (event) => {
         this.emit('disconnect');
-        if (event && event.code === 1008) {
+        if (this.manualDisconnect || (event && event.code === 1008)) {
           return;
         }
         this.attemptReconnect();
@@ -209,7 +210,8 @@ class WebSocketClient {
    * Disconnect from WebSocket
    */
   disconnect() {
-
+    this.manualDisconnect = true;
+    this.reconnectAttempts = 0;
     if (this.ws) {
       this.ws.close();
       this.ws = null;

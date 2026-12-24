@@ -52,7 +52,7 @@ const DashboardWrapper = ({ initialTab }) => {
 const AdminDashboardWrapper = () => {
   const { currentUser } = useAuth();
   
-  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'Admin')) {
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'Admin' && !currentUser.canAccessAdmin)) {
     return <Navigate to="/" replace />;
   }
   

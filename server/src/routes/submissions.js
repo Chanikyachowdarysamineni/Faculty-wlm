@@ -113,7 +113,7 @@ router.get('/', requireAuth, requireAdmin, requireAcademicPeriod, validatePagina
     const [total, docs] = await Promise.all([
       Submission.countDocuments(filter),
       Submission.find(filter)
-        .select('empId empName designation mobile prefs createdAt updatedAt')
+        .select('empId empName designation mobile prefs semester academicYear createdAt updatedAt')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)

@@ -71,8 +71,20 @@ const DesignationDetailsPage = () => {
   }, [designationId, selectedAcademicYear, selectedSemester]);
 
   useEffect(() => {
+    setCurrentPage(1);
     fetchDesignationDetails();
   }, [fetchDesignationDetails]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter]);
+
+  const getDerivedStatus = (f) => {
+    const rem = Number(f?.remainingCapacity ?? 0);
+    if (f?.status === 'Overload' || rem < 0) return 'Overload';
+    if (rem > 0) return 'Available';
+    return 'Normal';
+  };
 
   // Handle column sort
   const handleSort = (field) => {
@@ -121,8 +133,8 @@ const DesignationDetailsPage = () => {
 
     // Sorting
     result.sort((a, b) => {
-      let aVal = a[sortField];
-      let bVal = b[sortField];
+      let aVal = sortField === 'status' ? getDerivedStatus(a) : a[sortField];
+      let bVal = sortField === 'status' ? getDerivedStatus(b) : b[sortField];
 
       if (sortField === 'sNo') {
         aVal = Number(a.sNo || 0);
@@ -166,7 +178,7 @@ const DesignationDetailsPage = () => {
     { header: 'Assigned Workload (h)', value: (r) => r.assignedHours },
     { header: 'Capacity (h)', value: (r) => r.capacity },
     { header: 'Remaining Capacity (h)', value: (r) => r.remainingCapacity },
-    { header: 'Status', value: (r) => r.status }
+    { header: 'Status', value: (r) => getDerivedStatus(r) }
   ], [designation.name]);
 
   const handleExportCSV = () => {

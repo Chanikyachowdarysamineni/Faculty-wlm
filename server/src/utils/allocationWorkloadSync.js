@@ -75,6 +75,13 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
   // slotIdx 1 = R2 (TA / Supporting Faculty, allocationRow 1)
   // slotIdx 2 = R3 (TA / Supporting Faculty, allocationRow 2)
   // slotIdx 3 = R4 (TA / Supporting Faculty, allocationRow 3)
+  const pickSlotHours = (slotVal, priorVal, fixedVal) => {
+    const num = slotVal !== undefined && slotVal !== null ? Number(slotVal) : 0;
+    if (Number.isFinite(num) && num > 0) return num;
+    if (priorVal !== undefined && priorVal !== null) return Number(priorVal);
+    return Number(fixedVal || 0);
+  };
+
   const slotConfigs = [
     {
       slotIdx: 0,
@@ -82,14 +89,14 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
       allocationRow: null,
       empId: lSlots[0]?.empId ? String(lSlots[0].empId).trim() : null,
       getRole: () => 'Main Faculty',
-      getHours: () => ({
-        hoursL: lSlots[0]?.hours !== undefined && lSlots[0]?.hours !== null ? Number(lSlots[0].hours) : fixedL,
+      getHours: (priorWl = null) => ({
+        hoursL: pickSlotHours(lSlots[0]?.hours, priorWl?.manualL, fixedL),
         hoursT: (tSlots[0]?.empId && String(tSlots[0].empId).trim() !== String(lSlots[0]?.empId || '').trim())
           ? 0
-          : (tSlots[0]?.hours !== undefined && tSlots[0]?.hours !== null ? Number(tSlots[0].hours) : fixedT),
+          : pickSlotHours(tSlots[0]?.hours, priorWl?.manualT, fixedT),
         hoursP: (pSlots[0]?.empId && String(pSlots[0].empId).trim() !== String(lSlots[0]?.empId || '').trim())
           ? 0
-          : (pSlots[0]?.hours !== undefined && pSlots[0]?.hours !== null ? Number(pSlots[0].hours) : fixedP),
+          : pickSlotHours(pSlots[0]?.hours, priorWl?.manualP, fixedP),
       }),
     },
     ...[1, 2, 3].map((idx) => {
@@ -106,10 +113,10 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
           const isTA = isTADesignation(designation) || facRole === 'TA';
           return isTA ? 'TA' : 'Supporting Faculty';
         },
-        getHours: () => ({
+        getHours: (priorWl = null) => ({
           hoursL: 0,
-          hoursT: tSlot?.empId ? (tSlot.hours !== undefined && tSlot.hours !== null ? Number(tSlot.hours) : fixedT) : 0,
-          hoursP: pSlot?.empId ? (pSlot.hours !== undefined && pSlot.hours !== null ? Number(pSlot.hours) : fixedP) : 0,
+          hoursT: tSlot?.empId ? pickSlotHours(tSlot.hours, priorWl?.manualT, fixedT) : 0,
+          hoursP: pSlot?.empId ? pickSlotHours(pSlot.hours, priorWl?.manualP, fixedP) : 0,
         }),
       };
     }),
@@ -151,7 +158,42 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
       const department = fac?.department || 'CSE';
       const mobile = fac?.mobile || '';
       const facultyRole = cfg.getRole(designation, fac?.role);
-      const hours = cfg.getHours();
+
+      const empKey = `${slotEmpId}_${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}`;
+      const slotKey = cfg.isMain
+        ? `${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}_Main Faculty`
+        : `${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}_${cfg.allocationRow}`;
+
+      // 1. Check if there's an existing workload for this faculty member on this course + section + semester
+      let existingEmpWl = null;
+      if (context && context.workloadEmpMap) {
+        existingEmpWl = context.workloadEmpMap.get(empKey) || null;
+      } else {
+        const empWlQuery = Workload.findOne({
+          empId: slotEmpId,
+          courseId: numericCourseId,
+          year: normalizedYearStr,
+          section: sectionStr,
+          semester: semesterStr,
+          ...(academicYearStr ? { academicYear: academicYearStr } : {}),
+        });
+        if (session) empWlQuery.session(session);
+        existingEmpWl = await empWlQuery.exec();
+      }
+
+      // 2. Check slot match upfront if no exact faculty match so we can preserve manual hours
+      let existingWl = null;
+      if (!existingEmpWl) {
+        if (context && context.workloadSlotMap) {
+          existingWl = context.workloadSlotMap.get(slotKey) || null;
+        } else {
+          const existingQuery = Workload.findOne(slotQueryFilter);
+          if (session) existingQuery.session(session);
+          existingWl = await existingQuery.exec();
+        }
+      }
+
+      const hours = cfg.getHours(existingEmpWl || existingWl);
 
       const updateData = {
         empId: slotEmpId,
@@ -185,28 +227,6 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
         deletedAt: null,
       };
 
-      const empKey = `${slotEmpId}_${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}`;
-      const slotKey = cfg.isMain
-        ? `${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}_Main Faculty`
-        : `${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}_${cfg.allocationRow}`;
-
-      // 1. Check if there's an existing workload for this faculty member on this course + section + semester
-      let existingEmpWl = null;
-      if (context && context.workloadEmpMap) {
-        existingEmpWl = context.workloadEmpMap.get(empKey) || null;
-      } else {
-        const empWlQuery = Workload.findOne({
-          empId: slotEmpId,
-          courseId: numericCourseId,
-          year: normalizedYearStr,
-          section: sectionStr,
-          semester: semesterStr,
-          ...(academicYearStr ? { academicYear: academicYearStr } : {}),
-        });
-        if (session) empWlQuery.session(session);
-        existingEmpWl = await empWlQuery.exec();
-      }
-
       if (existingEmpWl) {
         // Preserves admin's existing isVisible toggle state (never overwrites visibility on sync)
         const needsUpdate = Object.entries(updateData).some(([k, v]) => {
@@ -222,16 +242,6 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
           Object.assign(existingEmpWl, updateData);
         }
       } else {
-        // 2. Check if a workload already exists for this specific slot (e.g. replacing prior faculty)
-        let existingWl = null;
-        if (context && context.workloadSlotMap) {
-          existingWl = context.workloadSlotMap.get(slotKey) || null;
-        } else {
-          const existingQuery = Workload.findOne(slotQueryFilter);
-          if (session) existingQuery.session(session);
-          existingWl = await existingQuery.exec();
-        }
-
         if (existingWl) {
           // Preserves admin's existing isVisible toggle state (never overwrites visibility on sync)
           const needsUpdate = Object.entries(updateData).some(([k, v]) => {

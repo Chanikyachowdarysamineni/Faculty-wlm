@@ -128,6 +128,7 @@ const LoginPage = ({ onLogin }) => {
     }
 
     setForgotLoading(true);
+    setResetToken('');
     try {
       const res = await fetch(`${API}/deva/auth/forgot-password`, {
         method: 'POST',
@@ -171,6 +172,7 @@ const LoginPage = ({ onLogin }) => {
     }
 
     setForgotLoading(true);
+    setResetToken('');
     try {
       const payload = {
         employeeId: employeeId.trim(),
@@ -693,7 +695,7 @@ const LoginPage = ({ onLogin }) => {
                       type="button"
                       className="wlm-forgot-link"
                       style={{ fontSize: '11.5px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#fcd34d', fontWeight: 600 }}
-                      onClick={() => { setAuthMode('forgot'); setForgotStep('request'); setForgotError(''); }}
+                      onClick={() => { setAuthMode('forgot'); setForgotStep('request'); setResetToken(''); setForgotError(''); }}
                     >
                       Forgot Password?
                     </button>
@@ -1021,7 +1023,7 @@ const LoginPage = ({ onLogin }) => {
                     type="button"
                     className="wlm-forgot-link"
                     style={{ fontSize: '12px', background: 'transparent', border: 'none', cursor: 'pointer' }}
-                    onClick={() => { setForgotStep('request'); }}
+                    onClick={() => { setForgotStep('request'); setResetToken(''); setForgotError(''); }}
                   >
                     ← Change ID
                   </button>

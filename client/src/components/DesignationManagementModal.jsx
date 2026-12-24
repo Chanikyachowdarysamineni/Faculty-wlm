@@ -18,6 +18,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
   const [name, setName] = useState('');
   const [order, setOrder] = useState('');
   const [category, setCategory] = useState('FACULTY');
+  const [isEnabled, setIsEnabled] = useState(true);
   const [editId, setEditId] = useState(null);
   const [nameError, setNameError] = useState('');
 
@@ -80,7 +81,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
     setNameError('');
 
     try {
-      const payload = { name: name.trim(), order: Number(order) || 0, category };
+      const payload = { name: name.trim(), order: Number(order) || 0, category, ...(editId ? { isEnabled } : {}) };
       const url = editId ? `${API}/deva/designations/${editId}` : `${API}/deva/designations`;
       const method = editId ? 'PUT' : 'POST';
 
@@ -94,6 +95,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
         setName('');
         setOrder('');
         setCategory('FACULTY');
+        setIsEnabled(true);
         setEditId(null);
         showToast.success(editId ? 'Designation updated successfully.' : 'Designation created successfully.');
         fetchDesignations();
@@ -118,6 +120,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
     setName(d.name);
     setOrder(d.order ?? '');
     setCategory(d.category || 'FACULTY');
+    setIsEnabled(d.isEnabled !== false);
     setNameError('');
   };
 
@@ -155,6 +158,7 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
     setName('');
     setOrder('');
     setCategory('FACULTY');
+    setIsEnabled(true);
     setNameError('');
   };
 
@@ -196,11 +200,23 @@ const DesignationManagementModal = ({ onClose, onUpdated, isStandalone }) => {
           value={order} 
           onChange={(e) => setOrder(e.target.value)} 
         />
+        {editId && (
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 500, color: '#334155', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={isEnabled}
+              onChange={(e) => setIsEnabled(e.target.checked)}
+            />
+            Active
+          </label>
+        )}
         <div className="dmm-btn-group">
           <button type="submit" className="dmm-btn-save" disabled={isSaving}>
             {isSaving ? 'Saving...' : (editId ? 'Update' : 'Add')}
           </button>
           {editId && <button type="button" className="dmm-btn-cancel" disabled={isSaving} onClick={handleCancel}>Cancel</button>}
+          <button type="button" className="dmm-btn-cancel" onClick={() => handleExport('csv')} title="Export as CSV">CSV</button>
+          <button type="button" className="dmm-btn-cancel" onClick={() => handleExport('excel')} title="Export as Excel">Excel</button>
         </div>
       </form>
 

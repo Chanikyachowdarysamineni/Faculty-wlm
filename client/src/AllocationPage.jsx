@@ -88,8 +88,7 @@ const CellPicker = ({
     String(w.section) === String(section) &&
     w.allocationStatus !== 'CANCELLED'
   );
-  const isFirstYear = yearKey === 'I Year';
-  const isR1Locked = rowIdx === 0 && (isMainAssigned || isFirstYear);
+  const isR1Locked = rowIdx === 0 && isMainAssigned;
 
   // RULE 2: TA-driven slots are locked (R2-R4 auto-assigned from workload)
   const taLockKey = `${courseId}__${section}__${type}__${rowIdx}`;
@@ -174,7 +173,6 @@ const CellPicker = ({
 
   const getLockBadge = () => {
     if (isR1Locked) {
-      if (isFirstYear) return { icon: '🔒', title: 'Main Faculty (R1) is locked for First Year.' };
       return { icon: '🔒', title: 'R1 is locked from Workload Page (Main Faculty).' };
     }
     if (isTALocked) return { icon: '🔒', title: 'This TA slot is locked from Workload Page assignment.' };
@@ -359,6 +357,16 @@ const AllocationPage = ({ isAdmin = true }) => {
   const effectiveProg = activeProgram || PROGRAMS[0] || 'B.Tech';
   const effectiveYear = activeYear || displayYears[0] || 'I';
   const yearKey = effectiveProg === 'B.Tech' ? effectiveYear : `${effectiveProg}_${effectiveYear}`;
+  const workloadYearQuery = effectiveProg === 'M.Tech' ? effectiveYear : yearKey;
+
+  const matchesActiveYear = useCallback((wYear, wProg) => {
+    if (!wYear) return false;
+    if (effectiveProg === 'M.Tech') {
+      if (wProg && wProg !== 'M.Tech') return false;
+      return wYear === yearKey || wYear === effectiveYear;
+    }
+    return wYear === yearKey;
+  }, [effectiveProg, effectiveYear, yearKey]);
 
   const markSynced = useCallback(() => setLastSyncedAt(new Date()), []);
 
@@ -374,7 +382,7 @@ const AllocationPage = ({ isAdmin = true }) => {
   const fetchWorkloads = useCallback(async () => {
     setWorkloadsLoading(true);
     try {
-      const result = await fetchAllPages('/deva/workloads', { year: yearKey, semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
+      const result = await fetchAllPages('/deva/workloads', { year: workloadYearQuery, semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
       if (!result.success) {
         setWorkloads([]);
         console.error('Failed to fetch workloads:', result.message);
@@ -393,13 +401,13 @@ const AllocationPage = ({ isAdmin = true }) => {
     } finally {
       setWorkloadsLoading(false);
     }
-  }, [yearKey, selectedSemester]);
+  }, [workloadYearQuery, selectedSemester, selectedAcademicYear]);
 
   // Main faculty mapping for auto-fill (from backend)
   const [mainFacultyMap, setMainFacultyMap] = useState({});
   const fetchMainFaculty = useCallback(async () => {
     try {
-      const url = `${API}/deva/workloads/main-faculty?year=${encodeURIComponent(yearKey)}`;
+      const url = `${API}/deva/workloads/main-faculty?year=${encodeURIComponent(workloadYearQuery)}`;
       const result = await fetchJsonWithRetry(url, { headers: authHeader() });
       if (!result.success || !result.data?.success) {
         setMainFacultyMap({});
@@ -636,7 +644,7 @@ const AllocationPage = ({ isAdmin = true }) => {
     
     // 2. OVERLAY WORKLOAD PAGE ASSIGNMENTS DIRECTLY (Source of Truth)
     workloads.forEach(w => {
-      if (w.year === yearKey && w.empId && w.allocationStatus !== 'CANCELLED') {
+      if (matchesActiveYear(w.year, w.program) && w.empId && w.allocationStatus !== 'CANCELLED') {
         const key = `${w.courseId}__${w.section}`;
         const course = yearCourses.find(c => String(c.id || c.courseId) === String(w.courseId));
         
@@ -760,33 +768,48 @@ const AllocationPage = ({ isAdmin = true }) => {
   }, [allocMap, mainFacultyMap, taWorkloadMap, workloads]);
 
   // -- Build faculty slot object, prefer details from assigned workloads --
-  const toSlot = useCallback((empId, courseId, section) => {
+  const toSlot = useCallback((empId, courseId, section, slotType = 'L', rowIdx = 0) => {
     if (!empId) return { empId: '', empName: '', designation: '', hours: 0 };
-    
-    // Find matching workload for this slot
-    const wl = workloads.find(w => 
-      String(w.empId) === String(empId) && 
-      String(w.courseId) === String(courseId) && 
-      w.year === yearKey && 
+
+    const course = yearCourses.find(c => String(c.id || c.courseId) === String(courseId));
+    const wl = workloads.find(w =>
+      String(w.empId) === String(empId) &&
+      String(w.courseId) === String(courseId) &&
+      matchesActiveYear(w.year, w.program) &&
       String(w.section) === String(section) &&
       w.allocationStatus !== 'CANCELLED'
     );
-    
+
+    const resolveSlotHours = () => {
+      if (wl) {
+        if (slotType === 'L') return wl.facultyRole === 'TA' ? 0 : Number(wl.manualL ?? course?.L ?? 0);
+        if (slotType === 'T') return Number(wl.manualT ?? course?.T ?? 0);
+        if (slotType === 'P') return Number(wl.manualP ?? course?.P ?? 0);
+      }
+      if (course) {
+        if (slotType === 'L') return rowIdx === 0 ? Number(course.L || 0) : 0;
+        if (slotType === 'T') return Number(course.T || 0);
+        if (slotType === 'P') return Number(course.P || 0);
+      }
+      return 0;
+    };
+
+    const slotHours = resolveSlotHours();
+
     if (wl) {
       return {
         empId: wl.empId,
         empName: wl.empName || empId,
         designation: wl.designation || '',
-        hours: 0
+        hours: slotHours
       };
     }
-    
-    // Fallback to static faculty list
+
     const f = facultyList.find(ff => String(ff.empId) === String(empId));
     return f
-      ? { empId: f.empId, empName: f.name || f.empId, designation: f.designation || '', hours: 0 }
-      : { empId, empName: empId, designation: '', hours: 0 };
-  }, [workloads, yearKey, facultyList]);
+      ? { empId: f.empId, empName: f.name || f.empId, designation: f.designation || '', hours: slotHours }
+      : { empId, empName: empId, designation: '', hours: slotHours };
+  }, [workloads, yearCourses, facultyList, matchesActiveYear]);
 
   const persistAllocationForCombo = useCallback(async (courseId, section, sourceMap) => {
     const course = yearCourses.find(c => String(c.id || c.courseId) === String(courseId));
@@ -794,7 +817,7 @@ const AllocationPage = ({ isAdmin = true }) => {
 
     const collectSlots = (type) =>
       Array.from({ length: typeRowCount(course, type) }, (_, i) =>
-        toSlot(sourceMap[`${courseId}__${section}__${type}__${i}`] || '', courseId, section)
+        toSlot(sourceMap[`${courseId}__${section}__${type}__${i}`] || '', courseId, section, type, i)
       );
 
     const lectureSlots = collectSlots('L');
@@ -942,7 +965,7 @@ const AllocationPage = ({ isAdmin = true }) => {
 
       const collectSlots = (type) =>
         Array.from({ length: typeRowCount(course, type) }, (_, i) =>
-          toSlot(allocMap[`${courseId}__${section}__${type}__${i}`] || '', courseId, section)
+          toSlot(allocMap[`${courseId}__${section}__${type}__${i}`] || '', courseId, section, type, i)
         );
 
       const lectureSlots   = collectSlots('L');
@@ -1052,7 +1075,7 @@ const AllocationPage = ({ isAdmin = true }) => {
     { header: 'Designation', key: 'designation' },
   ];
 
-  const exportAllocations = (format) => {
+  const exportAllocations = async (format) => {
     if (!allocationExportRows.length) {
       showToast.info('No allocation rows to export for current filters.');
       return;
@@ -1064,9 +1087,13 @@ const AllocationPage = ({ isAdmin = true }) => {
       columns: allocationExportColumns,
       rows: allocationExportRows,
       sheetName: 'Allocations'};
-    if (format === 'csv') return exportAsCSV(payload);
-    if (format === 'excel') return exportAsExcel(payload);
-    exportAsPDF(payload);
+    try {
+      if (format === 'csv') await exportAsCSV(payload);
+      else if (format === 'excel') await exportAsExcel(payload);
+      else await exportAsPDF(payload);
+    } catch (err) {
+      showToast.error(err?.message || 'Export failed.');
+    }
   };
 
   const colCount = 3 + sections.length;
@@ -1259,26 +1286,7 @@ const AllocationPage = ({ isAdmin = true }) => {
                           const empId = allocMap[`${courseIdVal}__${section}__${type}__${rowIdx}`] || '';
                           const auto  = isAutoFilled(courseIdVal, section, type, rowIdx);
                           
-                          // R2-R4: build list from workload entries (TA/Supporting Faculty) for this exact course+section
-                          const slotWorkloadFaculty = rowIdx >= 1
-                            ? workloads
-                                .filter(w =>
-                                  String(w.courseId) === String(courseIdVal) &&
-                                  String(w.section) === String(section) &&
-                                  w.year === yearKey &&
-                                  w.allocationStatus !== 'CANCELLED' &&
-                                  (w.facultyRole === 'Supporting Faculty' || w.facultyRole === 'TA')
-                                )
-                                .map(w => {
-                                  const fl = facultyList.find(f => String(f.empId) === String(w.empId));
-                                  return fl || { empId: w.empId, name: w.empName || w.empId, designation: w.designation || '' };
-                                })
-                                .filter((f, idx, arr) => arr.findIndex(x => String(x.empId) === String(f.empId)) === idx)
-                            : [];
-
-                          const effectiveFacultyList = (rowIdx >= 1 && slotWorkloadFaculty.length > 0)
-                            ? slotWorkloadFaculty
-                            : facultyList;
+                          const effectiveFacultyList = facultyList;
 
                           return (
                             <td

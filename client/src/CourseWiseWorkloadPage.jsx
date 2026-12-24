@@ -251,10 +251,15 @@ const CourseWiseWorkloadPage = () => {
   };
 
   const handleSave = async () => {
-    const items = Object.entries(editMap).map(([courseOfferingId, updates]) => ({
-      courseOfferingId,
-      ...updates
-    }));
+    const items = Object.entries(editMap).map(([courseOfferingId, updates]) => {
+      const existingRow = data.find(r => String(r.courseOfferingId) === String(courseOfferingId));
+      return {
+        courseOfferingId,
+        tpBatches: updates.tpBatches !== undefined ? updates.tpBatches : (existingRow?.tpBatches ?? 0),
+        noOfSections: updates.noOfSections !== undefined ? updates.noOfSections : (existingRow?.noOfSections ?? 0),
+        studentStrength: updates.studentStrength !== undefined ? updates.studentStrength : (existingRow?.studentStrength ?? 0),
+      };
+    });
 
     if (items.length === 0) return;
 

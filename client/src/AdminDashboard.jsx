@@ -189,7 +189,10 @@ const AdminDashboard = () => {
           user={currentUser}
           isAdmin={true}
           canSwitchRole={Boolean(currentUser?.canAccessAdmin)}
-          onSwitchRole={() => navigate('/')}
+          onSwitchRole={() => {
+            try { sessionStorage.setItem('wlm_dash_mode', 'faculty'); } catch {}
+            navigate('/');
+          }}
           onOpenProfile={() => navigate('/profile')}
           onLogout={handleLogout}
         />
@@ -376,7 +379,10 @@ const AdminDashboard = () => {
         userName={currentUser?.name}
         userEmpId={currentUser?.id || currentUser?.empId || ''}
         canSwitchRole={Boolean(currentUser?.canAccessAdmin)}
-        onSwitchRole={() => navigate('/')}
+        onSwitchRole={() => {
+          try { sessionStorage.setItem('wlm_dash_mode', 'faculty'); } catch {}
+          navigate('/');
+        }}
         onLogout={handleLogout}
         periodLabel={selectedAcademicYear ? `${selectedAcademicYear} · ${selectedSemester || 'ODD'}` : ''}
       />

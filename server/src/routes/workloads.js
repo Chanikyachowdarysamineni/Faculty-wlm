@@ -180,11 +180,15 @@ const getSectionsConfig = async (academicYear, semester) => {
   }
 };
 
-const ensureValidSection = async (year, section, acYear, sem) => {
+const ensureValidSection = async (year, section, acYear, sem, program = '') => {
+  if (!section) return { ok: false, message: 'Section is required.' };
   const cfg = await getSectionsConfig(acYear, sem);
-  if (!cfg[year]) return { ok: true };
-  if (!cfg[year].includes(section)) {
-    return { ok: false, message: `Invalid section '${section}' for year '${year}'.` };
+  const isMTech = String(program || '').trim().toLowerCase() === 'm.tech';
+  const key = (isMTech && !String(year || '').startsWith('M.Tech_')) ? `M.Tech_${year}` : year;
+  const list = cfg[key] || (!isMTech ? cfg[year] : null);
+  if (!list) return { ok: true };
+  if (!list.includes(section)) {
+    return { ok: false, message: `Invalid section '${section}' for ${isMTech ? 'M.Tech ' : ''}year '${year}'.` };
   }
   return { ok: true };
 };
@@ -546,8 +550,10 @@ router.get('/export/course-main-faculty', requireAuth, requireAdmin, exportLimit
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
 
-    const academicYear = req.query.academicYear || req.headers['x-academic-year'] || req.academicPeriod?.academicYear?.name || 'All';
-    const semester = req.query.semester || req.headers['x-semester'] || req.academicPeriod?.academicYearSemester?.semesterType || 'All';
+    const rawAcYear = req.query.academicYear || req.headers['x-academic-year'];
+    const rawSem = req.query.semester || req.headers['x-semester'];
+    const academicYear = rawAcYear === 'All' ? 'All' : (rawAcYear || req.academicPeriod?.academicYear?.name || 'All');
+    const semester = rawSem === 'All' ? 'All' : (rawSem || req.academicPeriod?.academicYearSemester?.semesterType || 'All');
     const program = req.query.program || 'All';
     const format = String(req.query.format || 'excel').toLowerCase();
 
@@ -1011,10 +1017,13 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
     const defaultCap = getDefaultCapacity(faculty.designation);
     const totalCapacity = Number(faculty.capacity || defaultCap);
     
-    // Get current total hours excluding this workload
+    // Get current total hours excluding this workload in the same academic period
     const otherWorkloads = await Workload.find({ 
       empId: workload.empId, 
-      _id: { $ne: id } 
+      _id: { $ne: id },
+      isDeleted: { $ne: true },
+      ...(workload.academicYear ? { academicYear: workload.academicYear } : {}),
+      ...(workload.semester ? { semester: workload.semester } : {}),
     }).session(session).lean();
 
     let currentTotalHours = 0;
@@ -1080,7 +1089,7 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
     await session.commitTransaction();
 
     // S-6 FIX: Recalculate capacity after period change
-    await recalculateCapacity(workload.empId, { updatedBy: req.user.empId, academicYear: workload.academicYear });
+    await recalculateCapacity(workload.empId, { updatedBy: req.user.empId, academicYear: workload.academicYear, semester: workload.semester });
 
     sendSuccess(res, {
       ...toClient(result),
@@ -1152,7 +1161,7 @@ router.patch('/faculty/:empId/capacity', requireAuth, requireAdmin, requireAcade
 
     logger.info('Faculty capacity updated', {
       empId,
-      semester,
+      semester: semType,
       capacity: newCapacity,
       modifiedWorkloads: modifiedCount,
       userId: req.user.id,
@@ -1533,7 +1542,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         return sendError(res, 'Missing or null required field in workload assignment.', 400);
       }
 
-      const sectionCheck = await ensureValidSection(normalizedYear, normalizedSection, yearName, semType);
+      const sectionCheck = await ensureValidSection(normalizedYear, normalizedSection, yearName, semType, effectiveCourse.program);
       if (!sectionCheck.ok) {
         logger.warn('Invalid section for workload', { year: normalizedYear, section: normalizedSection, userId: req.user.id });
         return sendError(res, sectionCheck.message, 400);
@@ -1868,12 +1877,14 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      await session.abortTransaction();
       logger.warn('Workload update validation failed', { id: req.params.id, userId: req.user.id, errors: errors.array() });
       return sendValidationError(res, errors.array());
     }
 
     const current = await Workload.findById(req.params.id).session(session).lean();
     if (!current) {
+      await session.abortTransaction();
       logger.warn('Workload entry not found for update', { id: req.params.id, userId: req.user.id });
       return sendNotFound(res, 'Workload entry not found.');
     }
@@ -1894,16 +1905,11 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
     );
 
     const nextCourseId = Number(updates.courseId ?? current.courseId);
-    const nextYear = String(updates.year ?? current.year).trim();
+    const nextYear = normalizeYear(updates.year ?? current.year);
     const nextSection = String(updates.section ?? current.section).trim();
 
     const yearName = req.academicPeriod?.academicYear?.name || current.academicYear || req.body?.academicYear || req.query?.academicYear || req.headers['x-academic-year'];
     const semType = req.academicPeriod?.academicYearSemester?.semesterType || current.semester || req.body?.semester || req.query?.semester || req.headers['x-semester'];
-    const sectionCheck = await ensureValidSection(nextYear, nextSection, yearName, semType);
-    if (!sectionCheck.ok) {
-      logger.warn('Invalid section in workload update', { id: req.params.id, year: nextYear, section: nextSection, userId: req.user.id });
-      return sendError(res, sectionCheck.message, 400);
-    }
 
     const nextEmpId = String(updates.empId ?? current.empId).trim();
     const member = await Faculty.findOne({ empId: nextEmpId }).session(session).lean();
@@ -1950,6 +1956,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       };
 
     if (!effectiveMember.name) {
+      await session.abortTransaction();
       logger.warn('Employee not found in workload update', { empId: nextEmpId, userId: req.user.id });
       return sendNotFound(res, 'Employee not found.');
     }
@@ -1990,8 +1997,20 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       };
 
     if (!course && !courseNameOverride && nextCourseId > 0) {
+      await session.abortTransaction();
       logger.warn('Course not found in workload update', { courseId: nextCourseId, userId: req.user.id });
       return sendNotFound(res, 'Course not found.');
+    }
+
+    // Validate section after loading course so M.Tech courses resolve against M.Tech_<year> sections
+    const unchangedLocation = nextSection === String(current.section || '').trim() && nextYear === normalizeYear(current.year);
+    if (nextCourseId > 0 && !unchangedLocation) {
+      const sectionCheck = await ensureValidSection(nextYear, nextSection, yearName, semType, effectiveCourse.program);
+      if (!sectionCheck.ok) {
+        await session.abortTransaction();
+        logger.warn('Invalid section in workload update', { id: req.params.id, year: nextYear, section: nextSection, program: effectiveCourse.program, userId: req.user.id });
+        return sendError(res, sectionCheck.message, 400);
+      }
     }
 
     // CRITICAL: Validate that the selected year matches the course's year
@@ -1999,7 +2018,10 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       // Course has an explicit year - validate it matches the submitted year
       const courseYear = resolveCourseYear(course);
       const normalizedUpdateYear = normalizeYear(nextYear);
-      if (courseYear !== normalizedUpdateYear) {
+      const comparableCourseYear = course.program === 'M.Tech' ? String(courseYear).replace(/^M\.Tech_/i, '') : courseYear;
+      const comparableUpdateYear = course.program === 'M.Tech' ? String(normalizedUpdateYear).replace(/^M\.Tech_/i, '') : normalizedUpdateYear;
+      if (comparableCourseYear !== comparableUpdateYear) {
+        await session.abortTransaction();
         logger.warn('Year mismatch for course in update', { 
           courseId: nextCourseId, 
           courseSubjectCode: course.subjectCode,
@@ -2013,6 +2035,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
 
     if (course && Array.isArray(course.allowedSections) && course.allowedSections.length > 0) {
       if (!course.allowedSections.includes(nextSection)) {
+        await session.abortTransaction();
         logger.warn('Section not allowed for course in update', { courseId: nextCourseId, section: nextSection, userId: req.user.id });
         return sendError(res, `This course is only available for sections: ${course.allowedSections.join(', ')}`, 400);
       }
@@ -2033,6 +2056,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
         semester: semType,
       }).session(session).lean();
       if (duplicateMain) {
+        await session.abortTransaction();
         logger.warn('Main faculty duplicate in update', { id: req.params.id, courseId: effectiveCourse.courseId, year: nextYear, section: nextSection, userId: req.user.id });
         return sendConflict(res, MAIN_FACULTY_DUPLICATE_MSG);
       }
@@ -2118,33 +2142,37 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       manualT: Number(updates.manualT ?? current.manualT ?? effectiveCourse.T ?? 0),
       manualP: Number(updates.manualP ?? current.manualP ?? effectiveCourse.P ?? 0),
       allocationRow: nextAllocationRow,
-      semester: course ? course.semester : (current.semester ),
+      semester: (course && course.semester) ? course.semester : (current.semester || semType),
     };
 
-    // CRITICAL: Validate workload hours capacity
-    try {
-      const workloadCheck = await canAssignWorkload(
-        effectiveMember.empId,
-        safeUpdates.manualL,
-        safeUpdates.manualT,
-        safeUpdates.manualP,
-        req.params.id,
-        session,
-        safeUpdates.semester,
-        current.academicYear
-      );
-      if (!workloadCheck.canAssign && !req.body.allowOverload) {
-        logger.warn('Faculty workload capacity exceeded during update', {
-          id: req.params.id,
-          empId: effectiveMember.empId,
-          reason: workloadCheck.reason,
-          userId: req.user.id
-        });
-        return sendError(res, `Workload update failed: ${workloadCheck.reason}`, 400);
+    // CRITICAL: Validate workload hours capacity (only for faculty records present in Faculty collection)
+    if (member) {
+      try {
+        const workloadCheck = await canAssignWorkload(
+          effectiveMember.empId,
+          safeUpdates.manualL,
+          safeUpdates.manualT,
+          safeUpdates.manualP,
+          req.params.id,
+          session,
+          safeUpdates.semester,
+          current.academicYear
+        );
+        if (!workloadCheck.canAssign && !req.body.allowOverload) {
+          await session.abortTransaction();
+          logger.warn('Faculty workload capacity exceeded during update', {
+            id: req.params.id,
+            empId: effectiveMember.empId,
+            reason: workloadCheck.reason,
+            userId: req.user.id
+          });
+          return sendError(res, `Workload update failed: ${workloadCheck.reason}`, 400);
+        }
+      } catch (hourErr) {
+        await session.abortTransaction();
+        logger.error('Error validating workload hours during update', { id: req.params.id, error: hourErr.message, userId: req.user.id });
+        return sendError(res, 'Error validating faculty capacity. Please contact support.', 500);
       }
-    } catch (hourErr) {
-      logger.error('Error validating workload hours during update', { id: req.params.id, error: hourErr.message, userId: req.user.id });
-      return sendError(res, 'Error validating faculty capacity. Please contact support.', 500);
     }
 
     if (normalizedFacultyRole === 'Main Faculty' && safeUpdates.courseTypeKey === 'DE' && isRestrictedDeYear(nextYear)) {
@@ -2159,6 +2187,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
         })
       ).session(session).lean();
       if (existingDe && existingDe.empId !== effectiveMember.empId) {
+        await session.abortTransaction();
         logger.warn('DE constraint violation in update', { id: req.params.id, year: nextYear, section: nextSection, userId: req.user.id });
         return sendConflict(res, `Only one Department Elective can be assigned to ${nextYear} Year, Section ${nextSection} for this semester. Currently assigned to ${existingDe.empName || existingDe.empId}.`);
       }
@@ -2166,6 +2195,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
 
     const doc = await Workload.findByIdAndUpdate(req.params.id, { $set: safeUpdates }, { new: true, session }).lean();
     if (!doc) {
+      await session.abortTransaction();
       logger.warn('Workload not found after update', { id: req.params.id, userId: req.user.id });
       return sendNotFound(res, 'Workload entry not found.');
     }

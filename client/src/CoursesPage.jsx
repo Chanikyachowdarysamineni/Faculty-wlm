@@ -281,6 +281,7 @@ const CoursesPage = ({ isAdmin = true }) => {
 
   const openEditCourse = (c) => {
     setCourseForm({
+      ...emptyCourseForm,
       ...c,
       allowedSectionsText: Array.isArray(c.allowedSections) ? c.allowedSections.join(', ') : ''
     });
@@ -298,6 +299,8 @@ const CoursesPage = ({ isAdmin = true }) => {
     }
     if (!f.shortName || !f.shortName.trim()) {
       errs.shortName = 'Short name is required (e.g., OS).';
+    } else if (!editCourse && f.shortName.trim().length < 2) {
+      errs.shortName = 'Short name must be at least 2 characters.';
     }
     if (!f.subjectName || !f.subjectName.trim()) {
       errs.subjectName = 'Subject name is required.';
@@ -888,7 +891,7 @@ const CoursesPage = ({ isAdmin = true }) => {
       )}
 
       {showManageTypes && (
-        <ManageCourseTypesModal onClose={() => { setShowManageTypes(false); refreshSystemConfig(); }} />
+        <ManageCourseTypesModal onClose={() => { setShowManageTypes(false); refreshSystemConfig(); fetchCourses(); }} />
       )}
     </div>
   );

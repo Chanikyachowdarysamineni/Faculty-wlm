@@ -1615,6 +1615,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                           <MySubmissionsPage
                             currentUser={user}
                             submissions={submissions}
+                            formEnabled={formEnabled}
                             editEnabled={editEnabled}
                             onUpdateSubmission={handleUpdateSubmission}
                             onNavigateToForm={() => setActiveNav('facultyform')}

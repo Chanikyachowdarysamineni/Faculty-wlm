@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from './config';
 import { useSharedData } from './DataContext';
+import { useAcademicPeriod } from './AcademicPeriodContext';
 import { useMobileExperience } from './utils/mobileApp';
 import './AcademicYearManagementPage.css'; // Optional styling
 
@@ -17,6 +18,13 @@ const AcademicYearManagementPage = () => {
   const [editYear, setEditYear] = useState({ name: '', startDate: '', endDate: '' });
   
   const { academicYears, setAcademicYears } = useSharedData();
+  const { fetchAcademicYears } = useAcademicPeriod();
+
+  const formatDateSafe = (val) => {
+    if (!val) return '—';
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
+  };
   
   const fetchYears = async () => {
     try {
@@ -28,6 +36,8 @@ const AcademicYearManagementPage = () => {
       if (json.success) {
         setYears(json.data);
         setAcademicYears(json.data);
+        if (fetchAcademicYears) fetchAcademicYears();
+        window.dispatchEvent(new CustomEvent('wlm:academic_period_reload'));
       } else {
         setError(json.message || 'Failed to fetch academic years');
       }
@@ -206,7 +216,7 @@ const AcademicYearManagementPage = () => {
                 <div className="nm-card-title-wrap">
                   <h4 className="nm-card-title">{y.name}</h4>
                   <div className="nm-card-sub">
-                    <span>{new Date(y.startDate).toLocaleDateString()} – {new Date(y.endDate).toLocaleDateString()}</span>
+                    <span>{formatDateSafe(y.startDate)} – {formatDateSafe(y.endDate)}</span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>

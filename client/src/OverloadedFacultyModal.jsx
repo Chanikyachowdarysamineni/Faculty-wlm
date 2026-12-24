@@ -18,7 +18,7 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
   useEffect(() => {
     if (!isOpen) return;
     fetchOverloadedFaculty();
-  }, [isOpen]);
+  }, [isOpen, selectedSemester, selectedAcademicYear]);
 
   const fetchOverloadedFaculty = async () => {
     setLoading(true);
@@ -135,6 +135,22 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
             ? ((newCurrentLoad / selectedFaculty.totalCapacity) * 100).toFixed(2)
             : 0,
         }));
+
+        setOverloadedFaculty(prev =>
+          prev.map(f => {
+            if (f.empId !== selectedFaculty.empId) return f;
+            return {
+              ...f,
+              assignments: updatedAssignments,
+              currentLoad: newCurrentLoad,
+              remainingHours: newRemainingHours,
+              excessHours: newExcessHours,
+              utilizationPercent: f.totalCapacity > 0
+                ? ((newCurrentLoad / f.totalCapacity) * 100).toFixed(2)
+                : 0,
+            };
+          })
+        );
       }
 
       setTimeout(() => {

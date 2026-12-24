@@ -308,9 +308,15 @@ router.get('/:id/workload-details', requireAuth, requireAdmin, requireAcademicPe
     });
 
     // 5. Fetch Capacity for these faculty in the active academic period
+    const capPeriodFilter = (req.getSemesterId && req.getSemesterId())
+      ? periodFilter
+      : {
+          ...(req.query.semester ? { semester: String(req.query.semester).trim().toUpperCase() } : {}),
+          ...(req.query.academicYear ? { academicYear: String(req.query.academicYear).trim() } : {}),
+        };
     const capFilter = {
       empId: { $in: empIds },
-      ...(req.getSemesterId && req.getSemesterId() ? periodFilter : {})
+      ...capPeriodFilter,
     };
     const capacities = await FacultyCapacity.find(capFilter).lean();
     const capacityByEmpId = new Map();
@@ -336,9 +342,7 @@ router.get('/:id/workload-details', requireAuth, requireAdmin, requireAcademicPe
       let status = 'Available';
       if (assigned > cap) {
         status = 'Overload';
-      } else if (assigned === cap && cap > 0) {
-        status = 'Normal';
-      } else if (assigned > 0) {
+      } else if (remaining <= 0 && cap > 0) {
         status = 'Normal';
       }
 

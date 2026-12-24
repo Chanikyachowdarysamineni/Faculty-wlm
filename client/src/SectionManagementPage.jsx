@@ -86,13 +86,13 @@ const SectionManagementPage = () => {
     }
   }, [displayYears, activeYear]);
 
-  const loadSectionsConfig = useCallback(async () => {
+  const loadSectionsConfig = useCallback(async (clearBanner = true) => {
     setLoading(true);
     try {
       const cfg = await fetchSectionsConfig(selectedAcademicYear, selectedSemester);
       setSectionsConfig(cfg || {});
       setSharedSectionsConfig(cfg || {});
-      setMessage('');
+      if (clearBanner) setMessage('');
     } catch (err) {
       console.error('Error loading sections:', err);
       setSectionsConfig({});
@@ -133,7 +133,7 @@ const SectionManagementPage = () => {
       } else {
         showMessage(`✅ Section "${newSectionInput.trim()}" added successfully`, 'success');
         setNewSectionInput('');
-        await loadSectionsConfig();
+        await loadSectionsConfig(false);
       }
     } catch (err) {
       console.error('Error adding section:', err);
@@ -160,7 +160,7 @@ const SectionManagementPage = () => {
         showMessage(`✅ Section renamed to "${editingValue.trim()}"`, 'success');
         setEditingSection(null);
         setEditingValue('');
-        await loadSectionsConfig();
+        await loadSectionsConfig(false);
       }
     } catch (err) {
       console.error('Error renaming section:', err);
@@ -185,7 +185,7 @@ const SectionManagementPage = () => {
         showMessage(`✅ Section "${section}" deleted successfully`, 'success');
         setEditingSection(null);
         setEditingValue('');
-        await loadSectionsConfig();
+        await loadSectionsConfig(false);
       }
     } catch (err) {
       console.error('Error deleting section:', err);
@@ -344,6 +344,7 @@ const SectionManagementPage = () => {
                         disabled={loading}
                         autoFocus
                         onBlur={() => {
+                          if (loading) return;
                           if (editingValue.trim() && editingValue.trim() !== section) {
                             handleRenameSection(section);
                           } else {
@@ -353,6 +354,7 @@ const SectionManagementPage = () => {
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
+                            e.preventDefault();
                             handleRenameSection(section);
                           } else if (e.key === 'Escape') {
                             setEditingSection(null);

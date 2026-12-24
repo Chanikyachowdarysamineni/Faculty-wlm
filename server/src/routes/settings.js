@@ -200,8 +200,19 @@ router.put('/sections/:year/:section', requireAuth, requireAdmin, requireAcademi
     }
     session.startTransaction();
     current[year][idx] = newSection;
-    await Workload.updateMany({ year, section: oldSection, academicYear: currentAcYear, semester: currentSem }, { $set: { section: newSection } }, { session });
-    await CourseAllocation.updateMany({ year, section: oldSection, academicYear: currentAcYear, semester: currentSem }, { $set: { section: newSection } }, { session });
+    const isMTechKey = /^M\.Tech_/i.test(year);
+    const dbYear = isMTechKey ? year.replace(/^M\.Tech_/i, '') : year;
+    const periodClause = {};
+    if (currentAcYear) periodClause.academicYear = currentAcYear;
+    if (currentSem) periodClause.semester = currentSem;
+    const targetQuery = {
+      year: isMTechKey ? { $in: [year, dbYear] } : year,
+      ...(isMTechKey ? { program: 'M.Tech' } : { program: { $ne: 'M.Tech' } }),
+      section: oldSection,
+      ...periodClause,
+    };
+    await Workload.updateMany(targetQuery, { $set: { section: newSection } }, { session });
+    await CourseAllocation.updateMany(targetQuery, { $set: { section: newSection } }, { session });
     const normalized = normalizeSections(current);
     await saveSectionsConfig(normalized, currentAcYear, currentSem, session);
     await session.commitTransaction();
@@ -231,11 +242,35 @@ router.delete('/sections/:year/:section', requireAuth, requireAdmin, requireAcad
       return sendError(res, 'At least one section must remain for a year.', 400);
     }
     session.startTransaction();
-    await Workload.deleteMany({ year, section, academicYear: currentAcYear, semester: currentSem }, { session });
-    await CourseAllocation.deleteMany({ year, section, academicYear: currentAcYear, semester: currentSem }, { session });
+    const isMTechDelKey = /^M\.Tech_/i.test(year);
+    const dbDelYear = isMTechDelKey ? year.replace(/^M\.Tech_/i, '') : year;
+    const delPeriodClause = {};
+    if (currentAcYear) delPeriodClause.academicYear = currentAcYear;
+    if (currentSem) delPeriodClause.semester = currentSem;
+    const delQuery = {
+      year: isMTechDelKey ? { $in: [year, dbDelYear] } : year,
+      ...(isMTechDelKey ? { program: 'M.Tech' } : { program: { $ne: 'M.Tech' } }),
+      section,
+      ...delPeriodClause,
+    };
+    const affectedWorkloads = await Workload.find(delQuery).select('empId').session(session).lean();
+    await Workload.updateMany(
+      { ...delQuery, isDeleted: { $ne: true } },
+      { $set: { isDeleted: true, deletedAt: new Date(), allocationStatus: 'CANCELLED' } },
+      { session, skipAllocationSync: true }
+    );
+    await CourseAllocation.deleteMany(delQuery, { session });
     const normalized = normalizeSections(current);
     await saveSectionsConfig(normalized, currentAcYear, currentSem, session);
     await session.commitTransaction();
+
+    const affectedEmpIds = Array.from(new Set(affectedWorkloads.map(w => String(w.empId || '').trim()).filter(Boolean)));
+    if (affectedEmpIds.length > 0) {
+      const { recalculateCapacity } = require('../utils/capacityUtils');
+      await Promise.all(
+        affectedEmpIds.map(id => recalculateCapacity(id, { updatedBy: req.user?.id, academicYear: currentAcYear, semester: currentSem }).catch(() => {}))
+      );
+    }
     const sections = normalized;
     wsHandler.broadcast({ type: 'sections_updated', academicYear: currentAcYear, semester: currentSem });
     sendSuccess(res, sections, 200);

@@ -151,18 +151,27 @@ const CourseLoadsPage = () => {
             allYears: ayList.length > 0 ? ayList : ['I', 'II', 'III', 'IV']
           });
           
+          const nextAcYear = payload.academicYears && payload.academicYears.includes(selectedAcademicYear)
+            ? selectedAcademicYear
+            : ((payload.academicYears && payload.academicYears[0]) || '');
+          const nextSem = payload.semesterTypes && payload.semesterTypes.includes(selectedSemester)
+            ? selectedSemester
+            : ((payload.semesterTypes && payload.semesterTypes[0]) || '');
+
           setFilters(prev => ({
             ...prev,
-            academicYear: payload.academicYears && payload.academicYears.includes(selectedAcademicYear) 
-              ? selectedAcademicYear 
-              : ((payload.academicYears && payload.academicYears[0]) || ''),
-            semesterType: payload.semesterTypes && payload.semesterTypes.includes(selectedSemester)
-              ? selectedSemester
-              : ((payload.semesterTypes && payload.semesterTypes[0]) || ''),
+            academicYear: nextAcYear,
+            semesterType: nextSem,
           }));
+          if (!nextAcYear || !nextSem) {
+            setLoading(false);
+          }
+        } else {
+          setLoading(false);
         }
       } catch (err) {
         console.error('Failed to load filters', err);
+        setLoading(false);
       }
     };
     loadFilters();
@@ -170,7 +179,10 @@ const CourseLoadsPage = () => {
 
   // Load data
   const loadData = useCallback(async () => {
-    if (!filters.academicYear || !filters.semesterType) return;
+    if (!filters.academicYear || !filters.semesterType) {
+      setLoading(false);
+      return;
+    }
     
     setLoading(true);
     setError('');

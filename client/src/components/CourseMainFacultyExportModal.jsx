@@ -82,8 +82,8 @@ const CourseMainFacultyExportModal = ({
       setIsCounting(true);
       setError('');
       const params = new URLSearchParams();
-      if (academicYear && academicYear !== 'All') params.append('academicYear', academicYear);
-      if (semester && semester !== 'All') params.append('semester', semester);
+      params.append('academicYear', academicYear || 'All');
+      params.append('semester', semester || 'All');
       if (program && program !== 'All') params.append('program', program);
       params.append('format', 'json');
 
@@ -127,8 +127,8 @@ const CourseMainFacultyExportModal = ({
       setError('');
 
       const params = new URLSearchParams();
-      if (academicYear && academicYear !== 'All') params.append('academicYear', academicYear);
-      if (semester && semester !== 'All') params.append('semester', semester);
+      params.append('academicYear', academicYear || 'All');
+      params.append('semester', semester || 'All');
       if (program && program !== 'All') params.append('program', program);
       params.append('format', format);
 

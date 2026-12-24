@@ -103,12 +103,17 @@ const AdminManagement = ({ user }) => {
     }
   };
 
-  const filteredUsers = users.filter(u => 
-    String(u.empId || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-    String(u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    String(u.designation || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    String(u.department || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredUsers = users.filter((u, idx) => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(u.slNo || idx + 1).toLowerCase().includes(q) ||
+      String(u.empId || '').toLowerCase().includes(q) ||
+      String(u.name || '').toLowerCase().includes(q) ||
+      String(u.designation || '').toLowerCase().includes(q) ||
+      String(u.department || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div style={{ background: '#fff', color: '#1e293b', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
@@ -242,6 +247,8 @@ const AdminManagement = ({ user }) => {
                         <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>Current User</span>
                       ) : (
                         <button
+                          type="button"
+                          disabled={updatingEmpId === u.empId}
                           onClick={() => handleToggleAdmin(u.empId, u.isEffectiveAdmin)}
                           style={{
                             background: u.isEffectiveAdmin ? '#ef4444' : '#3b82f6',
@@ -249,12 +256,13 @@ const AdminManagement = ({ user }) => {
                             border: 'none',
                             padding: '6px 12px',
                             borderRadius: '4px',
-                            cursor: 'pointer',
+                            cursor: updatingEmpId === u.empId ? 'not-allowed' : 'pointer',
+                            opacity: updatingEmpId === u.empId ? 0.6 : 1,
                             fontSize: '12px',
                             fontWeight: '500'
                           }}
                         >
-                          {u.isEffectiveAdmin ? 'Remove Admin' : 'Make Admin'}
+                          {updatingEmpId === u.empId ? 'Updating...' : (u.isEffectiveAdmin ? 'Remove Admin' : 'Make Admin')}
                         </button>
                       )}
                     </td>

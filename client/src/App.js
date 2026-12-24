@@ -6,6 +6,7 @@ import ToastProvider from './Toast';
 import LoadingProvider from './LoadingIndicator';
 import { DataProvider } from './DataContext';
 import { AuthProvider } from './AuthContext';
+import wsClient from './utils/WebSocketClient';
 import { AcademicPeriodProvider } from './AcademicPeriodContext';
 import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
@@ -62,6 +63,7 @@ function App() {
   const handleLogin = useCallback((user) => {
     localStorage.setItem('wlm_user', JSON.stringify(user));
     setCurrentUser(user);
+    wsClient.connect();
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -83,6 +85,7 @@ function App() {
     localStorage.removeItem('wlm_token');
     localStorage.removeItem('wlm_user');
     sessionStorage.removeItem('wlm_dash_mode');
+    wsClient.disconnect();
     setCurrentUser(null);
   }, []);
 

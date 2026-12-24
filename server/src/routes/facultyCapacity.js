@@ -7,9 +7,19 @@ const mongoose = require('mongoose');
 const { body, validationResult } = require('express-validator');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const Faculty = require('../models/Faculty');
+const FacultyCapacity = require('../models/FacultyCapacity');
+const AcademicYear = require('../models/AcademicYear');
 const { recalculateCapacity } = require('../utils/capacityUtils');
 
-
+const resolvePeriodParams = async (req) => {
+  let academicYear = String(req.query.academicYear || req.body?.academicYear || req.headers['x-academic-year'] || '').trim();
+  const semester = String(req.query.semester || req.body?.semester || req.headers['x-semester'] || 'ODD').trim().toUpperCase();
+  if (!academicYear) {
+    const currentYear = await AcademicYear.findOne({ isCurrent: true }).lean();
+    academicYear = currentYear?.name || '';
+  }
+  return { academicYear, semester };
+};
 
 // 1. GET Faculty Capacity
 router.get('/:empId/capacity', requireAuth, async (req, res, next) => {
@@ -17,16 +27,25 @@ router.get('/:empId/capacity', requireAuth, async (req, res, next) => {
     const faculty = await Faculty.findOne({ empId: req.params.empId }).lean();
     if (!faculty) return sendError(res, 'Faculty not found', 404);
 
+    const { academicYear, semester } = await resolvePeriodParams(req);
+    const capQuery = { empId: req.params.empId, semester };
+    if (academicYear) capQuery.academicYear = academicYear;
+    const capDoc = await FacultyCapacity.findOne(capQuery).lean();
+
+    const capacity = capDoc?.capacity ?? faculty.capacity;
+    const allocated = capDoc?.allocated ?? (faculty.allocated || 0);
+    const remaining = capDoc?.remaining ?? (capacity - allocated);
+
     return res.json({
       success: true,
       data: {
-        capacity: faculty.capacity,
-        allocated: faculty.allocated || 0,
-        remaining: faculty.remaining ?? (faculty.capacity - (faculty.allocated || 0)),
-        workloadPercentage: faculty.workloadPercentage || 0,
-        status: faculty.status || 'Available',
-        updatedBy: faculty.updatedBy || 'System',
-        updatedAt: faculty.updatedAt
+        capacity,
+        allocated,
+        remaining,
+        workloadPercentage: capDoc?.workloadPercentage ?? (faculty.workloadPercentage || 0),
+        status: capDoc?.status || faculty.status || 'Available',
+        updatedBy: capDoc?.updatedBy || faculty.updatedBy || 'System',
+        updatedAt: capDoc?.updatedAt || faculty.updatedAt
       }
     });
   } catch (err) {
@@ -63,12 +82,19 @@ router.put(
       const oldCapacity = faculty.capacity;
 
       const adminEmpId = req.user.id || req.user.empId || 'system';
-      faculty.capacity = capacity;
+      faculty.capacity = Number(capacity);
       faculty.updatedBy = adminEmpId;
       await faculty.save({ session });
 
+      const { academicYear, semester } = await resolvePeriodParams(req);
+      await FacultyCapacity.findOneAndUpdate(
+        { empId, semester, ...(academicYear ? { academicYear } : {}) },
+        { $set: { capacity: Number(capacity), updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
+        { upsert: true, session }
+      );
+
       // Recalculate
-      const updatedFaculty = await recalculateCapacity(empId, { session, updatedBy: adminEmpId });
+      const updatedFaculty = await recalculateCapacity(empId, { session, updatedBy: adminEmpId, academicYear, semester });
 
 
 
@@ -101,7 +127,14 @@ router.post('/:empId/reset-capacity', requireAuth, requireAdmin, async (req, res
     faculty.updatedBy = adminEmpId;
     await faculty.save({ session });
 
-    const updatedFaculty = await recalculateCapacity(empId, { session, updatedBy: adminEmpId });
+    const { academicYear, semester } = await resolvePeriodParams(req);
+    await FacultyCapacity.findOneAndUpdate(
+      { empId, semester, ...(academicYear ? { academicYear } : {}) },
+      { $set: { capacity: 18, updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
+      { upsert: true, session }
+    );
+
+    const updatedFaculty = await recalculateCapacity(empId, { session, updatedBy: adminEmpId, academicYear, semester });
 
 
 
@@ -149,7 +182,14 @@ router.post('/bulk-capacity', requireAuth, requireAdmin, async (req, res, next) 
       faculty.updatedBy = adminEmpId;
       await faculty.save({ session });
 
-      await recalculateCapacity(empId, { session, updatedBy: adminEmpId });
+      const { academicYear, semester } = await resolvePeriodParams(req);
+      await FacultyCapacity.findOneAndUpdate(
+        { empId, semester, ...(academicYear ? { academicYear } : {}) },
+        { $set: { capacity: Number(capacity), updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
+        { upsert: true, session }
+      );
+
+      await recalculateCapacity(empId, { session, updatedBy: adminEmpId, academicYear, semester });
 
 
       successCount++;

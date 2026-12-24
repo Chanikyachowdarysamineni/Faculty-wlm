@@ -189,7 +189,7 @@ const validateFacultyCreate = [
     .withMessage('Designation is required')
     .custom(async (value) => {
       const escaped = String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      let valid = await Designation.findOne({ name: new RegExp(`^${escaped}$`, 'i'), isEnabled: true });
+      let valid = await Designation.findOne({ name: new RegExp(`^${escaped}$`, 'i') });
       if (!valid) {
         const matchedTa = matchTaDesignation(value);
         if (matchedTa) {
@@ -268,7 +268,7 @@ const validateFacultyUpdate = [
     .withMessage('Designation must be 2-100 characters')
     .custom(async (value) => {
       const escaped = String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      let valid = await Designation.findOne({ name: new RegExp(`^${escaped}$`, 'i'), isEnabled: true });
+      let valid = await Designation.findOne({ name: new RegExp(`^${escaped}$`, 'i') });
       if (!valid) {
         const matchedTa = matchTaDesignation(value);
         if (matchedTa) {

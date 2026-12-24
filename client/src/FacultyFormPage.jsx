@@ -102,7 +102,7 @@ const FacultyFormPage = ({
       }
     };
     
-    if (contextDesignations) {
+    if (Array.isArray(contextDesignations) && contextDesignations.length > 0) {
       setLocalDesignations(contextDesignations);
     } else {
       fetchDesignations();
@@ -247,12 +247,14 @@ const cancelEdit = () => {
     setApiError('');
     setSaving(true);
 
+    const targetEmpId = foundFaculty?.empId || empIdInput.trim();
+    const cleanedPrefs = prefs.filter(p => p && p !== '__other__').map(Number).filter(n => Number.isInteger(n) && n > 0);
     if (editMode) {
       // PUT /api/submissions/by-faculty/:empId
       try {
-        const res  = await fetch(`${API}/deva/submissions/by-faculty/${foundFaculty.empId}?semester=${selectedSemester}&academicYear=${selectedAcademicYear}`, {
+        const res  = await fetch(`${API}/deva/submissions/by-faculty/${encodeURIComponent(targetEmpId)}?semester=${selectedSemester}&academicYear=${selectedAcademicYear}`, {
           method: 'PUT', headers: authHeaders(),
-          body: JSON.stringify({ prefs: prefs.filter(Boolean).map(Number) }),
+          body: JSON.stringify({ prefs: cleanedPrefs }),
         });
         const data = await res.json();
         if (!res.ok || !data?.success) { 
@@ -765,15 +767,15 @@ const cancelEdit = () => {
                   {empIdInput === '__other__' && (
                     <div className="ff-other-group">
                       <input className="ff-other-input" placeholder="Employee ID *"
-                        disabled={!formEnabled && !editMode}
+                        disabled={!formEnabled && !editMode && !isAdmin}
                         value={empOtherDetails.empId}
                         onChange={e => setEmpOtherDetails(p => ({ ...p, empId: e.target.value }))} />
                       <input className="ff-other-input" placeholder="Employee Name"
-                        disabled={!formEnabled && !editMode}
+                        disabled={!formEnabled && !editMode && !isAdmin}
                         value={empOtherDetails.name}
                         onChange={e => setEmpOtherDetails(p => ({ ...p, name: e.target.value }))} />
                       <select className="ff-other-input"
-                        disabled={!formEnabled && !editMode}
+                        disabled={!formEnabled && !editMode && !isAdmin}
                         value={empOtherDetails.designation}
                         onChange={e => setEmpOtherDetails(p => ({ ...p, designation: e.target.value }))}
                       >
@@ -821,7 +823,7 @@ const cancelEdit = () => {
                   <div className="ff-pref-tag">Pref&nbsp;{i + 1}</div>
                   <select
                     value={p}
-                    disabled={!formEnabled && !editMode}
+                    disabled={!formEnabled && !editMode && !isAdmin}
                     className="ff-pref-select"
                     onChange={e => {
                       const copy = [...prefs];
@@ -859,7 +861,7 @@ const cancelEdit = () => {
                     <input
                       className="ff-other-input ff-other-pref"
                       placeholder="Type course name…"
-                      disabled={!formEnabled && !editMode}
+                      disabled={!formEnabled && !editMode && !isAdmin}
                       value={prefsOther[i]}
                       onChange={e => {
                         const copy = [...prefsOther]; copy[i] = e.target.value; setPrefsOther(copy);
@@ -875,7 +877,7 @@ const cancelEdit = () => {
                   {p && (
                     <button
                       className="ff-pref-clear"
-                      disabled={!formEnabled && !editMode}
+                      disabled={!formEnabled && !editMode && !isAdmin}
                       onClick={() => {
                         const copy = [...prefs];
                         copy[i] = '';
@@ -897,7 +899,7 @@ const cancelEdit = () => {
             <div className="ff-form-footer">
               <button
                 className="ff-btn ff-btn-ghost"
-                disabled={saving || (!formEnabled && !editMode)}
+                disabled={saving || (!formEnabled && !editMode && !isAdmin)}
                 onClick={() => {
                   setPrefs(['', '', '', '', '']);
                   if (!editMode) setEmpIdInput(initialEmpId);

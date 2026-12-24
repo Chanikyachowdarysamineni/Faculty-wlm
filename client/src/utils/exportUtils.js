@@ -36,7 +36,8 @@ const blobToBase64 = (blob) =>
 export const downloadBlob = async (blob, fileName) => {
   if (!blob) throw new Error('No data available to export.');
   const cleanName = String(fileName || `export_${Date.now()}`).trim();
-  const mimeType = blob.type || inferMimeType(cleanName);
+  const rawMime = (blob.type || inferMimeType(cleanName)).split(';')[0].trim();
+  const mimeType = rawMime || inferMimeType(cleanName);
 
   if (typeof window !== 'undefined' && window.AndroidExporter?.saveAndShareFile) {
     const base64 = await blobToBase64(blob);

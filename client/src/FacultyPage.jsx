@@ -19,10 +19,12 @@ import './FacultyPage.css';
 
 const EMPTY_FORM = { empId: '', name: '', designation: '', mobile: '', email: '', capacity: '', joiningDate: '', relievingDate: '' };
 
-const FacultyPage = () => {
+const FacultyPage = ({ isAdmin: propIsAdmin }) => {
   const isMobile = useMobileExperience();
   const { currentUser } = useAuth();
-  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Admin';
+  const isAdmin = propIsAdmin !== undefined
+    ? Boolean(propIsAdmin)
+    : (currentUser?.role === 'admin' || currentUser?.role === 'Admin' || currentUser?.canAccessAdmin === true);
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
 
   const { faculty: contextFaculty, setFaculty, designations: contextDesignations, setDesignations } = useSharedData();
@@ -41,13 +43,16 @@ const FacultyPage = () => {
   const { values: form, errors, isSubmitting, handleChange, handleSubmit, resetForm, registerField } = useApiForm({
     initialValues: EMPTY_FORM,
     showToast,
-    onSubmit: async (values) => {
+    validate: (values) => {
+      const vErrs = {};
       if (values.joiningDate && values.relievingDate) {
         if (new Date(values.relievingDate) < new Date(values.joiningDate)) {
-          showToast('Relieving date cannot be earlier than joining date.');
-          throw new Error('Relieving date cannot be earlier than joining date.');
+          vErrs.relievingDate = 'Relieving date cannot be earlier than joining date.';
         }
       }
+      return vErrs;
+    },
+    onSubmit: async (values) => {
       const payload = { ...values, semester: selectedSemester };
       if (!payload.capacity) payload.capacity = getDefaultCapacity(payload.designation.trim());
       return fetch(
@@ -136,27 +141,33 @@ const FacultyPage = () => {
     };
   }, [refetchFaculty]);
 
-  // Fetch designations
-  useEffect(() => {
-    const fetchDesignations = async () => {
-      try {
-        const res = await fetch(`${API}/deva/designations`, { headers: authHeaders() });
-        const data = await res.json();
-        if (data.success && Array.isArray(data.data)) {
-          setLocalDesignations(data.data);
-          setDesignations(data.data);
-        }
-      } catch (err) {
-        console.error('Failed to fetch designations', err);
+  // Fetch designations and sync on modal/tab updates
+  const fetchDesignationsList = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/deva/designations`, { headers: authHeaders() });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setLocalDesignations(data.data);
+        setDesignations(data.data);
       }
-    };
+    } catch (err) {
+      console.error('Failed to fetch designations', err);
+    }
+  }, [authHeaders, setDesignations]);
 
+  useEffect(() => {
     if (contextDesignations && contextDesignations.length > 0) {
       setLocalDesignations(contextDesignations);
     } else {
-      fetchDesignations();
+      fetchDesignationsList();
     }
-  }, [contextDesignations, setDesignations, authHeaders]);
+    const handleDesigReload = () => {
+      fetchDesignationsList();
+      refetchFaculty();
+    };
+    window.addEventListener('wlm:designations_reload', handleDesigReload);
+    return () => window.removeEventListener('wlm:designations_reload', handleDesigReload);
+  }, [contextDesignations, fetchDesignationsList, refetchFaculty]);
 
   // ── Drag-and-drop reorder ──────────────────────────────
   const handleDragStart = (e, idx) => {
@@ -174,6 +185,7 @@ const FacultyPage = () => {
     e.preventDefault();
     const src = dragSrcIdx.current;
     if (src === null || src === idx) { setDragOverIdx(null); return; }
+    const prevList = list;
     const updated = [...list];
     const [moved] = updated.splice(src, 1);
     updated.splice(idx, 0, moved);
@@ -193,12 +205,15 @@ const FacultyPage = () => {
       if (!response.ok) throw new Error('Bulk update failed');
       showToast('Order saved successfully.');
     } catch {
-      showToast('Order updated locally but could not save to server.');
+      setList(prevList);
+      setFaculty(prevList);
+      showToast.error('Could not save order to server. Changes reverted.');
     }
   };
 
   const autoSortByDesignation = async () => {
     if (!window.confirm("This will overwrite the current manual ordering. Proceed?")) return;
+    const prevList = list;
     const getRank = (desig) => {
       if (!desig) return 999;
       const cleanDesig = String(desig).trim();
@@ -225,7 +240,9 @@ const FacultyPage = () => {
       showToast('✅ List reordered by designation!');
     } catch (err) {
       console.error('Sort error:', err);
-      showToast('❌ Failed to save new order.');
+      setList(prevList);
+      setFaculty(prevList);
+      showToast.error('Failed to save new order. Changes reverted.');
     } finally {
       setSyncing(false);
     }
@@ -238,7 +255,10 @@ const FacultyPage = () => {
 
   const toggleDragMode = () => {
     setIsDragMode(prev => {
-      if (!prev) setSearch(''); // clear search so full list is shown
+      if (!prev) {
+        setSearch('');
+        setRestoreMode(false);
+      }
       return !prev;
     });
     setDragOverIdx(null);
@@ -277,14 +297,14 @@ const FacultyPage = () => {
         } else if (key === 'p' || key === 'practical') {
           matches = matches && Number(f.practicalHours) === Number(val);
         } else if (key === 'alloc' || key === 'allocated') {
-          matches = matches && Number(f.allocatedHours) === Number(val);
+          matches = matches && Number(f.allocated ?? f.allocatedHours ?? 0) === Number(val);
         } else if (key === 'rem' || key === 'remaining') {
-          matches = matches && Number(f.remainingHours) === Number(val);
+          matches = matches && Number(f.remaining ?? f.remainingHours ?? 0) === Number(val);
         } else if (key === 'status') {
           if (val === 'available') {
             matches = matches && f.status !== 'Overloaded' && f.status !== 'Red';
           } else if (val === 'overloaded') {
-            matches = matches && (f.status === 'Overloaded' || f.utilizationPercentage > 100);
+            matches = matches && (f.status === 'Overloaded' || Number(f.workloadPercentage ?? f.utilizationPercentage ?? 0) > 100);
           } else {
             matches = matches && f.status?.toLowerCase().includes(val);
           }
@@ -297,7 +317,7 @@ const FacultyPage = () => {
             f.designation?.toLowerCase().includes(val) ||
             f.status?.toLowerCase().includes(val) ||
             (val === 'available' && f.status !== 'Overloaded' && f.status !== 'Red') ||
-            (val === 'overloaded' && (f.status === 'Overloaded' || f.utilizationPercentage > 100)) ||
+            (val === 'overloaded' && (f.status === 'Overloaded' || Number(f.workloadPercentage ?? f.utilizationPercentage ?? 0) > 100)) ||
             (val === 'lecture' && f.lectureHours > 0) ||
             (val === 'tutorial' && f.tutorialHours > 0) ||
             (val === 'practical' && f.practicalHours > 0);
@@ -338,6 +358,7 @@ const FacultyPage = () => {
     const newMode = !restoreMode;
     setRestoreMode(newMode);
     if (newMode) {
+      setIsDragMode(false);
       fetchDeleted();
     }
   };
@@ -377,18 +398,22 @@ const FacultyPage = () => {
         const ws = wb.Sheets[wsname];
         const data = XLSX.utils.sheet_to_json(ws);
 
+        const cleanField = (v) => {
+          const s = String(v ?? '').trim();
+          return s.toUpperCase() === 'N/A' ? '' : s;
+        };
         const payload = data.map(row => ({
-          empId: String(row.empId || row['Employee ID'] || row.id || '').trim(),
-          name: String(row.name || row['Name of the Faculty'] || row['Name'] || '').trim(),
-          designation: String(row.designation || row['Designation'] || '').trim(),
-          department: String(row.department || row['Department'] || 'CSE').trim(),
-          capacity: Number(row.capacity || row['Capacity']) || getDefaultCapacity(String(row.designation || row['Designation'] || '').trim()),
-          email: String(row.email || row['Email'] || '').trim(),
-          mobile: String(row.mobile || row['Mobile No'] || '').trim()
-        })).filter(r => r.empId && r.name);
+          empId: cleanField(row.empId || row['Employee ID'] || row.id),
+          name: cleanField(row.name || row['Name of the Faculty'] || row['Name']),
+          designation: cleanField(row.designation || row['Designation']),
+          department: cleanField(row.department || row['Department']) || 'CSE',
+          capacity: Number(row.capacity || row['Capacity']) || getDefaultCapacity(cleanField(row.designation || row['Designation'])),
+          email: cleanField(row.email || row['Email']),
+          mobile: cleanField(row.mobile || row['Mobile No'] || row['Mobile Number'])
+        })).filter(r => r.empId && r.name && r.designation);
 
         if (payload.length === 0) {
-          showToast('No valid rows found. Ensure headers like Employee ID, Name are present.');
+          showToast('No valid rows found. Ensure Employee ID, Name, and Designation columns are present.');
           return;
         }
 
@@ -426,7 +451,12 @@ const FacultyPage = () => {
   // ── Open Edit modal ────────────────────────────────────
   const openEdit = (f) => {
     setEditTarget(f);
-    resetForm({ ...f });
+    resetForm({
+      ...EMPTY_FORM,
+      ...f,
+      mobile: f.mobile === 'N/A' ? '' : (f.mobile || ''),
+      email: f.email === 'N/A' ? '' : (f.email || ''),
+    });
     setShowModal(true);
   };
 
@@ -776,7 +806,7 @@ const FacultyPage = () => {
           </thead>
           <tbody>
             {displayList.length === 0 ? (
-              <tr><td colSpan={isDragMode ? 17 : 18} className="fp-empty">{restoreMode ? 'No deleted records.' : 'No records found.'}</td></tr>
+              <tr><td colSpan={18} className="fp-empty">{restoreMode ? 'No deleted records.' : 'No records found.'}</td></tr>
             ) : (
               displayList.map((f, i) => (
                 <tr
@@ -874,13 +904,13 @@ const FacultyPage = () => {
               <div className="fp-form-grid">
                 <FormGroup className="fp-form-group">
                   <label>Employee ID *</label>
-                  <input name="empId" minLength={3} maxLength={20} pattern="[a-zA-Z0-9_\\-]+" value={form.empId} onChange={handleChange} ref={registerField('empId')} aria-invalid={!!errors.empId}
+                  <input name="empId" minLength={3} maxLength={20} pattern="[A-Za-z0-9_\-\.@]+" value={form.empId} onChange={handleChange} ref={registerField('empId')} aria-invalid={!!errors.empId}
                     placeholder="e.g. 1234" required disabled={!isAdmin && !!editTarget} />
                   <ErrorMessage error={errors.empId} />
                 </FormGroup>
                 <FormGroup className="fp-form-group fp-form-full">
                   <label>Name of Faculty *</label>
-                  <input name="name" minLength={3} maxLength={100} value={form.name} onChange={handleChange} ref={registerField('name')} aria-invalid={!!errors.name}
+                  <input name="name" minLength={2} maxLength={100} value={form.name} onChange={handleChange} ref={registerField('name')} aria-invalid={!!errors.name}
                     placeholder="e.g. Dr. John Smith" required />
                   <ErrorMessage error={errors.name} />
                 </FormGroup>
@@ -969,15 +999,8 @@ const FacultyPage = () => {
         <DesignationManagementModal
           onClose={() => setShowDesignationModal(false)}
           onUpdated={() => {
-            fetch(`${API}/deva/designations`, { headers: authHeaders() })
-              .then(r => r.json())
-              .then(data => {
-                if (data.success && Array.isArray(data.data)) {
-                  setLocalDesignations(data.data);
-                  setDesignations(data.data);
-                }
-              })
-              .catch(e => console.error(e));
+            fetchDesignationsList();
+            refetchFaculty();
           }}
         />
       )}

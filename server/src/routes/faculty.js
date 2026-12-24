@@ -649,12 +649,28 @@ router.put(
         );
       }
 
-      // If semester is provided and capacity is updated, directly update FacultyCapacity for that semester
-      if (isAdmin && capacity !== undefined && semester) {
+      const targetEmpId = allowedUpdates.empId || empId;
+
+      // Propagate empId rename to FacultyCapacity
+      if (allowedUpdates.empId && allowedUpdates.empId !== empId) {
         const FacultyCapacity = require('../models/FacultyCapacity');
+        await FacultyCapacity.updateMany(
+          { empId },
+          { $set: { empId: allowedUpdates.empId } },
+          { session }
+        );
+      }
+
+      // If semester is provided and capacity is updated, directly update FacultyCapacity for that period
+      const effectiveSem = semester || req.academicPeriod?.academicYearSemester?.semesterType;
+      const effectiveAcYear = req.academicPeriod?.academicYear?.name || req.query.academicYear || req.body?.academicYear;
+      if (isAdmin && capacity !== undefined && effectiveSem) {
+        const FacultyCapacity = require('../models/FacultyCapacity');
+        const capQuery = { empId: targetEmpId, semester: effectiveSem };
+        if (effectiveAcYear) capQuery.academicYear = effectiveAcYear;
         await FacultyCapacity.findOneAndUpdate(
-          { empId: allowedUpdates.empId || empId, semester },
-          { $set: { capacity: Number(capacity) } },
+          capQuery,
+          { $set: { capacity: Number(capacity), ...(effectiveAcYear ? { academicYear: effectiveAcYear } : {}) } },
           { upsert: true, session }
         );
       }
@@ -663,17 +679,17 @@ router.put(
       session.endSession();
 
       // Update semester capacities
-      await recalculateCapacity(allowedUpdates.empId || empId, {
+      await recalculateCapacity(targetEmpId, {
         updatedBy: req.user.id,
-        semester: semester || req.academicPeriod?.academicYearSemester?.semesterType,
-        academicYear: req.academicPeriod?.academicYear?.name
+        semester: effectiveSem,
+        academicYear: effectiveAcYear
       });
 
       // M-1: Re-fetch via aggregation pipeline so response reflects accurate computed capacity fields
-      const refreshSemester = req.query.semester;
+      const refreshSemester = req.query.semester || effectiveSem;
       const periodStart = req.academicPeriod?.periodStart || req.academicPeriod?.academicYearSemester?.startDate;
       const periodEnd = req.academicPeriod?.periodEnd || req.academicPeriod?.academicYearSemester?.endDate;
-      const freshPipeline = buildFacultyPipeline({ empId }, null, 0, 1, refreshSemester, req.query.academicYear, periodStart, periodEnd);
+      const freshPipeline = buildFacultyPipeline({ empId: targetEmpId }, null, 0, 1, refreshSemester, effectiveAcYear, periodStart, periodEnd);
       const freshDocs = await Faculty.aggregate(freshPipeline);
       const freshDoc = freshDocs[0] || doc;
 

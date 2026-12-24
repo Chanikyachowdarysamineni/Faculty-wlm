@@ -248,7 +248,7 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
   ];
   const avatarPair = AVATAR_COLORS[(parseInt(userId, 10) || 0) % AVATAR_COLORS.length];
 
-  const getCourseById = (id) => courseList.find(c => c.id === id);
+  const getCourseById = (id) => (courseList || []).find(c => String(c.id ?? c.courseId ?? '') === String(id ?? ''));
 
   // Open edit mode with current values (only editable fields)
   const openEditMode = useCallback(() => {
@@ -464,9 +464,9 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
             </svg>
             Work Capacity
             {profile.status === 'Overloaded' && <span className="pp-badge" style={{ background: '#ef4444' }}>Overloaded</span>}
-            {profile.status === 'Red' && <span className="pp-badge" style={{ background: '#f97316' }}>High Utilization</span>}
-            {profile.status === 'Yellow' && <span className="pp-badge" style={{ background: '#eab308' }}>Moderate Utilization</span>}
-            {profile.status === 'Green' && <span className="pp-badge" style={{ background: '#22c55e' }}>Available</span>}
+            {profile.status === 'Full' && <span className="pp-badge" style={{ background: '#f97316' }}>Full</span>}
+            {profile.status === 'Nearly Full' && <span className="pp-badge" style={{ background: '#eab308' }}>Nearly Full</span>}
+            {(profile.status === 'Available' || profile.status === 'Green') && <span className="pp-badge" style={{ background: '#22c55e' }}>Available</span>}
           </h2>
           
           <div className="pp-detail-grid">
@@ -477,15 +477,15 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
 
             <div className="pp-detail-cell">
               <span className="pp-dc-label">Current Allocated Hours</span>
-              <span className="pp-dc-val pp-mono">{profile.allocatedHours || 0}</span>
+              <span className="pp-dc-val pp-mono">{profile.allocated ?? profile.allocatedHours ?? 0}</span>
             </div>
             <div className="pp-detail-cell">
               <span className="pp-dc-label">Remaining Hours</span>
-              <span className="pp-dc-val pp-mono">{profile.remainingHours !== undefined ? profile.remainingHours : 30}</span>
+              <span className="pp-dc-val pp-mono">{profile.remaining ?? profile.remainingHours ?? Math.max(0, Number(profile.capacity || 0) - Number(profile.allocated || 0))}</span>
             </div>
             <div className="pp-detail-cell">
               <span className="pp-dc-label">Utilization Percentage</span>
-              <span className="pp-dc-val pp-mono">{profile.utilizationPercentage || 0}%</span>
+              <span className="pp-dc-val pp-mono">{profile.workloadPercentage ?? profile.utilizationPercentage ?? 0}%</span>
             </div>
             <div className="pp-detail-cell">
               <span className="pp-dc-label">Last Updated</span>
@@ -496,14 +496,25 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
               <span className="pp-dc-val">{profile.updatedBy || 'System'}</span>
             </div>
           </div>
-          <div style={{ marginTop: '16px', background: '#f1f5f9', borderRadius: '4px', height: '12px', overflow: 'hidden' }}>
-            <div style={{
-              width: `${Math.min(profile.utilizationPercentage || 0, 100)}%`,
-              background: profile.status === 'Green' ? '#22c55e' : profile.status === 'Yellow' ? '#eab308' : '#ef4444',
-              height: '100%',
-              transition: 'width 0.3s ease, background 0.3s ease'
-            }} />
-          </div>
+          {(() => {
+            const pct = Number(profile.workloadPercentage ?? profile.utilizationPercentage ?? 0);
+            const barColor =
+              profile.status === 'Overloaded' || profile.status === 'Full' || profile.status === 'Red'
+                ? '#ef4444'
+                : (profile.status === 'Nearly Full' || profile.status === 'Yellow')
+                  ? '#eab308'
+                  : '#22c55e';
+            return (
+              <div style={{ marginTop: '16px', background: '#f1f5f9', borderRadius: '4px', height: '12px', overflow: 'hidden' }}>
+                <div style={{
+                  width: `${Math.min(pct, 100)}%`,
+                  background: barColor,
+                  height: '100%',
+                  transition: 'width 0.3s ease, background 0.3s ease'
+                }} />
+              </div>
+            );
+          })()}
         </section>
 
         {/* ── Course Preferences ─────────────────────── */}

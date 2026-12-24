@@ -87,6 +87,7 @@ const toClient = (doc) => {
     T: Number(doc.T || 0),
     P: Number(doc.P || 0),
     C: Number(doc.C || 0),
+    allowedSections: Array.isArray(doc.allowedSections) ? doc.allowedSections : [],
     department: String(doc.department || 'CSE'),
     academicYear: String(doc.academicYear || ''),
     semester: String(doc.semester || ''),
@@ -123,7 +124,7 @@ router.get('/', requireAuth, requireAcademicPeriod, validatePagination, async (r
     const [total, docs] = await Promise.all([
       Course.countDocuments(filter),
       Course.find(filter)
-        .select('courseId program courseType year subjectCode subjectName shortName L T P C department isDeleted createdAt')
+        .select('courseId program courseType year subjectCode subjectName shortName L T P C allowedSections department isDeleted createdAt')
         .sort({ courseId: 1 })
         .skip(skip)
         .limit(limit)

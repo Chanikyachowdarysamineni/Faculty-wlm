@@ -20,6 +20,9 @@ public class CseFacultyWidgetProvider extends AppWidgetProvider {
         );
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_cse_faculty);
+        views.setImageViewResource(R.id.widget_profile_image, R.drawable.my_photo);
+        views.setImageViewResource(R.id.widget_app_logo, R.drawable.widget_logo);
+        views.setImageViewResource(R.id.widget_dev_avatar, R.drawable.my_photo_light);
         views.setOnClickPendingIntent(R.id.widget_root, pendingIntent);
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }

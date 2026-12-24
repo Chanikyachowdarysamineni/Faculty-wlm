@@ -105,6 +105,8 @@ const ManageCourseTypesModal = ({ onClose }) => {
       if (res.ok && data.success) {
         setEditingId(null);
         await fetchTypes();
+        window.dispatchEvent(new CustomEvent('wlm:courses_reload'));
+        window.dispatchEvent(new CustomEvent('wlm:workloads_reload'));
         showToast({ type: 'success', message: `Renamed to "${editName.trim()}". All existing courses/workloads updated.` });
       } else {
         showToast({ type: 'error', message: data.message || 'Failed to rename course type' });

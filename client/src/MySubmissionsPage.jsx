@@ -8,6 +8,7 @@ import './MySubmissionsPage.css';
 const MySubmissionsPage = ({
   currentUser,
   submissions,
+  formEnabled = true,
   editEnabled,
   onUpdateSubmission,
   onNavigateToForm,
@@ -241,7 +242,7 @@ const MySubmissionsPage = ({
             </div>
 
             {/* Edit button */}
-            {!editMode && editEnabled && (
+            {!editMode && editEnabled && formEnabled && (
               <button className="ms-edit-btn" onClick={startEdit}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
                   fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -251,9 +252,9 @@ const MySubmissionsPage = ({
                 Edit Preferences
               </button>
             )}
-            {!editMode && !editEnabled && (
-              <button className="ms-edit-btn ms-edit-btn-disabled" disabled title="Editing is disabled by the administrator">
-                🔒 Edit Disabled
+            {!editMode && (!editEnabled || !formEnabled) && (
+              <button className="ms-edit-btn ms-edit-btn-disabled" disabled title={!formEnabled ? 'Preference form is closed by the administrator' : 'Editing is disabled by the administrator'}>
+                {!formEnabled ? '🔒 Form Closed' : '🔒 Edit Disabled'}
               </button>
             )}
           </div>

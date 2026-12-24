@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import './WorkloadPage.css';
@@ -128,7 +128,8 @@ const WorkloadPage = ({ submissions }) => {
   const isMobile = useMobileExperience();
   const { selectedAcademicYearId, selectedSemester, selectedAcademicYear } = useAcademicPeriod();
 
-  const { faculty: contextFaculty, courses: contextCourses, systemConfig, setSystemConfig, setFaculty } = useSharedData();
+  const { faculty: contextFaculty, courses: contextCourses, systemConfig, setSystemConfig, setFaculty, setCourses } = useSharedData();
+  const formCardRef = useRef(null);
 
   const BASE_BTECH_YEARS = ['I', 'II', 'III', 'IV'];
   const activeYearsRaw = (systemConfig?.years || []).filter(y => y.isActive && y.value !== 'M.Tech' && y.value !== 'Other').map(y => y.value);
@@ -224,11 +225,29 @@ const WorkloadPage = ({ submissions }) => {
     }
   }, [selectedSemester, selectedAcademicYear, setFaculty]);
 
+  const fetchCoursesDirect = useCallback(async () => {
+    try {
+      const res = await fetchAllPages('/deva/courses', { semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
+      if (res?.success && Array.isArray(res.data)) {
+        setCourseList(res.data);
+        if (setCourses) setCourses(res.data);
+      }
+    } catch (e) {
+      console.warn('Failed to fetch course list directly', e);
+    }
+  }, [selectedSemester, selectedAcademicYear, setCourses]);
+
   useEffect(() => {
     if (!contextFaculty || contextFaculty.length === 0) {
       fetchFacultyDirect();
     }
   }, [contextFaculty, fetchFacultyDirect]);
+
+  useEffect(() => {
+    if (!contextCourses || contextCourses.length === 0) {
+      fetchCoursesDirect();
+    }
+  }, [contextCourses, fetchCoursesDirect]);
 
   // Listen for faculty and designations reload events
   useEffect(() => {
@@ -655,12 +674,16 @@ const WorkloadPage = ({ submissions }) => {
     const formYearVal = form.year && form.year !== '__other__' ? form.year : 'I';
     const targetYearKey = isMTechCourse ? `M.Tech_${formYearVal}` : formYearVal;
     const section = window.prompt(`Add section for ${isMTechCourse ? 'M.Tech ' : ''}${formYearVal} Year:`);
-    if (!section) return;
-    const data = await addSectionConfig(targetYearKey, section.trim(), selectedAcademicYear, selectedSemester);
-    if (!data.success) return showToast(`⚠ ${data.message || 'Could not add section.'}`);
-    await loadSectionsConfig();
-    if (formYearVal === form.year) setForm(p => ({ ...p, section: section.trim() }));
-    showToast('Section added.');
+    if (!section || !section.trim()) return;
+    try {
+      const data = await addSectionConfig(targetYearKey, section.trim(), selectedAcademicYear, selectedSemester);
+      if (!data.success) return showToast(`⚠ ${data.message || 'Could not add section.'}`);
+      await loadSectionsConfig();
+      if (formYearVal === form.year) setForm(p => ({ ...p, section: section.trim() }));
+      showToast('Section added.');
+    } catch (err) {
+      showToast({ type: 'error', message: err.message || 'Could not add section.' });
+    }
   };
 
   const handleEditSection = async () => {
@@ -670,11 +693,15 @@ const WorkloadPage = ({ submissions }) => {
     const targetYearKey = isMTechCourse ? `M.Tech_${formYearVal}` : formYearVal;
     const next = window.prompt(`Rename section '${form.section}' for ${isMTechCourse ? 'M.Tech ' : ''}${formYearVal} Year`, form.section);
     if (!next || next.trim() === form.section) return;
-    const data = await renameSectionConfig(targetYearKey, form.section, next.trim(), selectedAcademicYear, selectedSemester);
-    if (!data.success) return showToast(`⚠ ${data.message || 'Could not edit section.'}`);
-    await loadSectionsConfig();
-    setForm(p => ({ ...p, section: next.trim() }));
-    showToast('Section updated.');
+    try {
+      const data = await renameSectionConfig(targetYearKey, form.section, next.trim(), selectedAcademicYear, selectedSemester);
+      if (!data.success) return showToast(`⚠ ${data.message || 'Could not edit section.'}`);
+      await loadSectionsConfig();
+      setForm(p => ({ ...p, section: next.trim() }));
+      showToast('Section updated.');
+    } catch (err) {
+      showToast({ type: 'error', message: err.message || 'Could not edit section.' });
+    }
   };
 
   const handleDeleteSection = async () => {
@@ -683,13 +710,17 @@ const WorkloadPage = ({ submissions }) => {
     const formYearVal = form.year && form.year !== '__other__' ? form.year : 'I';
     const targetYearKey = isMTechCourse ? `M.Tech_${formYearVal}` : formYearVal;
     if (!window.confirm(`Delete section '${form.section}' for ${isMTechCourse ? 'M.Tech ' : ''}${formYearVal} Year?`)) return;
-    const data = await deleteSectionConfig(targetYearKey, form.section, selectedAcademicYear, selectedSemester);
-    if (!data.success) return showToast(`⚠ ${data.message || 'Could not delete section.'}`);
-    const refreshed = await fetchSectionsConfig(selectedAcademicYear, selectedSemester).catch(() => ({}));
-    setSectionsConfig(refreshed);
-    const nextList = refreshed[targetYearKey] || ['1'];
-    setForm(p => ({ ...p, section: nextList[0] || '1' }));
-    showToast('Section deleted.');
+    try {
+      const data = await deleteSectionConfig(targetYearKey, form.section, selectedAcademicYear, selectedSemester);
+      if (!data.success) return showToast(`⚠ ${data.message || 'Could not delete section.'}`);
+      const refreshed = await fetchSectionsConfig(selectedAcademicYear, selectedSemester).catch(() => ({}));
+      setSectionsConfig(refreshed);
+      const nextList = refreshed[targetYearKey] || ['1'];
+      setForm(p => ({ ...p, section: nextList[0] || '1' }));
+      showToast('Section deleted.');
+    } catch (err) {
+      showToast({ type: 'error', message: err.message || 'Could not delete section.' });
+    }
   };
 
   // ── Helper: Check if faculty already has capacity set ──
@@ -724,6 +755,14 @@ const WorkloadPage = ({ submissions }) => {
     return e;
   };
 
+  const scrollToFormCard = useCallback(() => {
+    setTimeout(() => {
+      if (formCardRef.current) {
+        formCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  }, []);
+
   // ── Open Add form ──
   const openAdd = async (selectedFaculty = null) => {
     const emptyFormData = { ...emptyForm };
@@ -736,7 +775,7 @@ const WorkloadPage = ({ submissions }) => {
         emptyFormData.capacity = String(existingCapacity);
       }
       emptyFormData.empId = preselectedEmpId;
-      const fac = facultyList.find(f => f.empId === preselectedEmpId);
+      const fac = facultyList.find(f => String(f.empId || '').trim() === preselectedEmpId);
       if (fac) {
         emptyFormData.empName = fac.name || '';
         emptyFormData.designation = fac.designation || '';
@@ -752,45 +791,68 @@ const WorkloadPage = ({ submissions }) => {
     setForm(emptyFormData);
     setEditTarget(null);
     setErrors({});
+    setShowForms(false);
     setShowForm(true);
+    scrollToFormCard();
   };
 
   // ── Open Edit form ──
   const openEdit = w => {
-    const isOtherFac = !facultyList.find(f => f.empId === w.empId);
-    const isOtherCrs = !courseList.find(c => c.id === w.courseId);
+    const targetEmpId = String(w.empId || '').trim();
+    const targetCourseId = String(w.courseId ?? '').trim();
+    const matchedFac = facultyList.find(f => String(f.empId || '').trim() === targetEmpId);
+    const matchedCrs = Number(w.courseId || 0) > 0
+      ? courseList.find(c => String(c.id ?? c.courseId ?? '').trim() === targetCourseId)
+      : null;
+
+    const isOtherFac = !matchedFac;
+    const isOtherCrs = !matchedCrs;
+
+    let normalizedEditYear = normalizeYearFormat(w.year || matchedCrs?.year || 'I');
+    if (matchedCrs?.program === 'M.Tech' && /^M\.Tech_/i.test(normalizedEditYear)) {
+      normalizedEditYear = normalizedEditYear.replace(/^M\.Tech_/i, '');
+    }
+
+    setAssignCourseProgram('All');
+    setFacultySearchInput('');
+    setShowFacultyDropdown(false);
     setForm({
-      empId: isOtherFac ? '__other__' : w.empId,
-      empName: w.empName,
-      designation: w.designation,
+      empId: isOtherFac ? '__other__' : matchedFac.empId,
+      empName: matchedFac?.name || w.empName,
+      designation: matchedFac?.designation || w.designation,
       facultyRole: w.facultyRole || 'Main Faculty',
-      mobile: w.mobile || '',
-      empIdOther: isOtherFac ? w.empId : '',
+      mobile: matchedFac?.mobile || w.mobile || '',
+      empIdOther: isOtherFac ? targetEmpId : '',
       empNameOther: isOtherFac ? w.empName : '',
       designationOther: isOtherFac ? w.designation : '',
       mobileOther: isOtherFac ? (w.mobile || '') : '',
-      courseId: isOtherCrs ? '__other__' : String(w.courseId),
+      courseId: isOtherCrs ? '__other__' : String(matchedCrs.id ?? matchedCrs.courseId),
       courseType: isOtherCrs
         ? (COURSE_TYPES.includes(w.courseType) ? w.courseType : '__other__')
-        : (w.courseType || (COURSE_TYPES.length > 0 ? COURSE_TYPES[0] : '')),
+        : (matchedCrs.courseType || w.courseType || (COURSE_TYPES.length > 0 ? COURSE_TYPES[0] : '')),
       courseOther: isOtherCrs ? w.subjectName : '',
       courseTypeOther: isOtherCrs && !COURSE_TYPES.includes(w.courseType) ? (w.courseType || '') : '',
-      year: w.year,
-      section: w.section,
+      year: normalizedEditYear || 'I',
+      section: w.section || '1',
       manualL: (w.facultyRole === 'TA' ? '0' : String(w.manualL ?? '')),
       manualT: String(w.manualT ?? ''),
       manualP: String(w.manualP ?? ''),
 
       taAllocationRow: { 1: 'R2', 2: 'R3', 3: 'R4' }[w.allocationRow] || 'R2',
-      yearOther: '', sectionOther: '',
+      yearOther: isOtherCrs ? (w.year || '') : '',
+      sectionOther: '',
       allowOverload: false
     });
     setEditTarget(w);
     setErrors({});
-    if (w.empId && w.empId !== '__other__') {
-      fetchFacultyWorkloadHours(w.empId);
+    setShowForms(false);
+    if (!isOtherFac && targetEmpId) {
+      fetchFacultyWorkloadHours(targetEmpId);
+    } else {
+      setFacultyWorkloadSummary(null);
     }
     setShowForm(true);
+    scrollToFormCard();
   };
 
   useEffect(() => {
@@ -812,16 +874,6 @@ const WorkloadPage = ({ submissions }) => {
       const resolvedSection = form.section === '__other__' ? form.sectionOther.trim() || 'Other' : form.section;
       const resolvedEmpId = form.empId === '__other__' ? form.empIdOther.trim() || 'OTHER' : form.empId;
       const resolvedCrsId = form.courseId === '__other__' ? 0 : +form.courseId;
-
-      // Normalize year to standard format (I, II, III, IV)
-      const normalizeYearFormat = (y) => {
-        const trimmed = String(y || '').trim().toUpperCase();
-        if (trimmed === '1') return 'I';
-        if (trimmed === '2') return 'II';
-        if (trimmed === '3') return 'III';
-        if (trimmed === '4') return 'IV';
-        return trimmed; // Return as-is (I, II, III, IV, Other, etc.)
-      };
 
       const normalizedYear = normalizeYearFormat(resolvedYear);
 
@@ -1006,9 +1058,10 @@ const WorkloadPage = ({ submissions }) => {
         return;
       }
 
+      const editTargetId = editTarget ? (editTarget.id || editTarget._id) : null;
       let res;
-      if (editTarget) {
-        res = await fetch(`${API}/deva/workloads/${editTarget.id}`, {
+      if (editTargetId) {
+        res = await fetch(`${API}/deva/workloads/${editTargetId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', ...authHeader() },
           body: JSON.stringify(payload)
@@ -1285,7 +1338,7 @@ const WorkloadPage = ({ submissions }) => {
     },
   ];
 
-  const exportWorkloads = (format) => {
+  const exportWorkloads = async (format) => {
     if (!filtered.length) {
       showToast('No rows to export for current filters.');
       return;
@@ -1297,9 +1350,13 @@ const WorkloadPage = ({ submissions }) => {
       rows: filtered,
       sheetName: 'Workloads'
     };
-    if (format === 'csv') return exportAsCSV(payload);
-    if (format === 'excel') return exportAsExcel(payload);
-    exportAsPDF(payload);
+    try {
+      if (format === 'csv') await exportAsCSV(payload);
+      else if (format === 'excel') await exportAsExcel(payload);
+      else await exportAsPDF(payload);
+    } catch (err) {
+      showToast.error(err?.message || 'Export failed.');
+    }
   };
 
   // ── Filtered table ──
@@ -1377,7 +1434,10 @@ const WorkloadPage = ({ submissions }) => {
 
     Object.keys(map).forEach((empId) => {
       const fm = facultyList.find(f => f.empId === empId);
-      const target = Number(fm?.capacity);
+      const rawCap = fm?.capacity;
+      const target = (rawCap !== undefined && rawCap !== null && rawCap !== '' && !Number.isNaN(Number(rawCap)))
+        ? Number(rawCap)
+        : getDefaultCapacity(map[empId].designation);
       const assigned = Number(map[empId].assigned.toFixed(2));
       const remaining = Number((target - assigned).toFixed(2));
       map[empId] = {
@@ -1390,7 +1450,7 @@ const WorkloadPage = ({ submissions }) => {
     });
 
     return map;
-  }, [workloads]);
+  }, [workloads, facultyList]);
 
   const allFacultyWorkloadBlocks = useMemo(() => {
     const map = {};
@@ -1497,7 +1557,7 @@ const WorkloadPage = ({ submissions }) => {
           ASSIGNMENT FORM (inline card below topbar)
       ════════════════════════════════════════════════ */}
       {showForm && (
-        <div className="wl-form-card">
+        <div className="wl-form-card" ref={formCardRef}>
           <div className="wl-form-header">
             <h3>{editTarget ? '✎ Edit Workload Assignment' : '+ Assign New Workload'}</h3>
             <button className="wl-close-btn" onClick={() => setShowForm(false)}>✕ Close</button>
@@ -1932,13 +1992,20 @@ const WorkloadPage = ({ submissions }) => {
                 <label>Course to Assign *</label>
                 <select value={form.courseId} onChange={e => handleCourseChange(e.target.value)}>
                   <option value="">— Select a course —</option>
-                  {(prefCourses.length > 0 ? prefCourses : filteredCourseList.length > 0 ? filteredCourseList : courseList)
-                    .filter(c => assignCourseProgram === 'All' || c.program === assignCourseProgram || (!c.program && assignCourseProgram === (PROGRAMS[0] || 'B.Tech')))
-                    .map(c => (
+                  {(() => {
+                    const base = prefCourses.length > 0 ? prefCourses : filteredCourseList.length > 0 ? filteredCourseList : courseList;
+                    const programFiltered = base.filter(c =>
+                      assignCourseProgram === 'All' || c.program === assignCourseProgram || (!c.program && assignCourseProgram === (PROGRAMS[0] || 'B.Tech'))
+                    );
+                    const opts = (selectedCourse && !programFiltered.some(c => String(c.id ?? c.courseId) === String(selectedCourse.id ?? selectedCourse.courseId)))
+                      ? [selectedCourse, ...programFiltered]
+                      : programFiltered;
+                    return opts.map(c => (
                       <option key={c.id} value={c.id}>
                         [{c.subjectCode}] {c.subjectName} ({c.shortName})
                       </option>
-                    ))}
+                    ));
+                  })()}
                   <option value="__other__">Other…</option>
                 </select>
                 {/* Show preference status */}
@@ -2037,7 +2104,10 @@ const WorkloadPage = ({ submissions }) => {
                   value={form.section}
                   onChange={e => setForm(p => ({ ...p, section: e.target.value }))}
                 >
-                  {sections.map(s => <option key={s}>{s}</option>)}
+                  {(form.section && form.section !== '__other__' && !sections.includes(form.section)
+                    ? [form.section, ...sections]
+                    : sections
+                  ).map(s => <option key={s}>{s}</option>)}
                   <option value="__other__">Other…</option>
                 </select>
                 <div className="wl-sec-actions-inline">
@@ -2148,6 +2218,7 @@ const WorkloadPage = ({ submissions }) => {
                     disabled={isTaLecture}
                     onChange={e => setForm(p => ({ ...p, [key]: e.target.value }))}
                   />
+                  <FieldError error={errors[key]} id={`err-${key}`} />
                 </div>
               );
             })}
@@ -2200,6 +2271,7 @@ const WorkloadPage = ({ submissions }) => {
               </div>
             );
           })()}
+          <FieldError error={errors.capacity} id="err-capacity" />
 
           {/* ── Form actions ── */}
           <div className="wl-form-actions">
@@ -2461,6 +2533,7 @@ const WorkloadPage = ({ submissions }) => {
                             </>
                           );
                         })()}
+          <FieldError error={errors.capacity} id="err-capacity" />
                       </tbody>
                     </table>
                     </div>
@@ -2512,13 +2585,18 @@ const WorkloadPage = ({ submissions }) => {
                 .wlf-fac-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px 16px; margin-bottom: 14px; }
                 .wlf-fac-field label { font-size: 9.5px; color: #666; text-transform: uppercase; letter-spacing: .4px; display: block; }
                 .wlf-fac-field span { font-size: 12px; font-weight: 600; border-bottom: 1px solid #ccc; display: block; padding-bottom: 2px; }
-                table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 10px; }
-                th { background: #1a202c; color: #fff; padding: 7px 8px; text-align: center; font-weight: 600; }
-                td { border: 1px solid #ccc; padding: 6px 8px; text-align: center; }
-                td.left { text-align: left; }
+                table, .wlf-table { width: 100% !important; min-width: 0 !important; border-collapse: collapse; font-size: 11px; margin-bottom: 10px; }
+                th { background: #1a202c; color: #fff; padding: 6px 6px; text-align: center; font-weight: 600; }
+                td { border: 1px solid #ccc; padding: 5px 6px; text-align: center; }
+                td.left, td.wlf-td-left { text-align: left; }
                 .wlf-table tr { page-break-inside: avoid; }
                 .wlf-total-row td { background: #f0fdf4; font-weight: 700; }
-                .wlf-summary-bar { page-break-inside: avoid; margin-top: 10px; }
+                .wlf-summary-bar { page-break-inside: avoid; margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11.5px; }
+                .wlf-sb-item { font-weight: 500; }
+                .wlf-sb-status { font-weight: 700; }
+                .wlf-prog-wrap { flex: 1 1 120px; display: flex; align-items: center; gap: 8px; }
+                .wlf-prog-bar { flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+                .wlf-prog-fill { height: 100%; background: #10b981; }
                 .wlf-sum-row { display: flex; gap: 24px; margin-top: 8px; font-size: 12px; }
                 .wlf-sign-row { display: flex; justify-content: space-between; margin-top: 28px; font-size: 11.5px; page-break-inside: avoid; }
                 .wlf-sign-box { border-top: 1px solid #555; width: 160px; text-align: center; padding-top: 4px; }
@@ -2538,7 +2616,10 @@ const WorkloadPage = ({ submissions }) => {
               const totalHrs = totalL + totalT + totalP;
 
               const facListEntry = facultyList.find(f => f.empId === fac.empId);
-              const target = Number(facListEntry?.capacity);
+              const rawCap = facListEntry?.capacity;
+              const target = (rawCap !== undefined && rawCap !== null && rawCap !== '' && !Number.isNaN(Number(rawCap)))
+                ? Number(rawCap)
+                : getDefaultCapacity(fac.designation);
               const pct = target > 0 ? Math.round((totalHrs / target) * 100) : 0;
 
               return (

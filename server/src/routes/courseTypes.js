@@ -171,7 +171,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────
 router.put('/:name', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const oldName = decodeURIComponent(req.params.name).trim();
+    const oldName = String(req.params.name || '').trim();
     const newName = req.body.name !== undefined ? normalizeName(req.body.name) : null;
     const newLabel = req.body.label !== undefined ? normalizeName(req.body.label) : null;
     const isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : null;
@@ -224,7 +224,7 @@ router.put('/:name', requireAuth, requireAdmin, async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────
 router.delete('/:name', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const name = decodeURIComponent(req.params.name).trim();
+    const name = String(req.params.name || '').trim();
     const cfg = await loadConfig();
     const idx = (cfg.courseTypes || []).findIndex(
       ct => ct.value.trim().toLowerCase() === name.toLowerCase()
