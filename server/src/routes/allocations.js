@@ -22,11 +22,14 @@ const { requireAuth, requireAdmin } = require('../middleware/auth');
 const requireAcademicPeriod = require('../middleware/academicPeriod');
 const { exportLimiter } = require('../middleware/rateLimiters'); // M-12 FIX: add export rate limiter
 const logger           = require('../utils/logger');
-const { recalculateCapacity } = require('../utils/capacityUtils');
+const { mongoose } = require('../db');
+const { recalculateCapacity, recalculateCapacityBatch } = require('../utils/capacityUtils');
 const { isTADesignation, isTaDesignationAsync } = require('../utils/designationUtils');
-const { syncAllocationDocToWorkload, removeWorkloadsForAllocation } = require('../utils/allocationWorkloadSync');
+const { syncAllocationDocToWorkload, removeWorkloadsForAllocation, buildSyncContext } = require('../utils/allocationWorkloadSync');
 const { getCourseMainFacultyWorkloadData, exportCourseMainFacultyToExcel } = require('../utils/workloadExportUtils');
 const wsHandler = require('../websocket');
+const cache = require('../utils/cache');
+const { recordAudit } = require('../utils/auditLogger');
 
 const router = express.Router();
 
@@ -54,27 +57,28 @@ const normalizeYear = (year) => {
 };
 
 const getSectionsConfig = async (academicYear, semester) => {
-  let doc = null;
   const sem = String(semester || '').toUpperCase().trim();
   const yr = String(academicYear || '').trim();
-
-  if (yr && sem) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
-  }
-  // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
-  if (!doc && yr) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
-  }
-  if (!doc) {
-    doc = await Setting.findOne({ key: 'sections_config' }).lean();
-  }
-  if (!doc?.value) return DEFAULT_SECTIONS;
-  try {
-    const parsed = JSON.parse(doc.value);
-    return { ...DEFAULT_SECTIONS, ...(parsed || {}) };
-  } catch {
-    return DEFAULT_SECTIONS;
-  }
+  return cache.getOrSet(`sections_config:${yr || 'default'}:${sem || 'default'}`, 300, async () => {
+    let doc = null;
+    if (yr && sem) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
+    }
+    // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
+    if (!doc && yr) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
+    }
+    if (!doc) {
+      doc = await Setting.findOne({ key: 'sections_config' }).lean();
+    }
+    if (!doc?.value) return DEFAULT_SECTIONS;
+    try {
+      const parsed = JSON.parse(doc.value);
+      return { ...DEFAULT_SECTIONS, ...(parsed || {}) };
+    } catch {
+      return DEFAULT_SECTIONS;
+    }
+  });
 };
 
 const hasDuplicateEmpId = (slots = []) => {
@@ -120,6 +124,7 @@ const toClient = (doc) => ({
   createdBy:      String(doc.createdBy || '').trim(),
   createdAt:      doc.createdAt?.toISOString() || null,
   updatedAt:      doc.updatedAt?.toISOString() || null,
+  version:        Number(doc.__v ?? 0),
 });
 
 // GET /api/allocations
@@ -448,6 +453,12 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
 
     const existing = await CourseAllocation.findOne({ courseId: Number(courseId), year, section, semester: targetSemester, academicYear: yearName, isDeleted: { $ne: true } }).lean();
 
+    if (req.body?.expectedVersion !== undefined && existing && Number(req.body.expectedVersion) !== Number(existing.__v ?? 0)) {
+      await session.abortTransaction();
+      session.endSession();
+      return sendConflict(res, 'This allocation was updated concurrently by another user. Please refresh and try again.');
+    }
+
     // RULE 1: Validate R1 must be MAIN faculty (not TA) for all types (L, T, P)
     for (const slot of enrichedLSlots) {
       if (slot?.empId && await isTaDesignationAsync(slot?.designation)) {
@@ -568,6 +579,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
           isDeleted:      false,
           deletedAt:      null,
         },
+        $inc: { __v: 1 },
       },
       { upsert: true, new: true, session }
     ).lean();
@@ -575,22 +587,38 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
     // Bi-directionally sync allocation to Workload collection (R1 Main Faculty and R2, R3, R4 TAs)
     await syncAllocationDocToWorkload(doc, session);
 
-    // Trigger capacity recalculation for all affected faculty (both existing & new)
-    const affectedEmpIds = new Set([
+    // Trigger capacity recalculation in a single batch for all affected faculty
+    const affectedEmpIds = Array.from(new Set([
       ...enrichedLSlots.map(s => s?.empId),
       ...enrichedTutorials.map(s => s?.empId),
       ...enrichedPracticals.map(s => s?.empId),
       ...(existing?.lectureSlots || []).map(s => s?.empId),
       ...(existing?.tutorialSlots || []).map(s => s?.empId),
       ...(existing?.practicalSlots || []).map(s => s?.empId),
-    ].filter(Boolean));
+    ].filter(Boolean)));
 
-    for (const empId of affectedEmpIds) {
-      await recalculateCapacity(empId, { session, updatedBy: req.user?.id, academicYear: doc.academicYear });
+    if (affectedEmpIds.length > 0) {
+      await recalculateCapacityBatch(affectedEmpIds, {
+        session,
+        updatedBy: req.user?.id,
+        semester: doc.semester,
+        academicYear: doc.academicYear,
+      });
     }
 
     await session.commitTransaction();
     session.endSession();
+
+    recordAudit({
+      req,
+      action: 'ALLOCATION_SAVE',
+      resourceType: 'CourseAllocation',
+      resourceId: String(doc._id),
+      academicYear: doc.academicYear,
+      semester: doc.semester,
+      summary: `Saved allocation for ${doc.subjectCode} (${doc.year}-${doc.section})`,
+      changes: { courseId: doc.courseId, year: doc.year, section: doc.section },
+    });
 
     wsHandler.broadcast({
       type: 'allocations_updated',
@@ -612,6 +640,282 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
   }
 });
 
+// POST /api/allocations/bulk-save  — Batch save allocations (replaces N sequential POST calls)
+router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  try {
+    const { items = [], semester: bodySem } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      await session.abortTransaction();
+      session.endSession();
+      return sendError(res, 'items array is required.', 400);
+    }
+
+    const semType = bodySem || req.academicPeriod?.academicYearSemester?.semesterType || req.query?.semester;
+    const yearName = req.academicPeriod?.academicYear?.name || req.body?.academicYear || req.query?.academicYear;
+    const semId = req.getSemesterId();
+    if (!yearName || !semType) {
+      await session.abortTransaction();
+      session.endSession();
+      return sendError(res, 'Validation failed: Academic Year and Semester are required.', 400);
+    }
+
+    const courseIds = Array.from(new Set(items.map(it => Number(it?.courseId || 0)).filter(Boolean)));
+    const empIdsInPayload = Array.from(new Set(
+      items.flatMap(it => [
+        ...(Array.isArray(it?.lectureSlots) ? it.lectureSlots : []),
+        ...(Array.isArray(it?.tutorialSlots) ? it.tutorialSlots : []),
+        ...(Array.isArray(it?.practicalSlots) ? it.practicalSlots : []),
+        ...(it?.lectureSlot ? [it.lectureSlot] : []),
+      ].map(s => String(s?.empId || '').trim()).filter(Boolean))
+    ));
+
+    const [courses, facultyDocs, sectionCfg, existingAllocs, syncContext] = await Promise.all([
+      Course.find({ courseId: { $in: courseIds } }).session(session).lean(),
+      empIdsInPayload.length > 0
+        ? Faculty.find({ empId: { $in: empIdsInPayload } }).session(session).lean()
+        : Promise.resolve([]),
+      getSectionsConfig(yearName, semType),
+      CourseAllocation.find({
+        courseId: { $in: courseIds },
+        academicYear: yearName,
+        semester: semType,
+        isDeleted: { $ne: true },
+      }).session(session).lean(),
+      buildSyncContext({ academicYear: yearName, semester: semType, courseIds, session }),
+    ]);
+
+    const courseMap = new Map(courses.map(c => [Number(c.courseId), c]));
+    const facultyMap = new Map(facultyDocs.map(f => [String(f.empId).trim(), f]));
+    const existingMap = new Map(existingAllocs.map(a => [`${a.courseId}__${a.year}__${a.section}`, a]));
+
+    const periodStart = req.academicPeriod?.periodStart || req.academicPeriod?.academicYear?.startDate;
+    const periodEnd = req.academicPeriod?.periodEnd || req.academicPeriod?.academicYear?.endDate;
+
+    // Cache designation -> isTA across the whole batch
+    const taDesigCache = new Map();
+    const checkTa = async (desig = '') => {
+      const key = String(desig || '').trim().toLowerCase();
+      if (!key) return false;
+      if (!taDesigCache.has(key)) {
+        taDesigCache.set(key, await isTaDesignationAsync(desig));
+      }
+      return taDesigCache.get(key);
+    };
+
+    const errors = [];
+    const bulkOps = [];
+    const docsToSync = [];
+    const affectedEmpIds = new Set();
+
+    for (const item of items) {
+      const courseId = Number(item?.courseId || 0);
+      const year = normalizeYear(item?.year);
+      const section = String(item?.section || '').trim();
+      const targetSem = item?.semester || semType;
+
+      if (!courseId || !year || !section) {
+        errors.push(`Missing courseId, year, or section.`);
+        continue;
+      }
+
+      const course = courseMap.get(courseId);
+      if (!course) {
+        errors.push(`Course not found: ${courseId}`);
+        continue;
+      }
+      if (course.semester && course.semester !== targetSem) {
+        errors.push(`${course.subjectCode}: belongs to ${course.semester} semester, not ${targetSem}.`);
+        continue;
+      }
+
+      const cfgKey = (course.program && course.program !== 'B.Tech') ? `${course.program}_${year}` : year;
+      const validSections = sectionCfg[cfgKey] || sectionCfg[year];
+      if (validSections && !validSections.includes(section)) {
+        errors.push(`${course.subjectCode} Sec ${section}: invalid section for ${cfgKey}.`);
+        continue;
+      }
+
+      const rawL = (Array.isArray(item.lectureSlots) && item.lectureSlots.length > 0)
+        ? normalizeSlots(item.lectureSlots, 1)
+        : (item.lectureSlot?.empId ? normalizeSlots([item.lectureSlot], 1) : normalizeSlots([], 1));
+      const rawT = normalizeSlots(item.tutorialSlots, 4);
+      const rawP = normalizeSlots(item.practicalSlots, 4);
+
+      if (hasDuplicateEmpId(rawL) || hasDuplicateEmpId(rawT) || hasDuplicateEmpId(rawP)) {
+        errors.push(`${course.subjectCode} Sec ${section}: duplicate faculty in slot array.`);
+        continue;
+      }
+
+      let itemErr = null;
+      const enrichLocal = (slot) => {
+        if (!slot?.empId) return emptySlot();
+        const eid = String(slot.empId).trim();
+        const f = facultyMap.get(eid);
+        if (!f) {
+          itemErr = `Faculty not found: ${eid}`;
+          return emptySlot();
+        }
+        if (periodEnd && f.joiningDate && new Date(f.joiningDate) > new Date(periodEnd)) {
+          itemErr = `${f.name} joined after this semester ends.`;
+          return emptySlot();
+        }
+        if (periodStart && f.relievingDate && new Date(f.relievingDate) < new Date(periodStart)) {
+          itemErr = `${f.name} was relieved before this semester starts.`;
+          return emptySlot();
+        }
+        return { empId: f.empId, empName: f.name, designation: f.designation, hours: slot.hours ?? 0 };
+      };
+
+      const enrichedL = rawL.map(enrichLocal);
+      const enrichedT = rawT.map(enrichLocal);
+      const enrichedP = rawP.map(enrichLocal);
+      if (itemErr) {
+        errors.push(`${course.subjectCode} Sec ${section}: ${itemErr}`);
+        continue;
+      }
+
+      let taViolation = false;
+      for (const slot of enrichedL) {
+        if (slot?.empId && await checkTa(slot.designation)) {
+          taViolation = true;
+          break;
+        }
+      }
+      if (taViolation || (enrichedT[0]?.empId && await checkTa(enrichedT[0].designation)) || (enrichedP[0]?.empId && await checkTa(enrichedP[0].designation))) {
+        errors.push(`${course.subjectCode} Sec ${section}: R1 cannot be assigned to TA/Instructor designations.`);
+        continue;
+      }
+
+      if (enrichedL[0]?.empId) {
+        const mainSlot = enrichedL[0];
+        enrichedT[0] = mainSlot;
+        enrichedP[0] = mainSlot;
+      }
+
+      const existing = existingMap.get(`${courseId}__${year}__${section}`);
+      const taEmpIds = [];
+      let taLockErr = null;
+      const checkTaSlots = async (slots = [], existingSlots = [], label) => {
+        for (let idx = 0; idx < slots.length; idx++) {
+          const slot = slots[idx];
+          const eid = String(slot?.empId || '').trim();
+          const prevEid = String(existingSlots?.[idx]?.empId || '').trim();
+          const prevIsTa = prevEid ? await checkTa(existingSlots[idx]?.designation) : false;
+          if (idx >= 1 && prevEid && prevIsTa && eid && eid !== prevEid) {
+            taLockErr = `Existing TA assignment in ${label} R${idx + 1} must be cleared first.`;
+            return;
+          }
+          if (!eid) continue;
+          if (await checkTa(slot?.designation)) {
+            if (idx < 1 || idx > 3) {
+              taLockErr = `TA can only be assigned in ${label} R2-R4.`;
+              return;
+            }
+            taEmpIds.push(eid);
+          }
+        }
+      };
+
+      await checkTaSlots(enrichedT, existing?.tutorialSlots || [], 'Tutorial');
+      if (!taLockErr) await checkTaSlots(enrichedP, existing?.practicalSlots || [], 'Practical');
+      if (taLockErr) {
+        errors.push(`${course.subjectCode} Sec ${section}: ${taLockErr}`);
+        continue;
+      }
+      if (taEmpIds.find((e, i) => taEmpIds.indexOf(e) !== i)) {
+        errors.push(`${course.subjectCode} Sec ${section}: Duplicate TA assignment.`);
+        continue;
+      }
+
+      for (let idx = 1; idx <= 3; idx++) {
+        if (enrichedT[idx]?.empId && !enrichedP[idx]?.empId) enrichedP[idx] = enrichedT[idx];
+        else if (enrichedP[idx]?.empId && !enrichedT[idx]?.empId) enrichedT[idx] = enrichedP[idx];
+      }
+
+      const docFields = {
+        courseId,
+        subjectCode: course.subjectCode,
+        subjectName: course.subjectName,
+        shortName: course.shortName,
+        program: course.program,
+        year,
+        section,
+        fixedL: course.L,
+        fixedT: course.T,
+        fixedP: course.P,
+        C: course.C,
+        academicYearSemesterId: semId,
+        semester: targetSem,
+        academicYear: yearName,
+        lectureSlots: enrichedL,
+        lectureSlot: enrichedL[0] || emptySlot(),
+        tutorialSlots: enrichedT,
+        practicalSlots: enrichedP,
+        createdBy: req.user?.id || '',
+        isDeleted: false,
+        deletedAt: null,
+      };
+
+      bulkOps.push({
+        updateOne: {
+          filter: { courseId, year, section, semester: targetSem, academicYear: yearName },
+          update: { $set: docFields },
+          upsert: true,
+        },
+      });
+      docsToSync.push(docFields);
+
+      [
+        ...enrichedL.map(s => s?.empId),
+        ...enrichedT.map(s => s?.empId),
+        ...enrichedP.map(s => s?.empId),
+        ...(existing?.lectureSlots || []).map(s => s?.empId),
+        ...(existing?.tutorialSlots || []).map(s => s?.empId),
+        ...(existing?.practicalSlots || []).map(s => s?.empId),
+      ].filter(Boolean).forEach(eid => affectedEmpIds.add(eid));
+    }
+
+    if (bulkOps.length > 0) {
+      await CourseAllocation.bulkWrite(bulkOps, { session, ordered: false });
+      for (const docFields of docsToSync) {
+        await syncAllocationDocToWorkload(docFields, session, syncContext);
+      }
+      if (affectedEmpIds.size > 0) {
+        await recalculateCapacityBatch(Array.from(affectedEmpIds), {
+          session,
+          updatedBy: req.user?.id,
+          semester: semType,
+          academicYear: yearName,
+        });
+      }
+    }
+
+    await session.commitTransaction();
+    session.endSession();
+
+    if (bulkOps.length > 0) {
+      recordAudit({
+        req,
+        action: 'ALLOCATION_BULK_SAVE',
+        resourceType: 'CourseAllocation',
+        academicYear: yearName,
+        semester: semType,
+        summary: `Bulk saved ${bulkOps.length} allocation row(s) affecting ${affectedEmpIds.size} faculty`,
+        changes: { savedCount: bulkOps.length, errorCount: errors.length },
+      });
+      wsHandler.broadcast({ type: 'allocations_updated', academicYear: yearName, semester: semType });
+    }
+
+    sendSuccess(res, { savedCount: bulkOps.length, errorCount: errors.length, errors }, 200);
+  } catch (err) {
+    if (session.inTransaction()) await session.abortTransaction();
+    session.endSession();
+    next(err);
+  }
+});
+
 // DELETE /api/allocations/:id
 router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
@@ -629,20 +933,30 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       academicYear: doc.academicYear,
     });
 
+    // Soft-delete allocation cleanly so historical audit & recovery stay intact
     await CourseAllocation.findByIdAndUpdate(req.params.id, { $set: { isDeleted: true, deletedAt: new Date() } });
-    await CourseAllocation.findByIdAndDelete(req.params.id);
 
-    // Recalculate capacity for all affected faculty
-    const affectedEmpIds = new Set([
+    const affectedEmpIds = Array.from(new Set([
       ...(doc.lectureSlots || []).map(s => s?.empId),
       ...(doc.tutorialSlots || []).map(s => s?.empId),
       ...(doc.practicalSlots || []).map(s => s?.empId),
       doc.lectureSlot?.empId,
-    ].filter(Boolean));
+    ].filter(Boolean)));
 
-    for (const empId of affectedEmpIds) {
-      await recalculateCapacity(empId, { updatedBy: req.user?.id, semester: doc.semester, academicYear: doc.academicYear });
+    if (affectedEmpIds.length > 0) {
+      await recalculateCapacityBatch(affectedEmpIds, { updatedBy: req.user?.id, semester: doc.semester, academicYear: doc.academicYear });
     }
+
+    recordAudit({
+      req,
+      action: 'ALLOCATION_DELETE',
+      resourceType: 'CourseAllocation',
+      resourceId: String(doc._id),
+      academicYear: doc.academicYear,
+      semester: doc.semester,
+      summary: `Removed allocation for ${doc.subjectCode} (${doc.year}-${doc.section})`,
+      changes: { courseId: doc.courseId, year: doc.year, section: doc.section },
+    });
 
     wsHandler.broadcast({
       type: 'allocations_updated',

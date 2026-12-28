@@ -1,7 +1,3 @@
-import * as XLSX from 'xlsx';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-
 const safeValue = (value) => (value === null || value === undefined ? '' : value);
 
 const buildMatrix = (columns, rows) => {
@@ -108,7 +104,8 @@ export const exportAsCSV = ({ fileName, columns, rows }) => {
   return downloadBlob(blob, fileName.endsWith('.csv') ? fileName : `${fileName}.csv`);
 };
 
-export const exportAsExcel = ({ fileName, columns, rows, sheetName = 'Sheet1' }) => {
+export const exportAsExcel = async ({ fileName, columns, rows, sheetName = 'Sheet1' }) => {
+  const XLSX = await import('xlsx');
   const mappedRows = rows.map((row, i) => {
     const out = {};
     columns.forEach((c) => {
@@ -140,7 +137,11 @@ export const exportAsExcel = ({ fileName, columns, rows, sheetName = 'Sheet1' })
   return downloadBlob(blob, finalName);
 };
 
-export const exportAsPDF = ({ fileName, title, columns, rows }) => {
+export const exportAsPDF = async ({ fileName, title, columns, rows }) => {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const { headers, body } = buildMatrix(columns, rows);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   doc.setFontSize(12);

@@ -72,6 +72,18 @@ const workloadSchema = new mongoose.Schema(
     // For TA role: slot index in tutorialSlots/practicalSlots (1=R2, 2=R3, 3=R4)
     allocationRow: { type: Number, default: null },
 
+    // Optional weekly timetable slots for schedule overlap detection (e.g., { day: 'MON', period: '1' })
+    scheduleSlots: {
+      type: [
+        {
+          day: { type: String, trim: true, uppercase: true },
+          period: { type: String, trim: true },
+        },
+      ],
+      default: [],
+      _id: false,
+    },
+
     allocationStatus: {
       type: String,
       enum: ['UNALLOCATED', 'AVAILABLE', 'PENDING', 'ALLOCATED', 'CANCELLED'],
@@ -183,6 +195,9 @@ workloadSchema.index(
 );
 
 // Compound query indexes
+workloadSchema.index({ academicYear: 1, semester: 1, isDeleted: 1, year: 1, section: 1, subjectCode: 1, createdAt: -1 }, { name: 'idx_wl_period_list' });
+workloadSchema.index({ empId: 1, academicYear: 1, semester: 1, isDeleted: 1, allocationStatus: 1 }, { name: 'idx_wl_emp_period_status' });
+workloadSchema.index({ academicYear: 1, semester: 1, isDeleted: 1, facultyRole: 1, program: 1, year: 1 }, { name: 'idx_wl_period_role_prog_yr' });
 workloadSchema.index({ courseId: 1, year: 1, section: 1, facultyRole: 1, semester: 1, academicYear: 1 });
 workloadSchema.index({ year: 1, section: 1, courseId: 1 });
 workloadSchema.index({ subjectCode: 1 });

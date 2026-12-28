@@ -78,7 +78,11 @@ const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 const emailQueue = require('./services/emailQueue');
 const errorHandler = require('./middleware/errorHandler');
-const { initializeRedis, apiLimiter, strictLimiter } = require('./middleware/rateLimiters');
+const { initializeRedis, isRedisReady, apiLimiter, strictLimiter } = require('./middleware/rateLimiters');
+const { correlationMiddleware, requestTimeoutMiddleware } = require('./middleware/resilience');
+const { idempotencyGuard } = require('./middleware/idempotency');
+const { createCsrfAndOriginGuard } = require('./middleware/auth');
+const { stripPrototypePollution } = require('./utils/securityUtils');
 
 // ── Import routes ──────────────────────────────────────────
 const authRoutes        = require('./routes/auth');
@@ -100,6 +104,8 @@ const academicYearsRoutes = require('./routes/academicYears');
 const adminManagementRoutes = require('./routes/adminManagement');
 const courseTypesRoutes = require('./routes/courseTypes');
 const courseLoadsRoutes = require('./routes/courseLoads');
+const auditLogsRoutes = require('./routes/auditLogs');
+const snapshotsRoutes = require('./routes/snapshots');
 
 // ── Import WebSocket handler ────────────────────────────────
 const WebSocketHandler  = require('./websocket');
@@ -237,9 +243,10 @@ const baselineAllowedOrigins = [
 
 const allowedOrigins = Array.from(new Set([...configuredOrigins, ...baselineAllowedOrigins]));
 
-// ── Helmet Security Middleware ────────────────────────────
+// ── Helmet & Security Headers Middleware ──────────────────
 // NOTE: trust proxy MUST be set before CORS so X-Forwarded-For is read correctly
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 app.use(helmet({
   contentSecurityPolicy: {
@@ -251,8 +258,17 @@ app.use(helmet({
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:', process.env.NODE_ENV === 'production' ? 'https:' : 'http:'],
       connectSrc: ["'self'", 'ws:', 'wss:', 'http:', 'https:'],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
     },
   },
+  frameguard: { action: 'deny' },
+  crossOriginOpenerPolicy: { policy: 'same-origin' },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  xContentTypeOptions: true,
+  xPermittedCrossDomainPolicies: { permittedPolicies: 'none' },
   hsts: process.env.NODE_ENV === 'production' ? {
     maxAge: 31536000,
     includeSubDomains: true,
@@ -260,6 +276,11 @@ app.use(helmet({
   } : false,
   referrerPolicy: { policy: 'no-referrer' },
 }));
+
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  next();
+});
 
 const isPrivateLanOrigin = (origin = '') =>
   /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(
@@ -278,6 +299,17 @@ app.use(cors({
     cb(new Error(`CORS: origin ${origin} not allowed`));
   },
   credentials: true,
+  allowedHeaders: [
+    'Authorization',
+    'Content-Type',
+    'X-CSRF-Token',
+    'X-Academic-Year',
+    'X-Semester',
+    'X-Academic-Year-Id',
+    'Idempotency-Key',
+    'X-Correlation-Id',
+  ],
+  exposedHeaders: ['Content-Disposition', 'X-Correlation-Id'],
 }));
 // NOTE: trust proxy is set above (before CORS) — do not set it again here
 
@@ -296,6 +328,12 @@ if (process.env.NODE_ENV === 'production') {
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use((req, _res, next) => {
+  if (req.body && typeof req.body === 'object') req.body = stripPrototypePollution(req.body);
+  if (req.query && typeof req.query === 'object') req.query = stripPrototypePollution(req.query);
+  if (req.params && typeof req.params === 'object') req.params = stripPrototypePollution(req.params);
+  next();
+});
 app.use(mongoSanitize());
 app.use(xss());
 // Use 'combined' format in production (structured logs), 'dev' in development
@@ -318,15 +356,25 @@ initializeRedis().catch((err) => {
   console.warn('Redis initialization failed, using memory-based rate limiting:', err.message);
 });
 
+// Apply correlation tracking & bounded request timeout to API routes
+app.use(['/deva', '/csefaculty/deva'], correlationMiddleware, requestTimeoutMiddleware());
+
+// CSRF + Origin verification on mutating API routes
+app.use('/deva/', createCsrfAndOriginGuard(allowedOrigins, isPrivateLanOrigin));
+
 // Apply general API limiter to all /deva/ routes
 app.use('/deva/', apiLimiter);
 
-// Prevent client-side caching of all API responses
+// Idempotency protection on core write endpoints when Idempotency-Key header is provided
+app.use(['/deva/workloads', '/deva/allocations', '/deva/submissions', '/deva/faculty'], idempotencyGuard);
+
+// Prevent client-side caching & restrict CORP on sensitive API responses
 app.use('/deva/', (req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
   res.set('Surrogate-Control', 'no-store');
+  res.set('Cross-Origin-Resource-Policy', 'same-site');
   next();
 });
 
@@ -345,13 +393,42 @@ app.use('/deva/faculty', (req, res, next) => {
   next();
 });
 
-// ── Health check ───────────────────────────────────────────
-app.get('/deva/health', (_req, res) => {
+// ── Health & Readiness Checks ──────────────────────────────
+app.get(['/deva/health', '/csefaculty/deva/health'], (_req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     success: true,
+    status: 'alive',
     message: 'WLM API is running',
+    uptimeSeconds: Math.round(process.uptime()),
+    dbState: mongoose.connection.readyState === 1 ? 'connected' : 'connecting',
+    redisReady: isRedisReady(),
+    memoryMb: Math.round(mem.rss / (1024 * 1024)),
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get(['/deva/health/ready', '/csefaculty/deva/health/ready'], async (_req, res) => {
+  try {
+    await ensureAppInitialized();
+    const pingPromise = mongoose.connection.db.admin().ping();
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('DB ping timeout')), 2000));
+    await Promise.race([pingPromise, timeoutPromise]);
+    return res.status(200).json({
+      success: true,
+      status: 'ready',
+      db: 'connected',
+      redis: isRedisReady() ? 'connected' : 'memory_fallback',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    return res.status(503).json({
+      success: false,
+      status: 'not_ready',
+      message: err.message || 'Database unavailable',
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 // ── Middleware ───────────────────────────────────────────────
@@ -527,7 +604,7 @@ const ensureAppInitialized = async () => {
 // Ensure DB & baseline configuration are ready before executing API routes (critical on serverless cold starts)
 if (process.env.NODE_ENV !== 'test') {
   app.use(['/deva', '/csefaculty/deva'], async (req, res, next) => {
-    if (req.path === '/health') return next();
+    if (req.path === '/health' || req.path === '/health/ready') return next();
     try {
       await ensureAppInitialized();
       return next();
@@ -559,6 +636,8 @@ const registerApiRoutes = (prefix) => {
   app.use(`${prefix}/admin-management`,      adminManagementRoutes);
   app.use(`${prefix}/course-types`,          courseTypesRoutes);
   app.use(`${prefix}/course-loads`,          courseLoadsRoutes);
+  app.use(`${prefix}/audit-logs`,            auditLogsRoutes);
+  app.use(`${prefix}/snapshots`,             snapshotsRoutes);
 };
 
 registerApiRoutes('/deva');
@@ -730,9 +809,12 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
     // Close WebSocket server first
     WebSocketHandler.close();
     
-    // Then close HTTP server
-    server.close(() => {
-      console.log('✅  Servers closed.');
+    // Close HTTP server and MongoDB connection cleanly
+    server.close(async () => {
+      try {
+        await mongoose.connection.close();
+      } catch (_) {}
+      console.log('✅  Servers and database connections closed.');
       process.exit(0);
     });
     

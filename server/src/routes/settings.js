@@ -21,6 +21,7 @@ const { sendSuccess, sendError, sendValidationError, sendConflict, sendNotFound,
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const requireAcademicPeriod = require('../middleware/academicPeriod');
 const wsHandler = require('../websocket');
+const cache = require('../utils/cache');
 
 const router = express.Router();
 
@@ -46,27 +47,30 @@ const normalizeSections = (raw) => {
 };
 
 const getSectionsConfig = async (academicYear, semester) => {
-  let doc = null;
   const sem = String(semester || '').toUpperCase().trim();
   const yr = String(academicYear || '').trim();
+  const cacheKey = `sections_config:${yr || 'default'}:${sem || 'default'}`;
 
-  if (yr && sem) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
-  }
-  // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
-  if (!doc?.value && yr) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
-  }
-  if (!doc?.value) {
-    doc = await Setting.findOne({ key: 'sections_config' }).lean();
-  }
+  return cache.getOrSet(cacheKey, 300, async () => {
+    let doc = null;
+    if (yr && sem) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
+    }
+    // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
+    if (!doc?.value && yr) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
+    }
+    if (!doc?.value) {
+      doc = await Setting.findOne({ key: 'sections_config' }).lean();
+    }
 
-  if (!doc?.value) return DEFAULT_SECTIONS;
-  try {
-    return normalizeSections(JSON.parse(doc.value));
-  } catch {
-    return DEFAULT_SECTIONS;
-  }
+    if (!doc?.value) return DEFAULT_SECTIONS;
+    try {
+      return normalizeSections(JSON.parse(doc.value));
+    } catch {
+      return DEFAULT_SECTIONS;
+    }
+  });
 };
 
 const saveSectionsConfig = async (sections, academicYear, semester, session = null) => {
@@ -78,6 +82,7 @@ const saveSectionsConfig = async (sections, academicYear, semester, session = nu
     { value: JSON.stringify(normalized) },
     { upsert: true, new: true, session }
   );
+  await cache.delPrefix('sections_config:');
   return normalized;
 };
 
@@ -128,6 +133,7 @@ router.put(
         { value: String(Boolean(formEnabled)) },
         { upsert: true }
       );
+      await cache.del('academic_years:all');
       wsHandler.broadcast({ type: 'settings_updated', formEnabled: Boolean(formEnabled) });
       sendSuccess(res, { formEnabled: Boolean(formEnabled) }, 200);
     } catch (err) { next(err); }
@@ -259,17 +265,19 @@ router.delete('/sections/:year/:section', requireAuth, requireAdmin, requireAcad
       { $set: { isDeleted: true, deletedAt: new Date(), allocationStatus: 'CANCELLED' } },
       { session, skipAllocationSync: true }
     );
-    await CourseAllocation.deleteMany(delQuery, { session });
+    await CourseAllocation.updateMany(
+      delQuery,
+      { $set: { isDeleted: true, deletedAt: new Date() } },
+      { session }
+    );
     const normalized = normalizeSections(current);
     await saveSectionsConfig(normalized, currentAcYear, currentSem, session);
     await session.commitTransaction();
 
     const affectedEmpIds = Array.from(new Set(affectedWorkloads.map(w => String(w.empId || '').trim()).filter(Boolean)));
     if (affectedEmpIds.length > 0) {
-      const { recalculateCapacity } = require('../utils/capacityUtils');
-      await Promise.all(
-        affectedEmpIds.map(id => recalculateCapacity(id, { updatedBy: req.user?.id, academicYear: currentAcYear, semester: currentSem }).catch(() => {}))
-      );
+      const { recalculateCapacityBatch } = require('../utils/capacityUtils');
+      await recalculateCapacityBatch(affectedEmpIds, { updatedBy: req.user?.id, academicYear: currentAcYear, semester: currentSem }).catch(() => {});
     }
     const sections = normalized;
     wsHandler.broadcast({ type: 'sections_updated', academicYear: currentAcYear, semester: currentSem });
@@ -329,6 +337,7 @@ router.put(
         { value: String(Boolean(editEnabled)) },
         { upsert: true }
       );
+      await cache.del('academic_years:all');
       wsHandler.broadcast({ type: 'settings_updated', editEnabled: Boolean(editEnabled) });
       sendSuccess(res, { editEnabled: Boolean(editEnabled) }, 200);
     } catch (err) { next(err); }

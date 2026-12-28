@@ -6,6 +6,8 @@ const AcademicYear = require('../models/AcademicYear');
 const AcademicYearSemester = require('../models/AcademicYearSemester');
 const { sendSuccess, sendError, sendNotFound } = require('../utils/response');
 const wsHandler = require('../websocket');
+const cache = require('../utils/cache');
+const { recordAudit } = require('../utils/auditLogger');
 
 const router = express.Router();
 
@@ -13,17 +15,19 @@ const router = express.Router();
 // Returns all academic years and their semesters
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const years = await AcademicYear.find().sort({ startDate: -1 }).lean();
-    const semesters = await AcademicYearSemester.find().lean();
-    
-    const result = years.map(year => ({
-      ...year,
-      id: year._id,
-      semesters: semesters
-        .filter(s => s.academicYearId.toString() === year._id.toString())
-        .map(s => ({ ...s, id: s._id }))
-    }));
-    
+    const result = await cache.getOrSet('academic_years:all', 300, async () => {
+      const [years, semesters] = await Promise.all([
+        AcademicYear.find().sort({ startDate: -1 }).lean(),
+        AcademicYearSemester.find().lean(),
+      ]);
+      return years.map(year => ({
+        ...year,
+        id: year._id,
+        semesters: semesters
+          .filter(s => s.academicYearId.toString() === year._id.toString())
+          .map(s => ({ ...s, id: s._id }))
+      }));
+    });
     sendSuccess(res, result, 200);
   } catch (err) {
     next(err);
@@ -57,6 +61,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     ]);
     
     const semesters = await AcademicYearSemester.find({ academicYearId: newYear._id }).lean();
+    await cache.del('academic_years:all');
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, { ...newYear.toObject(), semesters }, 201);
   } catch (err) {
@@ -71,11 +76,36 @@ router.put('/:id/status', requireAuth, requireAdmin, async (req, res, next) => {
     const year = await AcademicYear.findById(req.params.id);
     
     if (!year) return sendNotFound(res, 'Academic year not found');
-    
-    if (status) year.status = status;
-    if (isCurrent !== undefined) year.isCurrent = isCurrent; // pre-save hook handles setting others to false
+
+    const prevStatus = year.status;
+    if (status) {
+      const normalizedStatus = String(status).trim().toUpperCase();
+      if (!['ACTIVE', 'CLOSED', 'ARCHIVED'].includes(normalizedStatus)) {
+        return sendError(res, 'Invalid status. Allowed values: ACTIVE, CLOSED, ARCHIVED.', 400);
+      }
+      if (normalizedStatus === 'ARCHIVED' && (year.isCurrent || isCurrent === true)) {
+        return sendError(res, 'Cannot archive the currently active academic year. Set another year as current first.', 400);
+      }
+      year.status = normalizedStatus;
+    }
+    if (isCurrent !== undefined) {
+      if (isCurrent === true && year.status === 'ARCHIVED') {
+        return sendError(res, 'Archived academic year cannot be set as current. Restore it to ACTIVE first.', 400);
+      }
+      year.isCurrent = Boolean(isCurrent); // pre-save hook handles setting others to false
+    }
     
     await year.save();
+    await cache.del('academic_years:all');
+    recordAudit({
+      req,
+      action: 'ACADEMIC_YEAR_STATUS_UPDATE',
+      resourceType: 'AcademicYear',
+      resourceId: String(year._id),
+      academicYear: year.name,
+      summary: `Updated academic year ${year.name} status (${prevStatus} -> ${year.status}, isCurrent=${year.isCurrent})`,
+      changes: { before: { status: prevStatus }, after: { status: year.status, isCurrent: year.isCurrent } },
+    });
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, year, 200);
   } catch (err) {
@@ -93,12 +123,35 @@ router.put('/:id/semesters/:type', requireAuth, requireAdmin, async (req, res, n
     });
     
     if (!semester) return sendNotFound(res, 'Semester not found');
-    
-    if (status) semester.status = status;
-    if (formEnabled !== undefined) semester.formEnabled = formEnabled;
-    if (editEnabled !== undefined) semester.editEnabled = editEnabled;
+
+    const prevState = { status: semester.status, formEnabled: semester.formEnabled, editEnabled: semester.editEnabled };
+    if (status) {
+      const normalizedSemStatus = String(status).trim().toUpperCase();
+      if (!['NOT_STARTED', 'ACTIVE', 'CLOSED'].includes(normalizedSemStatus)) {
+        return sendError(res, 'Invalid semester status. Allowed values: NOT_STARTED, ACTIVE, CLOSED.', 400);
+      }
+      semester.status = normalizedSemStatus;
+      if (normalizedSemStatus === 'CLOSED') {
+        semester.formEnabled = false;
+        semester.editEnabled = false;
+      }
+    }
+    if (formEnabled !== undefined) semester.formEnabled = Boolean(formEnabled);
+    if (editEnabled !== undefined) semester.editEnabled = Boolean(editEnabled);
     
     await semester.save();
+    await cache.del('academic_years:all');
+    const yearDoc = await AcademicYear.findById(req.params.id).select('name').lean();
+    recordAudit({
+      req,
+      action: 'SEMESTER_STATUS_UPDATE',
+      resourceType: 'AcademicYearSemester',
+      resourceId: String(semester._id),
+      academicYear: yearDoc?.name || '',
+      semester: semester.semesterType,
+      summary: `Updated ${yearDoc?.name || ''} ${semester.semesterType} semester status to ${semester.status}`,
+      changes: { before: prevState, after: { status: semester.status, formEnabled: semester.formEnabled, editEnabled: semester.editEnabled } },
+    });
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, semester, 200);
   } catch (err) {
@@ -119,6 +172,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     if (endDate) year.endDate = endDate;
     
     await year.save();
+    await cache.del('academic_years:all');
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, year, 200);
   } catch (err) {
@@ -139,6 +193,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     await AcademicYearSemester.deleteMany({ academicYearId: year._id });
     await AcademicYear.deleteOne({ _id: year._id });
     
+    await cache.del('academic_years:all');
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, { message: 'Academic year deleted successfully' }, 200);
   } catch (err) {

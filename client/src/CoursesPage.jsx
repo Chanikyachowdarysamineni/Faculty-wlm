@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import API from './config';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
@@ -7,9 +7,10 @@ import { useToast } from './Toast';
 import { FieldError } from './components/FieldError';
 import { MESSAGES, formatApiError, extractFieldErrors } from './utils/messages';
 import { useSharedData } from './DataContext';
-import ManageCourseTypesModal from './ManageCourseTypesModal';
 import { useMobileExperience } from './utils/mobileApp';
 import './CoursesPage.css';
+
+const ManageCourseTypesModal = lazy(() => import('./ManageCourseTypesModal'));
 
 // const PROGRAMS removed
 // const COURSE_TYPES removed
@@ -891,7 +892,9 @@ const CoursesPage = ({ isAdmin = true }) => {
       )}
 
       {showManageTypes && (
-        <ManageCourseTypesModal onClose={() => { setShowManageTypes(false); refreshSystemConfig(); fetchCourses(); }} />
+        <Suspense fallback={null}>
+          <ManageCourseTypesModal onClose={() => { setShowManageTypes(false); refreshSystemConfig(); fetchCourses(); }} />
+        </Suspense>
       )}
     </div>
   );

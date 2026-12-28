@@ -10,6 +10,7 @@ const { sendSuccess, sendError } = require('../utils/response');
 const logger = require('../utils/logger');
 const { ADMIN_EMPLOYEE_IDS, isAdminEmployeeId } = require('../config/adminConfig');
 const { buildFacultyDateFilter } = require('../utils/academicPeriodUtils');
+const { recordAudit } = require('../utils/auditLogger');
 const wsHandler = require('../websocket');
 
 const router = express.Router();
@@ -136,6 +137,15 @@ router.post('/toggle-admin', requireAuth, requireAdmin, async (req, res, next) =
         }
       );
     }
+
+    recordAudit({
+      req,
+      action: makeAdmin ? 'ADMIN_GRANT' : 'ADMIN_REVOKE',
+      resourceType: 'User',
+      resourceId: empId,
+      summary: `${makeAdmin ? 'Granted' : 'Revoked'} admin access for ${empId}`,
+      changes: { empId, makeAdmin: Boolean(makeAdmin) },
+    });
 
     wsHandler.broadcast({ type: 'admin_management_updated', empId, makeAdmin });
     wsHandler.broadcast({ type: 'user_updated', empId });

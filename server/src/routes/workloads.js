@@ -40,6 +40,10 @@ const { buildFacultyDateFilter } = require('../utils/academicPeriodUtils');
 const { exportLimiter } = require('../middleware/rateLimiters');
 const { getCourseMainFacultyWorkloadData, exportCourseMainFacultyToExcel } = require('../utils/workloadExportUtils');
 const wsHandler = require('../websocket');
+const cache = require('../utils/cache');
+const { recordAudit } = require('../utils/auditLogger');
+const { detectPeriodConflicts, checkTimetableSlotConflict } = require('../utils/conflictDetector');
+const AuditLog = require('../models/AuditLog');
 
 const router = express.Router();
 
@@ -157,27 +161,28 @@ const DEFAULT_SECTIONS = {
 };
 
 const getSectionsConfig = async (academicYear, semester) => {
-  let doc = null;
   const sem = String(semester || '').toUpperCase().trim();
   const yr = String(academicYear || '').trim();
-
-  if (yr && sem) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
-  }
-  // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
-  if (!doc && yr) {
-    doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
-  }
-  if (!doc) {
-    doc = await Setting.findOne({ key: 'sections_config' }).lean();
-  }
-  if (!doc?.value) return DEFAULT_SECTIONS;
-  try {
-    const parsed = JSON.parse(doc.value);
-    return { ...DEFAULT_SECTIONS, ...(parsed || {}) };
-  } catch {
-    return DEFAULT_SECTIONS;
-  }
+  return cache.getOrSet(`sections_config:${yr || 'default'}:${sem || 'default'}`, 300, async () => {
+    let doc = null;
+    if (yr && sem) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}_${sem}` }).lean();
+    }
+    // Strict period isolation: never cross-pollinate between ODD and EVEN semesters
+    if (!doc && yr) {
+      doc = await Setting.findOne({ key: `sections_config_${yr}` }).lean();
+    }
+    if (!doc) {
+      doc = await Setting.findOne({ key: 'sections_config' }).lean();
+    }
+    if (!doc?.value) return DEFAULT_SECTIONS;
+    try {
+      const parsed = JSON.parse(doc.value);
+      return { ...DEFAULT_SECTIONS, ...(parsed || {}) };
+    } catch {
+      return DEFAULT_SECTIONS;
+    }
+  });
 };
 
 const ensureValidSection = async (year, section, acYear, sem, program = '') => {
@@ -218,9 +223,11 @@ const toClient = (doc) => ({
   manualP:     Number(doc.manualP || 0),
   isVisible:   doc.isVisible === true,
   allocationRow: doc.allocationRow ?? null,
+  scheduleSlots: Array.isArray(doc.scheduleSlots) ? doc.scheduleSlots : [],
   semester:    doc.semester || '',
   academicYear: doc.academicYear || '',
   assignedAt:  doc.createdAt?.toISOString() || null,
+  version:     Number(doc.__v ?? 0),
 });
 
 const toPrimarySlot = (faculty, hours = 0) => ({
@@ -633,9 +640,9 @@ router.get('/section-workloads', requireAuth, requireAcademicPeriod, async (req,
   }
 });
 
-// GET /api/workloads/main-faculty?year=III
+// GET /api/workloads/main-faculty?year=III (admin only)
 // Returns mapping: { '<courseId>__<section>': { empId, empName, designation, courseId, section, year, manualL, manualT, manualP, fixedL, fixedT, fixedP, C, subjectCode, subjectName } }
-router.get('/main-faculty', requireAuth, requireAcademicPeriod, async (req, res, next) => {
+router.get('/main-faculty', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
   try {
     // Disable caching to prevent 304 Not Modified responses
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -711,9 +718,9 @@ router.get('/main-faculty', requireAuth, requireAcademicPeriod, async (req, res,
   }
 });
 
-// GET /api/workloads/eligible-faculty
+// GET /api/workloads/eligible-faculty (admin only)
 // Centralized endpoint: returns eligible faculty for a given role/slot in the active academic period
-router.get('/eligible-faculty', requireAuth, requireAcademicPeriod, async (req, res, next) => {
+router.get('/eligible-faculty', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.set('Pragma', 'no-cache');
@@ -1166,6 +1173,16 @@ router.patch('/faculty/:empId/capacity', requireAuth, requireAdmin, requireAcade
       modifiedWorkloads: modifiedCount,
       userId: req.user.id,
     });
+    recordAudit({
+      req,
+      action: 'CAPACITY_UPDATE',
+      resourceType: 'FacultyCapacity',
+      resourceId: empId,
+      academicYear: yearName,
+      semester: semType,
+      summary: `Updated capacity for ${empId} to ${newCapacity}h`,
+      changes: { empId, capacity: newCapacity },
+    });
 
     sendSuccess(res, {
       message: `Capacity updated to ${newCapacity}h.`,
@@ -1382,6 +1399,43 @@ router.patch('/:id/visibility', requireAuth, requireAdmin, async (req, res, next
     });
   } catch (err) {
     logger.error('Error toggling workload visibility', { error: err.message, id: req.params.id, userId: req.user.id });
+    next(err);
+  }
+});
+
+// GET /api/workloads/conflicts  — read-only period conflict & referential integrity detector (admin)
+router.get('/conflicts', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
+  try {
+    const academicYear = req.query.academicYear || req.academicPeriod?.academicYear?.name || '';
+    const semester = req.query.semester || req.academicPeriod?.academicYearSemester?.semesterType || '';
+    const report = await detectPeriodConflicts({ academicYear, semester });
+    sendSuccess(res, report, 200);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/workloads/:id/history  — revision history & version timeline (admin)
+router.get('/:id/history', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return sendError(res, 'Invalid workload ID.', 400);
+    }
+    const [doc, revisions] = await Promise.all([
+      Workload.findById(req.params.id).select('__v empId subjectCode year section updatedAt').lean(),
+      AuditLog.find({ resourceType: 'Workload', resourceId: String(req.params.id) })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+    ]);
+    if (!doc) return sendNotFound(res, 'Workload entry not found.');
+    sendSuccess(res, {
+      id: String(req.params.id),
+      currentVersion: Number(doc.__v ?? 0),
+      updatedAt: doc.updatedAt,
+      revisions,
+    }, 200);
+  } catch (err) {
     next(err);
   }
 });
@@ -1788,6 +1842,21 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         return sendSuccess(res, toClient(duplicateRole), 200, { message: 'Workload updated successfully.' });
       }
 
+      if (Array.isArray(req.body?.scheduleSlots) && req.body.scheduleSlots.length > 0) {
+        const slotConflict = await checkTimetableSlotConflict({
+          empId: effectiveMember.empId,
+          academicYear: yearName,
+          semester: semType,
+          scheduleSlots: req.body.scheduleSlots,
+          session,
+        });
+        if (slotConflict.hasConflict) {
+          await session.abortTransaction();
+          const c = slotConflict.conflict;
+          return sendConflict(res, `Timetable conflict: ${effectiveMember.name} already has ${c.subjectCode} (${c.year}-${c.section}) on ${c.day} Period ${c.period}.`);
+        }
+      }
+
       const createdDocs = await Workload.create([{
         empId: effectiveMember.empId,
         empName: effectiveMember.name,
@@ -1807,6 +1876,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         manualT: tutorialHours,
         manualP: practicalHours,
         allocationRow: effectiveRole === 'TA' ? resolvedTaRow : null,
+        ...(Array.isArray(req.body?.scheduleSlots) ? { scheduleSlots: req.body.scheduleSlots } : {}),
         academicYear: yearName,
         academicYearSemesterId: semId,
         semester: semType,
@@ -1846,6 +1916,16 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
       await session.commitTransaction();
       // H-6: recalculateCapacity runs AFTER commit so it starts a fresh operation
       await recalculateCapacity(doc.empId, { updatedBy: req.user.empId, semester: doc.semester, academicYear: doc.academicYear });
+      recordAudit({
+        req,
+        action: 'WORKLOAD_CREATE',
+        resourceType: 'Workload',
+        resourceId: String(doc._id),
+        academicYear: doc.academicYear,
+        semester: doc.semester,
+        summary: `Assigned ${doc.subjectCode || doc.subjectName} (${doc.year}-${doc.section}) to ${doc.empId}`,
+        changes: { empId: doc.empId, courseId: doc.courseId, manualL: doc.manualL, manualT: doc.manualT, manualP: doc.manualP, facultyRole: doc.facultyRole },
+      });
       wsHandler.broadcast({ type: 'workload_updated' });
       sendCreated(res, toClient(doc));
     } catch (err) {
@@ -1887,6 +1967,11 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       await session.abortTransaction();
       logger.warn('Workload entry not found for update', { id: req.params.id, userId: req.user.id });
       return sendNotFound(res, 'Workload entry not found.');
+    }
+
+    if (req.body?.expectedVersion !== undefined && Number(req.body.expectedVersion) !== Number(current.__v ?? 0)) {
+      await session.abortTransaction();
+      return sendConflict(res, 'This workload entry was modified by another session. Please refresh and try again.');
     }
 
     const updates = { ...req.body };
@@ -2142,8 +2227,25 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       manualT: Number(updates.manualT ?? current.manualT ?? effectiveCourse.T ?? 0),
       manualP: Number(updates.manualP ?? current.manualP ?? effectiveCourse.P ?? 0),
       allocationRow: nextAllocationRow,
+      ...(Array.isArray(updates.scheduleSlots) ? { scheduleSlots: updates.scheduleSlots } : {}),
       semester: (course && course.semester) ? course.semester : (current.semester || semType),
     };
+
+    if (Array.isArray(updates.scheduleSlots) && updates.scheduleSlots.length > 0) {
+      const slotConflict = await checkTimetableSlotConflict({
+        empId: effectiveMember.empId,
+        academicYear: current.academicYear || yearName,
+        semester: safeUpdates.semester,
+        scheduleSlots: updates.scheduleSlots,
+        excludeWorkloadId: req.params.id,
+        session,
+      });
+      if (slotConflict.hasConflict) {
+        await session.abortTransaction();
+        const c = slotConflict.conflict;
+        return sendConflict(res, `Timetable conflict: ${effectiveMember.name} already has ${c.subjectCode} (${c.year}-${c.section}) on ${c.day} Period ${c.period}.`);
+      }
+    }
 
     // CRITICAL: Validate workload hours capacity (only for faculty records present in Faculty collection)
     if (member) {
@@ -2193,7 +2295,11 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       }
     }
 
-    const doc = await Workload.findByIdAndUpdate(req.params.id, { $set: safeUpdates }, { new: true, session }).lean();
+    const doc = await Workload.findByIdAndUpdate(
+      req.params.id,
+      { $set: safeUpdates, $inc: { __v: 1 } },
+      { new: true, session }
+    ).lean();
     if (!doc) {
       await session.abortTransaction();
       logger.warn('Workload not found after update', { id: req.params.id, userId: req.user.id });
@@ -2282,6 +2388,19 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
     if (current.empId !== doc.empId) {
       await recalculateCapacity(current.empId, { updatedBy: req.user.empId, semester: doc.semester, academicYear: doc.academicYear });
     }
+    recordAudit({
+      req,
+      action: 'WORKLOAD_UPDATE',
+      resourceType: 'Workload',
+      resourceId: String(doc._id),
+      academicYear: doc.academicYear,
+      semester: doc.semester,
+      summary: `Updated workload ${doc.subjectCode || doc.subjectName} (${doc.year}-${doc.section}) for ${doc.empId}`,
+      changes: {
+        before: { empId: current.empId, manualL: current.manualL, manualT: current.manualT, manualP: current.manualP, section: current.section },
+        after: { empId: doc.empId, manualL: doc.manualL, manualT: doc.manualT, manualP: doc.manualP, section: doc.section },
+      },
+    });
     wsHandler.broadcast({ type: 'workload_updated' });
     sendSuccess(res, toClient(doc), 200);
   } catch (err) {
@@ -2355,6 +2474,16 @@ router.delete('/:id', requireAuth, requireAdmin, validateWorkloadDelete, async (
     await session.commitTransaction();
     // H-6: Recalculate capacity AFTER commit (outside transaction scope)
     await recalculateCapacity(doc.empId, { updatedBy: req.user.empId, semester: doc.semester, academicYear: doc.academicYear });
+    recordAudit({
+      req,
+      action: 'WORKLOAD_DELETE',
+      resourceType: 'Workload',
+      resourceId: String(doc._id),
+      academicYear: doc.academicYear,
+      semester: doc.semester,
+      summary: `Soft-deleted workload ${doc.subjectCode || doc.subjectName} (${doc.year}-${doc.section}) for ${doc.empId}`,
+      changes: { empId: doc.empId, courseId: doc.courseId, year: doc.year, section: doc.section },
+    });
     wsHandler.broadcast({ type: 'workload_updated', action: 'delete', id: req.params.id });
     wsHandler.broadcast({ type: 'workloads_reload', academicYear: doc.academicYear, semester: doc.semester });
     wsHandler.broadcast({ type: 'allocations_reload', academicYear: doc.academicYear, semester: doc.semester });

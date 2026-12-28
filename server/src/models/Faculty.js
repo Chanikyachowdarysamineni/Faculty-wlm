@@ -47,6 +47,7 @@ const facultySchema = new mongoose.Schema(
 );
 
 // Indexes for efficient filtering and sorting
+facultySchema.index({ isDeleted: 1, slNo: 1, empId: 1 }, { name: 'idx_faculty_active_order' });
 facultySchema.index({ department: 1 });
 facultySchema.index({ designation: 1 });
 facultySchema.index({ designationId: 1 });

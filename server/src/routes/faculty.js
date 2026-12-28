@@ -30,6 +30,8 @@ const { recalculateCapacity } = require('../utils/capacityUtils');
 const { ADMIN_EMPLOYEE_IDS, isBootstrapAdmin, isAdminEmployeeId } = require('../config/adminConfig');
 const { getDefaultCapacity } = require('../utils/designationUtils');
 const { buildFacultyDateFilter, validateEmploymentDates } = require('../utils/academicPeriodUtils');
+const { recordAudit } = require('../utils/auditLogger');
+const { redactFacultyPiiForViewer, sanitizeCsvImportString, isSafeProfilePicture } = require('../utils/securityUtils');
 const wsHandler = require('../websocket');
 
 const router = express.Router();
@@ -235,7 +237,8 @@ router.get('/', requireAuth, requireAcademicPeriod, validatePagination, async (r
 
     ]);
     logger.info('Faculty listed', { userId: req.user.id, filter, total, page, limit });
-    sendPaginated(res, docs.map(toClient), { total, page, limit }, 200);
+    const sanitized = docs.map((d) => redactFacultyPiiForViewer(toClient(d), req.user));
+    sendPaginated(res, sanitized, { total, page, limit }, 200);
   } catch (err) {
     logger.error('Error listing faculty', { error: err.message, userId: req.user.id });
     next(err);
@@ -250,8 +253,8 @@ router.get('/deleted', requireAuth, requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/faculty/:empId
-router.get('/:empId', requireAuth, requireAcademicPeriod, async (req, res, next) => {
+// GET /api/faculty/:empId (IDOR protected: self or admin)
+router.get('/:empId', requireAuth, requireSelfOrAdmin, requireAcademicPeriod, async (req, res, next) => {
   try {
     const semester = req.query.semester;
     const periodStart = req.academicPeriod?.periodStart || req.academicPeriod?.academicYear?.startDate;
@@ -311,6 +314,12 @@ router.post(
           session.endSession();
           return sendError(res, dateVal.message, 400);
         }
+      }
+
+      if (profilePicture !== undefined && !isSafeProfilePicture(profilePicture)) {
+        await session.abortTransaction();
+        session.endSession();
+        return sendError(res, 'Invalid profile picture URL or unsupported image format.', 400);
       }
 
       const existing = await Faculty.findOne({ empId: safeEmpId }).session(session);
@@ -475,11 +484,43 @@ router.put(
       const isAdmin = String(req.user.role || '').toLowerCase() === 'admin' || req.user.canAccessAdmin === true;
       const isSelf = String(req.user.id) === String(empId);
 
+      const existingFaculty = await Faculty.findOne({ empId }).session(session).lean();
+      if (!existingFaculty) {
+        await session.abortTransaction();
+        session.endSession();
+        return sendNotFound(res, 'Faculty member not found.');
+      }
+
+      if (profilePicture !== undefined && !isSafeProfilePicture(profilePicture)) {
+        await session.abortTransaction();
+        session.endSession();
+        return sendError(res, 'Invalid profile picture URL or unsupported image format.', 400);
+      }
+
+      // Non-admin email modification requires OTP verification via /deva/auth/request-email-change
+      if (!isAdmin && email !== undefined) {
+        const nextEmail = String(email || '').trim().toLowerCase();
+        const currEmail = String(existingFaculty.email || '').trim().toLowerCase();
+        if (nextEmail !== currEmail) {
+          await session.abortTransaction();
+          session.endSession();
+          return sendError(res, 'Changing your email address requires password re-authentication and OTP verification.', 403);
+        }
+      }
+
       const allowedUpdates = {};
       if (mobile !== undefined) allowedUpdates.mobile = String(mobile).trim();
-      if (email !== undefined) allowedUpdates.email = String(email).trim();
+      if (qualification !== undefined) allowedUpdates.qualification = String(qualification).trim();
+      if (experience !== undefined) allowedUpdates.experience = Number(experience);
+      if (workingHours !== undefined) allowedUpdates.workingHours = String(workingHours).trim();
+      if (address !== undefined) allowedUpdates.address = String(address).trim();
+      if (gender !== undefined) allowedUpdates.gender = String(gender).trim();
+      if (profilePicture !== undefined) allowedUpdates.profilePicture = String(profilePicture).trim();
+      if (researchArea !== undefined) allowedUpdates.researchArea = String(researchArea).trim();
+      if (specialization !== undefined) allowedUpdates.specialization = String(specialization).trim();
 
       if (isAdmin) {
+        if (email !== undefined) allowedUpdates.email = String(email).trim();
         if (name !== undefined && String(name).trim()) allowedUpdates.name = String(name).trim();
         if (designation !== undefined && String(designation).trim()) {
           const desigStr = String(designation).trim();
@@ -496,28 +537,12 @@ router.put(
         if (status !== undefined) allowedUpdates.status = String(status).trim();
         if (role !== undefined) allowedUpdates.role = String(role).trim();
         if (username !== undefined) allowedUpdates.username = String(username).trim();
+        if (joiningDate !== undefined) allowedUpdates.joiningDate = joiningDate || null;
+        if (relievingDate !== undefined) allowedUpdates.relievingDate = relievingDate || null;
+        if (dob !== undefined) allowedUpdates.dob = dob;
         if (newEmpId !== undefined && String(newEmpId).trim() && String(newEmpId).trim() !== empId) {
           allowedUpdates.empId = String(newEmpId).trim();
         }
-      }
-
-      if (qualification !== undefined) allowedUpdates.qualification = String(qualification).trim();
-      if (experience !== undefined) allowedUpdates.experience = Number(experience);
-      if (workingHours !== undefined) allowedUpdates.workingHours = String(workingHours).trim();
-      if (joiningDate !== undefined) allowedUpdates.joiningDate = joiningDate || null;
-      if (relievingDate !== undefined) allowedUpdates.relievingDate = relievingDate || null;
-      if (address !== undefined) allowedUpdates.address = String(address).trim();
-      if (gender !== undefined) allowedUpdates.gender = String(gender).trim();
-      if (dob !== undefined) allowedUpdates.dob = dob;
-      if (profilePicture !== undefined) allowedUpdates.profilePicture = String(profilePicture).trim();
-      if (researchArea !== undefined) allowedUpdates.researchArea = String(researchArea).trim();
-      if (specialization !== undefined) allowedUpdates.specialization = String(specialization).trim();
-
-      const existingFaculty = await Faculty.findOne({ empId }).session(session).lean();
-      if (!existingFaculty) {
-        await session.abortTransaction();
-        session.endSession();
-        return sendNotFound(res, 'Faculty member not found.');
       }
 
       const effJoining = allowedUpdates.joiningDate !== undefined ? allowedUpdates.joiningDate : existingFaculty.joiningDate;
@@ -555,9 +580,12 @@ router.put(
         if (allowedUpdates.relievingDate !== undefined) userUpdates.relievingDate = allowedUpdates.relievingDate || null;
         if (allowedUpdates.mobile !== undefined) {
           userUpdates.mobile = allowedUpdates.mobile;
-          if (allowedUpdates.mobile.trim()) {
-            userUpdates.passwordHash = await bcrypt.hash(allowedUpdates.mobile.trim(), 10);
-            userUpdates.forcePasswordChange = true;
+          if (isAdmin && allowedUpdates.mobile.trim()) {
+            const currentUserDoc = await User.findOne({ empId }).select('passwordChangedAt forcePasswordChange').session(session).lean();
+            if (currentUserDoc && !currentUserDoc.passwordChangedAt && currentUserDoc.forcePasswordChange !== false) {
+              userUpdates.passwordHash = await bcrypt.hash(allowedUpdates.mobile.trim(), 10);
+              userUpdates.forcePasswordChange = true;
+            }
           }
         }
 
@@ -694,6 +722,16 @@ router.put(
       const freshDoc = freshDocs[0] || doc;
 
       logger.info('Faculty updated successfully', { empId, fields: Object.keys(allowedUpdates), userId: req.user.id, isSelfEdit: isSelf });
+      recordAudit({
+        req,
+        action: 'FACULTY_UPDATE',
+        resourceType: 'Faculty',
+        resourceId: allowedUpdates.empId || empId,
+        academicYear: effectiveAcYear,
+        semester: effectiveSem,
+        summary: `Updated faculty ${allowedUpdates.empId || empId} (${Object.keys(allowedUpdates).join(', ') || 'capacity'})`,
+        changes: { fields: allowedUpdates, capacity },
+      });
       wsHandler.broadcast({
         type: 'faculty_updated',
         data: { action: 'update', empId: allowedUpdates.empId || empId }
@@ -788,6 +826,14 @@ router.delete('/:empId', requireAuth, requireAdmin, async (req, res, next) => {
     session.endSession();
 
     logger.info('Faculty soft deleted with cascade cleanup', { empId, name: doc.name, userId: req.user.id, cleanupStats: counters });
+    recordAudit({
+      req,
+      action: 'FACULTY_DELETE',
+      resourceType: 'Faculty',
+      resourceId: empId,
+      summary: `Soft-deleted faculty ${doc.name} (${empId})`,
+      changes: counters,
+    });
     wsHandler.broadcast({
       type: 'faculty_updated',
       data: { action: 'delete', empId }
@@ -855,10 +901,20 @@ router.post('/import', requireAuth, requireAdmin, async (req, res, next) => {
       session.endSession();
       return sendError(res, 'Invalid data. Expected an array of faculty.', 400);
     }
+    if (req.body.faculty.length > 1000) {
+      await session.abortTransaction();
+      session.endSession();
+      return sendError(res, 'Import batch exceeds maximum allowed limit of 1000 records per request.', 400);
+    }
 
     let createdCount = 0;
     for (const item of req.body.faculty) {
-      const { empId, name, department = 'CSE', designation, mobile = '', email = '' } = item;
+      const empId = sanitizeCsvImportString(item?.empId, 40);
+      const name = sanitizeCsvImportString(item?.name, 120);
+      const department = sanitizeCsvImportString(item?.department || 'CSE', 60) || 'CSE';
+      const designation = sanitizeCsvImportString(item?.designation, 100);
+      const mobile = sanitizeCsvImportString(item?.mobile || '', 20);
+      const email = sanitizeCsvImportString(item?.email || '', 120);
       if (!empId || !name || !designation) continue;
 
       const existing = await Faculty.findOne({ empId: String(empId).trim() }).session(session);

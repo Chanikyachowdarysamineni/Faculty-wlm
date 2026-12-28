@@ -4,7 +4,6 @@ import API from './config';
 import { fetchAllPages, authJsonHeaders } from './utils/apiFetchAll';
 import { useSharedData } from './DataContext';
 import { useAuth } from './AuthContext';
-import * as XLSX from 'xlsx';
 import DesignationManagementModal from './components/DesignationManagementModal';
 import FacultyScrollController from './components/FacultyScrollController';
 
@@ -392,6 +391,7 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
     const reader = new FileReader();
     reader.onload = async (evt) => {
       try {
+        const XLSX = await import('xlsx');
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
         const wsname = wb.SheetNames[0];

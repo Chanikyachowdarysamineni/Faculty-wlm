@@ -538,10 +538,82 @@ const reconcileAllAllocationsToWorkload = async (optionsOrYear = {}, maybeSemest
   }
 };
 
+const buildSyncContext = async ({ academicYear = null, semester = null, courseIds = null, session = null } = {}) => {
+  const courseFilter = {};
+  if (Array.isArray(courseIds) && courseIds.length > 0) {
+    courseFilter.courseId = { $in: courseIds.map(Number).filter(Boolean) };
+  }
+  const wlFilter = {};
+  if (semester) wlFilter.semester = String(semester).toUpperCase();
+  if (academicYear) wlFilter.academicYear = String(academicYear).trim();
+  if (Array.isArray(courseIds) && courseIds.length > 0) {
+    wlFilter.courseId = { $in: courseIds.map(Number).filter(Boolean) };
+  }
+
+  const courseQ = Course.find(courseFilter).lean();
+  const facQ = Faculty.find().select('empId name designation department mobile role').lean();
+  const wlQ = Workload.find(wlFilter).lean();
+  if (session) {
+    courseQ.session(session);
+    facQ.session(session);
+    wlQ.session(session);
+  }
+
+  const [allCourses, allFaculty, allWorkloads] = await Promise.all([courseQ, facQ, wlQ]);
+
+  const courseMap = new Map();
+  for (const c of allCourses) {
+    if (c.courseId) courseMap.set(Number(c.courseId), c);
+    if (c.id) courseMap.set(Number(c.id), c);
+  }
+
+  const facultyMap = new Map();
+  for (const f of allFaculty) {
+    if (f.empId) facultyMap.set(String(f.empId).trim(), f);
+  }
+
+  const workloadEmpMap = new Map();
+  const workloadSlotMap = new Map();
+  let periodHasVisible = false;
+
+  for (const w of allWorkloads) {
+    if (!w.isDeleted && w.isVisible === true) {
+      periodHasVisible = true;
+    }
+    const normYr = normalizeYear(w.year);
+    const ayStr = String(w.academicYear || '').trim();
+    const semStr = String(w.semester || '').toUpperCase();
+    const secStr = String(w.section || '').trim();
+    const cId = Number(w.courseId || 0);
+
+    if (w.empId) {
+      const empKey = `${w.empId}_${cId}_${normYr}_${secStr}_${semStr}_${ayStr}`;
+      if (!workloadEmpMap.has(empKey) || !w.isDeleted) {
+        workloadEmpMap.set(empKey, w);
+      }
+    }
+
+    if (w.facultyRole === 'Main Faculty') {
+      const slotKey = `${cId}_${normYr}_${secStr}_${semStr}_${ayStr}_Main Faculty`;
+      if (!workloadSlotMap.has(slotKey) || !w.isDeleted) {
+        workloadSlotMap.set(slotKey, w);
+      }
+    } else if (w.allocationRow) {
+      const slotKey = `${cId}_${normYr}_${secStr}_${semStr}_${ayStr}_${w.allocationRow}`;
+      if (!workloadSlotMap.has(slotKey) || !w.isDeleted) {
+        workloadSlotMap.set(slotKey, w);
+      }
+    }
+  }
+
+  return { courseMap, facultyMap, workloadEmpMap, workloadSlotMap, periodHasVisible };
+};
+
 module.exports = {
   syncAllocationDocToWorkload,
   clearFacultyFromAllocation,
   removeWorkloadsForAllocation,
   reconcileAllAllocationsToWorkload,
+  buildSyncContext,
   normalizeYear,
 };

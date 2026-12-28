@@ -15,17 +15,19 @@ const logger = require('../utils/logger');
 const { ADMIN_EMPLOYEE_IDS } = require('../config/adminConfig');
 const { buildFacultyDateFilter } = require('../utils/academicPeriodUtils');
 const { getDefaultCapacity, isTADesignation, invalidateDesignationCache } = require('../utils/designationUtils');
+const cache = require('../utils/cache');
 
 const router = express.Router();
 
 // GET /api/designations (accessible by all authenticated users to populate dropdowns)
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const docs = await Designation.find({ isEnabled: true }).sort({ order: 1 }).lean();
-    if (req.query.detailed === 'true') {
-      return sendSuccess(res, docs, 200);
-    }
-    sendSuccess(res, docs.map(d => d.name), 200);
+    const detailed = req.query.detailed === 'true';
+    const result = await cache.getOrSet(`designations:enabled:${detailed ? 'detailed' : 'names'}`, 300, async () => {
+      const docs = await Designation.find({ isEnabled: true }).sort({ order: 1 }).lean();
+      return detailed ? docs : docs.map(d => d.name);
+    });
+    sendSuccess(res, result, 200);
   } catch (err) {
     logger.error('Error listing designations', { error: err.message });
     next(err);
@@ -35,7 +37,9 @@ router.get('/', requireAuth, async (req, res, next) => {
 // GET /api/designations/admin (Admin only - raw objects)
 router.get('/admin', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const docs = await Designation.find().sort({ order: 1 }).lean();
+    const docs = await cache.getOrSet('designations:admin', 300, async () =>
+      Designation.find().sort({ order: 1 }).lean()
+    );
     sendSuccess(res, docs, 200);
   } catch (err) {
     logger.error('Error listing admin designations', { error: err.message });
@@ -69,6 +73,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
       isEnabled: isEnabled !== false
     });
     invalidateDesignationCache();
+    await cache.delPrefix('designations:');
     sendSuccess(res, doc, 201);
   } catch (err) {
     if (err.code === 11000) {
@@ -158,6 +163,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     await session.commitTransaction();
     session.endSession();
     invalidateDesignationCache();
+    await cache.delPrefix('designations:');
     sendSuccess(res, existing, 200);
   } catch (err) {
     await session.abortTransaction();
@@ -185,6 +191,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       desig.isEnabled = false;
       await desig.save();
       invalidateDesignationCache();
+      await cache.delPrefix('designations:');
       return sendSuccess(res, {
         message: `Designation "${desig.name}" is assigned to ${activeFacultyCount} active faculty member(s) and was disabled instead of deleted to protect data integrity.`,
         deactivated: true
@@ -193,6 +200,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
 
     await Designation.findByIdAndDelete(req.params.id);
     invalidateDesignationCache();
+    await cache.delPrefix('designations:');
     sendSuccess(res, { message: 'Designation deleted', deactivated: false }, 200);
   } catch (err) {
     logger.error('Error deleting designation', { error: err.message });

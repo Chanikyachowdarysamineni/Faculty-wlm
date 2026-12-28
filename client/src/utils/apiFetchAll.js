@@ -37,15 +37,23 @@ const toQueryString = (params = {}) => {
   return q.toString();
 };
 
+const getCsrfCookieToken = () => {
+  if (typeof document === 'undefined') return '';
+  const match = document.cookie.match(/(?:^|;\s*)fwms_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+};
+
 export const authJsonHeaders = () => {
   const token = localStorage.getItem('wlm_token');
   // Ensure we always have a valid Bearer token
   if (!token || token.trim() === '') {
     console.warn('[Auth] No valid token found in localStorage');
   }
+  const csrf = getCsrfCookieToken();
   return {
     Authorization: `Bearer ${token || ''}`,
     'Content-Type': 'application/json',
+    ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
   };
 };
 

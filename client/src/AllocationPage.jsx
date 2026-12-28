@@ -7,15 +7,16 @@
  *  - Workload Page is the source of truth for assigned faculty & capacity
  */
 
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import API from './config';
 import './AllocationPage.css';
 import { useToast } from './Toast';
 import { exportAsCSV, exportAsExcel, exportAsPDF } from './utils/exportUtils';
-import CourseMainFacultyExportModal from './components/CourseMainFacultyExportModal';
 import { fetchAllPages, fetchJsonWithRetry, authJsonHeaders } from './utils/apiFetchAll';
+
+const CourseMainFacultyExportModal = lazy(() => import('./components/CourseMainFacultyExportModal'));
 import { useSharedData } from './DataContext';
 import wsClient from './utils/WebSocketClient';
 import {
@@ -941,60 +942,75 @@ const AllocationPage = ({ isAdmin = true }) => {
     }
   }, [mainFacultyMap, taWorkloadMap, courseList, queueAutoPersist, workloads]);
 
-  // -- Save all --------------------------------------------------------------
+  // -- Save all (batched via /bulk-save) ------------------------------------
   const saveAll = async () => {
     setSaving(true);
-    const combos = new Set();
+    const items = [];
     yearCourses.forEach(course => {
+      const cid = Number(course.courseId || course.id);
       sections.forEach(sec => {
         const hasData = ['L', 'T', 'P'].some(type =>
           Array.from({ length: typeRowCount(course, type) }, (_, i) =>
-            allocMap[`${course.courseId || course.id}__${sec}__${type}__${i}`]
+            allocMap[`${cid}__${sec}__${type}__${i}`]
           ).some(Boolean)
         );
-        if (hasData) combos.add(`${course.courseId || course.id}__${sec}`);
+        if (!hasData) return;
+
+        const collectSlots = (type) =>
+          Array.from({ length: typeRowCount(course, type) }, (_, i) =>
+            toSlot(allocMap[`${cid}__${sec}__${type}__${i}`] || '', cid, sec, type, i)
+          );
+
+        const lectureSlots = collectSlots('L');
+        items.push({
+          courseId: cid,
+          subjectCode: course.subjectCode,
+          subjectName: course.subjectName,
+          shortName: course.shortName,
+          program: course.program,
+          year: yearKey,
+          section: sec,
+          fixedL: course.L,
+          fixedT: course.T,
+          fixedP: course.P,
+          C: course.C,
+          lectureSlots,
+          lectureSlot: lectureSlots[0] || { empId: '', empName: '', designation: '', hours: 0 },
+          tutorialSlots: collectSlots('T'),
+          practicalSlots: collectSlots('P'),
+        });
       });
     });
 
+    if (items.length === 0) {
+      setSaving(false);
+      showToast.info('No allocated cells to save.');
+      return;
+    }
+
     const errors = [];
-    for (const combo of combos) {
-      const [courseIdStr, section] = combo.split('__');
-      const course = yearCourses.find(c => String(c.id || c.courseId) === String(courseIdStr));
-      if (!course) continue;
-      const courseId = Number(course.courseId || course.id);
-
-      const collectSlots = (type) =>
-        Array.from({ length: typeRowCount(course, type) }, (_, i) =>
-          toSlot(allocMap[`${courseId}__${section}__${type}__${i}`] || '', courseId, section, type, i)
-        );
-
-      const lectureSlots   = collectSlots('L');
-      const tutorialSlots  = collectSlots('T');
-      const practicalSlots = collectSlots('P');
-
+    const BATCH_SIZE = 50;
+    const saveBatchId = `alloc_bulk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    for (let i = 0; i < items.length; i += BATCH_SIZE) {
+      const chunk = items.slice(i, i + BATCH_SIZE);
       try {
-        const res  = await fetch(`${API}/deva/allocations`, {
-          method:  'POST',
-          headers: authHeader(),
-          body:    JSON.stringify({
-            courseId,
-            subjectCode: course.subjectCode,
-            subjectName: course.subjectName,
-            shortName:   course.shortName,
-            program:     course.program,
-            year:        yearKey,
-            section,
-            fixedL: course.L,
-            fixedT: course.T,
-            fixedP: course.P,
-            C:      course.C,
-            lectureSlots,
-            lectureSlot:    lectureSlots[0] || { empId: '', empName: '', designation: '', hours: 0 },
-            tutorialSlots,
-            practicalSlots})});
+        const res = await fetch(`${API}/deva/allocations/bulk-save`, {
+          method: 'POST',
+          headers: {
+            ...authHeader(),
+            'Idempotency-Key': `${saveBatchId}_${i}`,
+          },
+          body: JSON.stringify({
+            academicYear: selectedAcademicYear,
+            semester: selectedSemester,
+            items: chunk,
+          }),
+        });
         const data = await res.json();
         if (!res.ok || !data?.success) {
-          errors.push(data?.message || 'Unknown error');
+          errors.push(data?.message || 'Batch save error');
+        } else if (Array.isArray(data?.data?.errors) && data.data.errors.length > 0) {
+          errors.push(...data.data.errors);
         }
       } catch (e) {
         errors.push(e.message);
@@ -1336,13 +1352,17 @@ const AllocationPage = ({ isAdmin = true }) => {
       {workloadsLoading && <div className="ap-saving-indicator">Syncing workloads...</div>}
 
       {/* ── Course-wise Main Faculty Export Modal ── */}
-      <CourseMainFacultyExportModal
-        isOpen={showMainFacultyExportModal}
-        onClose={() => setShowMainFacultyExportModal(false)}
-        initialAcademicYear={selectedAcademicYear}
-        initialSemester={selectedSemester}
-        initialProgram={activeProgram || 'All'}
-      />
+      {showMainFacultyExportModal && (
+        <Suspense fallback={null}>
+          <CourseMainFacultyExportModal
+            isOpen={showMainFacultyExportModal}
+            onClose={() => setShowMainFacultyExportModal(false)}
+            initialAcademicYear={selectedAcademicYear}
+            initialSemester={selectedSemester}
+            initialProgram={activeProgram || 'All'}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

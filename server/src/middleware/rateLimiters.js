@@ -129,8 +129,11 @@ class RedisStore {
  * Initialize Redis connection if configured
  * Safe to call multiple times (only connects once)
  */
+const getRedisClient = () => redisClient;
+const isRedisReady = () => Boolean(useRedis && redisClient && redisClient.isOpen);
+
 const initializeRedis = async () => {
-  if (useRedis || !process.env.REDIS_URL) {
+  if ((useRedis && redisClient?.isOpen) || !process.env.REDIS_URL) {
     return;
   }
 
@@ -387,6 +390,8 @@ const exportLimiter = createLimiter({
 
 module.exports = {
   initializeRedis,
+  getRedisClient,
+  isRedisReady,
   loginLimiter,
   passwordResetLimiter,
   otpLimiter,

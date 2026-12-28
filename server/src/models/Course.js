@@ -52,4 +52,6 @@ courseSchema.pre('findOneAndUpdate', async function(next) {
   next();
 });
 
+courseSchema.index({ academicYear: 1, semester: 1, isDeleted: 1, program: 1, year: 1, courseId: 1 }, { name: 'idx_course_period_prog_yr' });
+
 module.exports = mongoose.model('Course', courseSchema);

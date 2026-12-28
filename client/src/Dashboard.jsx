@@ -1,22 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import MobileBottomNav from './components/MobileBottomNav';
-import FacultyPage from './FacultyPage';
-import CoursesPage from './CoursesPage';
-import SectionManagementPage from './SectionManagementPage';
-import WorkloadPage from './WorkloadPage';
-import AllocationPage from './AllocationPage';
-import FacultyFormPage from './FacultyFormPage';
-import MySubmissionsPage from './MySubmissionsPage';
-import MyWorkloadPage from './MyWorkloadPage';
-import ProfilePage from './ProfilePage';
-import AcademicYearManagementPage from './AcademicYearManagementPage';
-import AdminManagement from './components/AdminManagement';
-import DesignationManagementModal from './components/DesignationManagementModal';
-
-import OverloadedFacultyModal from './OverloadedFacultyModal';
+import LoadingIndicator from './LoadingIndicator';
 import API from './config';
 import { fetchAllPages, fetchJsonWithRetry } from './utils/apiFetchAll';
 import { fetchSectionsConfig } from './utils/sectionsApi';
@@ -27,6 +14,20 @@ import { useMobileExperience } from './utils/mobileApp';
 import MobileAppTopBar from './components/MobileAppTopBar';
 import { InkoraAdminOverview, InkoraFacultyOverview } from './components/InkoraOverview';
 import './Dashboard.css';
+
+const FacultyPage = lazy(() => import('./FacultyPage'));
+const CoursesPage = lazy(() => import('./CoursesPage'));
+const SectionManagementPage = lazy(() => import('./SectionManagementPage'));
+const WorkloadPage = lazy(() => import('./WorkloadPage'));
+const AllocationPage = lazy(() => import('./AllocationPage'));
+const FacultyFormPage = lazy(() => import('./FacultyFormPage'));
+const MySubmissionsPage = lazy(() => import('./MySubmissionsPage'));
+const MyWorkloadPage = lazy(() => import('./MyWorkloadPage'));
+const ProfilePage = lazy(() => import('./ProfilePage'));
+const AcademicYearManagementPage = lazy(() => import('./AcademicYearManagementPage'));
+const AdminManagement = lazy(() => import('./components/AdminManagement'));
+const DesignationManagementModal = lazy(() => import('./components/DesignationManagementModal'));
+const OverloadedFacultyModal = lazy(() => import('./OverloadedFacultyModal'));
 
 const DESIGNATION_COLOR_PALETTE = [
   { color: '#4f46e5', bg: '#eef2ff' }, // Indigo
@@ -1590,7 +1591,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
 
         {/* Page content */}
         <div className={`dash-page${sidebarOpen ? ' drawer-open' : ''}`}>
-
+          <Suspense fallback={<LoadingIndicator message="Loading page..." />}>
           {activeNav === 'faculty' ? <FacultyPage isAdmin={isAdmin} /> :
             activeNav === 'courses' ? <CoursesPage isAdmin={isAdmin} /> :
               activeNav === 'sections' ? <SectionManagementPage /> :
@@ -2236,7 +2237,9 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                               {/* ── Features Section (Overloaded Faculty removed) ── */}
 
                               {/* Overloaded Faculty Modal */}
-                              {isAdmin && <OverloadedFacultyModal isOpen={showOverloadedModal} onClose={() => setShowOverloadedModal(false)} selectedSemester={selectedSemester} selectedAcademicYear={selectedAcademicYear} />}
+                              {isAdmin && showOverloadedModal && (
+                                <OverloadedFacultyModal isOpen={showOverloadedModal} onClose={() => setShowOverloadedModal(false)} selectedSemester={selectedSemester} selectedAcademicYear={selectedAcademicYear} />
+                              )}
 
                               {!isAdmin && (
                                 <>
@@ -2320,6 +2323,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                 );
                               })()}
                             </main>}
+          </Suspense>
         </div>{/* end dash-page */}
       </div>{/* end dash-layout */}
       {/* -- Section management modal -- */}

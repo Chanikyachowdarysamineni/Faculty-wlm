@@ -3,6 +3,8 @@ import API from './config';
 import { useSharedData } from './DataContext';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import { useMobileExperience } from './utils/mobileApp';
+import { downloadBlob } from './utils/exportUtils';
+import { useToast } from './Toast';
 import './AcademicYearManagementPage.css'; // Optional styling
 
 const AcademicYearManagementPage = () => {
@@ -19,6 +21,8 @@ const AcademicYearManagementPage = () => {
   
   const { academicYears, setAcademicYears } = useSharedData();
   const { fetchAcademicYears } = useAcademicPeriod();
+  const { showToast } = useToast();
+  const [actionBusy, setActionBusy] = useState(false);
 
   const formatDateSafe = (val) => {
     if (!val) return '—';
@@ -150,6 +154,102 @@ const AcademicYearManagementPage = () => {
       alert('An error occurred');
     }
   };
+
+  const handleToggleYearArchive = async (year) => {
+    const nextStatus = year.status === 'ARCHIVED' ? 'ACTIVE' : 'ARCHIVED';
+    const verb = nextStatus === 'ARCHIVED' ? 'Archive' : 'Restore';
+    if (!window.confirm(`${verb} academic year ${year.name}? ${nextStatus === 'ARCHIVED' ? 'Archived years become read-only.' : ''}`)) return;
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem('wlm_token');
+      const res = await fetch(`${API}/deva/academic-years/${year._id}/status`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast.success(`Academic year ${year.name} is now ${nextStatus}.`);
+        fetchYears();
+      } else {
+        showToast.error(json?.message || `Failed to ${verb.toLowerCase()} year.`);
+      }
+    } catch {
+      showToast.error('Network error updating academic year status.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleToggleSemesterLock = async (year, sem) => {
+    const nextStatus = sem.status === 'CLOSED' ? 'ACTIVE' : 'CLOSED';
+    const label = nextStatus === 'CLOSED' ? 'Lock' : 'Unlock';
+    if (!window.confirm(`${label} ${year.name} ${sem.semesterType} semester? ${nextStatus === 'CLOSED' ? 'Locked semesters cannot be modified until unlocked.' : ''}`)) return;
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem('wlm_token');
+      const res = await fetch(`${API}/deva/academic-years/${year._id}/semesters/${sem.semesterType}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast.success(`${year.name} ${sem.semesterType} semester is now ${nextStatus}.`);
+        fetchYears();
+      } else {
+        showToast.error(json?.message || `Failed to ${label.toLowerCase()} semester.`);
+      }
+    } catch {
+      showToast.error('Network error updating semester lock.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleCreateSnapshot = async (yearName, semesterType) => {
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem('wlm_token');
+      const res = await fetch(`${API}/deva/snapshots`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ academicYear: yearName, semester: semesterType }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        const s = json.data?.stats || {};
+        showToast.success(`Snapshot saved for ${yearName} ${semesterType} (${s.workloadCount ?? 0} workloads, ${s.allocationCount ?? 0} allocations).`);
+      } else {
+        showToast.error(json?.message || 'Failed to save snapshot.');
+      }
+    } catch {
+      showToast.error('Network error creating snapshot.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDownloadBackup = async (academicYear = 'All') => {
+    setActionBusy(true);
+    try {
+      const token = localStorage.getItem('wlm_token');
+      const params = new URLSearchParams();
+      if (academicYear && academicYear !== 'All') params.append('academicYear', academicYear);
+      const res = await fetch(`${API}/deva/snapshots/backup/download?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Failed to generate backup file.');
+      const blob = await res.blob();
+      const suffix = String(academicYear || 'all').replace(/[^a-zA-Z0-9_-]/g, '_');
+      await downloadBlob(blob, `fwms-backup-${suffix}.json`);
+      showToast.success('Backup JSON downloaded.');
+    } catch (err) {
+      showToast.error(err?.message || 'Backup export failed.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
   
   if (loading) return <div style={{ padding: '20px' }}>Loading...</div>;
   if (error) return <div style={{ padding: '20px', color: 'red' }}>{error}</div>;
@@ -158,9 +258,14 @@ const AcademicYearManagementPage = () => {
     <div className="card" style={{ padding: 'clamp(14px, 2.5vw, 22px)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
         <h2 style={{ color: '#000000', margin: 0 }}>Academic Year Management</h2>
-        <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
-          {showAddForm ? 'Cancel' : '+ Add New Year'}
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-outline" disabled={actionBusy} onClick={() => handleDownloadBackup('All')}>
+            ⬇ Full Backup JSON
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
+            {showAddForm ? 'Cancel' : '+ Add New Year'}
+          </button>
+        </div>
       </div>
       
       {showAddForm && (
@@ -225,20 +330,38 @@ const AcademicYearManagementPage = () => {
                 </div>
               </div>
               {y.semesters?.length > 0 && (
-                <div className="nm-card-meta-row">
+                <div className="nm-card-meta-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
                   {y.semesters.map(s => (
-                    <span key={s._id} className="nm-badge nm-badge-slate">
-                      {s.semesterType}: Form {s.formEnabled ? 'ON' : 'OFF'} · Edit {s.editEnabled ? 'ON' : 'OFF'}
-                    </span>
+                    <div key={s._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                      <span className="nm-badge nm-badge-slate">
+                        {s.semesterType} [{s.status || 'NOT_STARTED'}]: Form {s.formEnabled ? 'ON' : 'OFF'} · Edit {s.editEnabled ? 'ON' : 'OFF'}
+                      </span>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <button type="button" className="nm-action-btn" disabled={actionBusy} onClick={() => handleToggleSemesterLock(y, s)}>
+                          {s.status === 'CLOSED' ? '🔓 Unlock' : '🔒 Lock'}
+                        </button>
+                        <button type="button" className="nm-action-btn" disabled={actionBusy} onClick={() => handleCreateSnapshot(y.name, s.semesterType)}>
+                          📸 Snapshot
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
               <div className="nm-card-actions">
-                {!y.isCurrent && (
-                  <button type="button" className="nm-action-btn nm-action-primary" onClick={() => handleSetCurrent(y._id)}>
+                {!y.isCurrent && y.status !== 'ARCHIVED' && (
+                  <button type="button" className="nm-action-btn nm-action-primary" disabled={actionBusy} onClick={() => handleSetCurrent(y._id)}>
                     Set Current
                   </button>
                 )}
+                {!y.isCurrent && (
+                  <button type="button" className="nm-action-btn" disabled={actionBusy} onClick={() => handleToggleYearArchive(y)}>
+                    {y.status === 'ARCHIVED' ? '♻ Restore' : '📦 Archive'}
+                  </button>
+                )}
+                <button type="button" className="nm-action-btn" disabled={actionBusy} onClick={() => handleDownloadBackup(y.name)}>
+                  ⬇ Backup
+                </button>
                 <button type="button" className="nm-action-btn nm-action-edit" onClick={() => handleEdit(y)}>✎ Edit</button>
                 {!y.isCurrent && (
                   <button type="button" className="nm-action-btn nm-action-delete" onClick={() => handleDelete(y._id)}>✕ Delete</button>
@@ -289,21 +412,37 @@ const AcademicYearManagementPage = () => {
                 <td>
                   <div style={{ display: 'flex', gap: '4px', flexDirection: 'column' }}>
                     {y.semesters?.map(s => (
-                      <span key={s._id} style={{ fontSize: '12px', background: '#f1f5f9', color: '#000000', padding: '2px 6px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
-                        {s.semesterType} (Form: {s.formEnabled ? 'ON' : 'OFF'}, Edit: {s.editEnabled ? 'ON' : 'OFF'})
-                      </span>
+                      <div key={s._id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', fontSize: '12px', background: '#f1f5f9', color: '#000000', padding: '4px 6px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                        <span>{s.semesterType} [{s.status || 'NOT_STARTED'}] (Form: {s.formEnabled ? 'ON' : 'OFF'}, Edit: {s.editEnabled ? 'ON' : 'OFF'})</span>
+                        <span style={{ display: 'inline-flex', gap: '4px' }}>
+                          <button type="button" className="btn btn-sm btn-outline" disabled={actionBusy} style={{ padding: '2px 6px', fontSize: '11px' }} onClick={() => handleToggleSemesterLock(y, s)}>
+                            {s.status === 'CLOSED' ? 'Unlock' : 'Lock'}
+                          </button>
+                          <button type="button" className="btn btn-sm btn-outline" disabled={actionBusy} style={{ padding: '2px 6px', fontSize: '11px' }} onClick={() => handleCreateSnapshot(y.name, s.semesterType)}>
+                            Snapshot
+                          </button>
+                        </span>
+                      </div>
                     ))}
                   </div>
                 </td>
-                <td style={{ color: '#475569' }}>{new Date(y.startDate).toLocaleDateString()}</td>
-                <td style={{ color: '#475569' }}>{new Date(y.endDate).toLocaleDateString()}</td>
+                <td style={{ color: '#475569' }}>{formatDateSafe(y.startDate)}</td>
+                <td style={{ color: '#475569' }}>{formatDateSafe(y.endDate)}</td>
                 <td>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    {!y.isCurrent && (
-                      <button className="btn btn-sm btn-outline" onClick={() => handleSetCurrent(y._id)}>
+                    {!y.isCurrent && y.status !== 'ARCHIVED' && (
+                      <button className="btn btn-sm btn-outline" disabled={actionBusy} onClick={() => handleSetCurrent(y._id)}>
                         Set Current
                       </button>
                     )}
+                    {!y.isCurrent && (
+                      <button className="btn btn-sm btn-outline" disabled={actionBusy} onClick={() => handleToggleYearArchive(y)}>
+                        {y.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                      </button>
+                    )}
+                    <button className="btn btn-sm btn-outline" disabled={actionBusy} onClick={() => handleDownloadBackup(y.name)}>
+                      Backup
+                    </button>
                     <button className="btn btn-sm" style={{ background: '#3b82f6', color: '#fff', padding: '4px 8px' }} onClick={() => handleEdit(y)}>Edit</button>
                     {!y.isCurrent && (
                       <button className="btn btn-sm" style={{ background: '#ef4444', color: '#fff', padding: '4px 8px' }} onClick={() => handleDelete(y._id)}>Delete</button>

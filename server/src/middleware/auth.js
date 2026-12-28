@@ -1,20 +1,44 @@
 /**
- * middleware/auth.js — JWT authentication & role guards
+ * middleware/auth.js — JWT authentication, cookie session support, CSRF & RBAC guards
  */
 
 'use strict';
 
+const crypto = require('crypto');
 const { verifyToken } = require('../utils/jwt');
 const User = require('../models/User');
 const TokenBlacklist = require('../models/TokenBlacklist');
+const { parseCookies } = require('../utils/securityUtils');
+const { recordAudit } = require('../utils/auditLogger');
+
+const AUTH_COOKIE_NAME = 'fwms_auth';
+const CSRF_COOKIE_NAME = 'fwms_csrf';
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * Require a valid Bearer token.
- * Attaches `req.user = { id, role, name? }` on success.
+ * Extract JWT from Authorization Bearer header first, with HttpOnly cookie fallback.
+ */
+const extractTokenFromRequest = (req) => {
+  const header = req.headers?.authorization || '';
+  if (header.startsWith('Bearer ')) {
+    const bearer = header.slice(7).trim();
+    if (bearer && bearer !== 'null' && bearer !== 'undefined') {
+      return { token: bearer, source: 'bearer' };
+    }
+  }
+  const cookies = parseCookies(req.headers?.cookie || '');
+  if (cookies[AUTH_COOKIE_NAME]) {
+    return { token: cookies[AUTH_COOKIE_NAME], source: 'cookie' };
+  }
+  return { token: null, source: null };
+};
+
+/**
+ * Require a valid Bearer or HttpOnly cookie JWT.
+ * Attaches `req.user` and `req.token` on success.
  */
 const requireAuth = async (req, res, next) => {
-  const header = req.headers.authorization || '';
-  const token  = header.startsWith('Bearer ') ? header.slice(7) : null;
+  const { token, source } = extractTokenFromRequest(req);
 
   if (!token) {
     return res.status(401).json({ success: false, message: 'Authentication token required.' });
@@ -22,10 +46,11 @@ const requireAuth = async (req, res, next) => {
 
   try {
     req.user = verifyToken(token);
-    req.token = token; // Store token for session validation
+    req.token = token;
+    req.authSource = source;
 
-    // Check if the token is blacklisted
-    const blacklisted = await TokenBlacklist.findOne({ token });
+    // Check if the token is blacklisted (revoked via logout / security change)
+    const blacklisted = await TokenBlacklist.findOne({ token }).lean();
     if (blacklisted) {
       return res.status(401).json({ success: false, message: 'Session expired (logged out).' });
     }
@@ -38,7 +63,7 @@ const requireAuth = async (req, res, next) => {
     if (!user) {
       return res.status(401).json({ success: false, message: 'User not found.' });
     }
-    
+
     if (user.isDeleted || facultyDoc?.isDeleted) {
       return res.status(403).json({ success: false, message: 'Account deactivated.' });
     }
@@ -51,9 +76,10 @@ const requireAuth = async (req, res, next) => {
         return res.status(403).json({ success: false, message: 'Account deactivated: relieving date has passed.' });
       }
     }
+
     const tokenVer = req.user.tokenVersion || 0;
     if (tokenVer < (user.tokenVersion || 0)) {
-      return res.status(401).json({ success: false, message: 'Session expired due to password change.' });
+      return res.status(401).json({ success: false, message: 'Session expired due to security update.' });
     }
 
     // Dynamic role & admin access synchronization from DB and bootstrap config
@@ -69,8 +95,42 @@ const requireAuth = async (req, res, next) => {
 };
 
 /**
- * Validate that the user exists (optional check for multi-session support).
- * Kept for backward compatibility, but TokenBlacklist is now checked in requireAuth.
+ * Defense-in-depth CSRF + Origin guard for state-changing requests:
+ * - Blocks mutating requests carrying a rogue cross-site Origin header.
+ * - When authenticated purely via cookie (no Bearer token), requires double-submit X-CSRF-Token.
+ */
+const createCsrfAndOriginGuard = (allowedOrigins = [], isPrivateLanOrigin = () => false) => (req, res, next) => {
+  if (!MUTATING_METHODS.has(req.method)) return next();
+
+  const origin = req.headers?.origin;
+  if (origin) {
+    const isAllowed =
+      allowedOrigins.includes(origin) ||
+      isPrivateLanOrigin(origin);
+    if (!isAllowed) {
+      return res.status(403).json({ success: false, message: 'Cross-origin request rejected.' });
+    }
+  }
+
+  const hasBearer = String(req.headers?.authorization || '').startsWith('Bearer ');
+  if (!hasBearer) {
+    const cookies = parseCookies(req.headers?.cookie || '');
+    if (cookies[AUTH_COOKIE_NAME]) {
+      const csrfCookie = String(cookies[CSRF_COOKIE_NAME] || '');
+      const csrfHeader = String(req.headers?.['x-csrf-token'] || '');
+      const bufA = Buffer.from(csrfCookie, 'utf8');
+      const bufB = Buffer.from(csrfHeader, 'utf8');
+      if (!csrfCookie || bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+        return res.status(403).json({ success: false, message: 'Invalid or missing CSRF token.' });
+      }
+    }
+  }
+
+  next();
+};
+
+/**
+ * Validate that the user exists.
  */
 const validateActiveSession = async (req, res, next) => {
   try {
@@ -78,7 +138,7 @@ const validateActiveSession = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'User not authenticated.' });
     }
 
-    const user = await User.findOne({ empId: req.user.id });
+    const user = await User.findOne({ empId: req.user.id }).select('empId').lean();
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
@@ -92,7 +152,6 @@ const validateActiveSession = async (req, res, next) => {
 /**
  * Require the authenticated user to have the 'admin' role OR canAccessAdmin flag.
  * Must be used after requireAuth.
- * Accepts both 'admin' (JWT payload) and 'Admin' (legacy DB value) case variants.
  */
 const requireAdmin = (req, res, next) => {
   const { role, canAccessAdmin } = req.user || {};
@@ -100,20 +159,42 @@ const requireAdmin = (req, res, next) => {
   if (normalizedRole === 'admin' || canAccessAdmin === true) {
     return next();
   }
+  recordAudit({
+    req,
+    action: 'ACCESS_DENIED_ADMIN',
+    resourceType: 'Authorization',
+    resourceId: req.originalUrl || req.path,
+    summary: `Non-admin ${req.user?.id || 'unknown'} blocked from admin endpoint`,
+  });
   return res.status(403).json({ success: false, message: 'Admin access required.' });
 };
 
 /**
- * Require the authenticated user to be either an admin (or canAccessAdmin) OR the same faculty
- * member referenced by `req.params.empId`.
+ * Require the authenticated user to be either an admin OR the same faculty member referenced by `req.params.empId`.
  */
 const requireSelfOrAdmin = (req, res, next) => {
   const { role, id, canAccessAdmin } = req.user || {};
   const normalizedRole = String(role || '').toLowerCase();
-  if (normalizedRole === 'admin' || canAccessAdmin === true || id === req.params.empId) {
+  if (normalizedRole === 'admin' || canAccessAdmin === true || String(id || '').trim() === String(req.params.empId || '').trim()) {
     return next();
   }
+  recordAudit({
+    req,
+    action: 'ACCESS_DENIED_IDOR',
+    resourceType: 'Authorization',
+    resourceId: String(req.params.empId || req.originalUrl || ''),
+    summary: `IDOR blocked: ${id || 'unknown'} attempted access to ${req.params.empId}`,
+  });
   return res.status(403).json({ success: false, message: 'Access denied.' });
 };
 
-module.exports = { requireAuth, validateActiveSession, requireAdmin, requireSelfOrAdmin };
+module.exports = {
+  AUTH_COOKIE_NAME,
+  CSRF_COOKIE_NAME,
+  extractTokenFromRequest,
+  createCsrfAndOriginGuard,
+  requireAuth,
+  validateActiveSession,
+  requireAdmin,
+  requireSelfOrAdmin,
+};

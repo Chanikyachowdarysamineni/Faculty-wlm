@@ -37,6 +37,9 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
   const [editForm, setEditForm] = useState({ mobile: '', email: '' });
   const [editSaving, setEditSaving] = useState(false);
   const [editMsg, setEditMsg] = useState({ text: '', ok: false });
+  const [emailChangeStep, setEmailChangeStep] = useState('idle'); // 'idle' | 'otp_sent'
+  const [emailReauthPassword, setEmailReauthPassword] = useState('');
+  const [emailVerifyOtp, setEmailVerifyOtp] = useState('');
 
   // ── Change Password State ──
   const [currentPassword, setCurrentPassword] = useState('');
@@ -258,6 +261,9 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
         email: profile.email === 'N/A' ? '' : (profile.email || ''),
       });
       setEditMsg({ text: '', ok: false });
+      setEmailChangeStep('idle');
+      setEmailReauthPassword('');
+      setEmailVerifyOtp('');
       setEditMode(true);
     }
   }, [profile]);
@@ -267,22 +273,80 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
     setEditMode(false);
     setEditForm({ mobile: '', email: '' });
     setEditMsg({ text: '', ok: false });
+    setEmailChangeStep('idle');
+    setEmailReauthPassword('');
+    setEmailVerifyOtp('');
   };
 
-  // Save profile changes
+  // Save profile changes (email changes for non-admins use password re-auth + OTP verification)
   const saveProfileChanges = async () => {
     if (!profile) return;
-    
+
+    const isAdminUser = user?.role === 'admin' || user?.role === 'Admin' || user?.canAccessAdmin === true;
+    const origEmail = (profile.email === 'N/A' ? '' : (profile.email || '')).trim().toLowerCase();
+    const nextEmail = String(editForm.email || '').trim().toLowerCase();
+    const emailChanged = nextEmail !== origEmail;
+    const origMobile = (profile.mobile === 'N/A' ? '' : (profile.mobile || '')).trim();
+    const nextMobile = String(editForm.mobile || '').trim();
+    const mobileChanged = nextMobile !== origMobile;
+
     setEditSaving(true);
     setEditMsg({ text: '', ok: false });
 
     try {
-      const payload = {
-        mobile: String(editForm.mobile).trim(),
-        email: String(editForm.email).trim(),
-      };
+      // 1. Confirm pending email OTP if step 2 is active
+      if (!isAdminUser && emailChanged && emailChangeStep === 'otp_sent') {
+        const otpRes = await fetch(`${API}/deva/auth/confirm-email-change`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ newEmail: nextEmail, otp: emailVerifyOtp.trim() }),
+        });
+        const otpData = await otpRes.json();
+        if (!otpRes.ok || !otpData?.success) {
+          setEditMsg({ text: otpData?.message || 'Invalid verification OTP.', ok: false });
+          return;
+        }
+        if (otpData.data?.token) localStorage.setItem('wlm_token', otpData.data.token);
+        if (otpData.data?.user) localStorage.setItem('wlm_user', JSON.stringify(otpData.data.user));
+        if (mobileChanged) {
+          await fetch(`${API}/deva/faculty/${userId}`, {
+            method: 'PUT',
+            headers: authHeaders(),
+            body: JSON.stringify({ mobile: nextMobile }),
+          });
+        }
+        const refetchSuccess = await refetchFacultyProfile();
+        setEditMsg({
+          text: refetchSuccess ? 'Email verified and profile updated!' : 'Email updated. Please refresh if needed.',
+          ok: true,
+        });
+        setTimeout(() => closeEditMode(), 1500);
+        return;
+      }
 
+      // 2. Request OTP when non-admin alters email address
+      if (!isAdminUser && emailChanged) {
+        if (!emailReauthPassword) {
+          setEditMsg({ text: 'Enter your current password to verify your email change.', ok: false });
+          return;
+        }
+        const reqRes = await fetch(`${API}/deva/auth/request-email-change`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ currentPassword: emailReauthPassword, newEmail: nextEmail }),
+        });
+        const reqData = await reqRes.json();
+        if (!reqRes.ok || !reqData?.success) {
+          setEditMsg({ text: reqData?.message || 'Could not send email verification code.', ok: false });
+          return;
+        }
+        setEmailChangeStep('otp_sent');
+        setEditMsg({ text: reqData?.message || 'Verification OTP sent to your new email.', ok: true });
+        return;
+      }
 
+      const payload = { mobile: nextMobile };
+      if (isAdminUser) payload.email = String(editForm.email).trim();
 
       const response = await fetch(`${API}/deva/faculty/${userId}`, {
         method: 'PUT',
@@ -292,23 +356,15 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
 
       const data = await response.json();
 
-
-
       if (!response.ok || !data?.success) {
         let errorMsg = data?.message || 'Failed to update profile';
-        
-        // Extract detailed error messages if validation errors exist
         if (data?.errors && Array.isArray(data.errors)) {
           const errorDetails = data.errors.map(e => `${e.field}: ${e.message}`).join('; ');
           errorMsg = `Validation error: ${errorDetails}`;
         }
-        
-        console.error('Profile update failed:', errorMsg);
         setEditMsg({ text: errorMsg, ok: false });
         return;
       }
-
-      // Refetch faculty profile to get fresh data from backend
 
       const refetchSuccess = await refetchFacultyProfile();
       
@@ -1037,15 +1093,47 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                     type="email"
                     className="pp-input"
                     value={editForm.email}
-                    onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
+                    onChange={e => {
+                      setEditForm(f => ({ ...f, email: e.target.value }));
+                      setEmailChangeStep('idle');
+                    }}
                     placeholder="Enter your email address"
-                    pattern=".*\.com$"
-                    title="Email must end with .com"
                   />
-                  <span style={{ fontSize: '12px', color: '#666', marginTop: '4px', display: 'block' }}>
-                    Must end with .com
+                  <span style={{ fontSize: '12px', color: '#64748b', marginTop: '4px', display: 'block' }}>
+                    Changing your email requires password verification and a 6-digit OTP sent to the new address.
                   </span>
                 </div>
+
+                {!(user?.role === 'admin' || user?.role === 'Admin' || user?.canAccessAdmin === true) &&
+                  String(editForm.email || '').trim().toLowerCase() !== String((profile.email === 'N/A' ? '' : profile.email) || '').trim().toLowerCase() && (
+                  <>
+                    <div className="pp-form-group">
+                      <label className="pp-dc-label">Current Password (Required to Change Email)</label>
+                      <input
+                        type="password"
+                        className="pp-input"
+                        value={emailReauthPassword}
+                        onChange={e => setEmailReauthPassword(e.target.value)}
+                        placeholder="Enter your current account password"
+                        autoComplete="current-password"
+                      />
+                    </div>
+                    {emailChangeStep === 'otp_sent' && (
+                      <div className="pp-form-group">
+                        <label className="pp-dc-label">6-Digit Email Verification OTP</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          className="pp-input"
+                          value={emailVerifyOtp}
+                          onChange={e => setEmailVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="Enter 6-digit OTP sent to new email"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
@@ -1062,7 +1150,14 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
                 onClick={saveProfileChanges}
                 disabled={editSaving}
               >
-                {editSaving ? 'Saving…' : 'Save Changes'}
+                {editSaving
+                  ? 'Processing…'
+                  : (emailChangeStep === 'otp_sent'
+                      ? 'Verify OTP & Save'
+                      : (!(user?.role === 'admin' || user?.role === 'Admin' || user?.canAccessAdmin === true) &&
+                          String(editForm.email || '').trim().toLowerCase() !== String((profile.email === 'N/A' ? '' : profile.email) || '').trim().toLowerCase()
+                          ? 'Send Verification OTP'
+                          : 'Save Changes'))}
               </button>
             </div>
           </div>

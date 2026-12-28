@@ -106,7 +106,7 @@ const requireAcademicPeriod = async (req, res, next) => {
       return { academicYear: yearNameStr, semester: semStr };
     };
 
-    // Prevent write operations on closed/archived periods
+    // Prevent write operations on closed/archived periods (and protect non-admin writes on inactive years)
     const isWriteMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
     if (isWriteMethod) {
       if (academicYear.status === 'ARCHIVED') {
@@ -119,6 +119,16 @@ const requireAcademicPeriod = async (req, res, next) => {
         return res.status(403).json({
           success: false,
           message: 'This semester is closed and is read-only.'
+        });
+      }
+      const isAdminCaller = req.user && (
+        String(req.user.role || '').toLowerCase() === 'admin' ||
+        req.user.canAccessAdmin === true
+      );
+      if (req.user && !isAdminCaller && academicYear.status && academicYear.status !== 'ACTIVE') {
+        return res.status(403).json({
+          success: false,
+          message: 'Only active academic periods allow faculty changes.'
         });
       }
     }

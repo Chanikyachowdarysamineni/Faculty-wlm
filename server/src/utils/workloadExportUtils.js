@@ -19,6 +19,7 @@ const Course = require('../models/Course');
 const { normalizeYear } = require('./courseUtils');
 const { isTADesignation } = require('./designationUtils');
 const { generateCSV } = require('./exportUtils');
+const { sanitizeSpreadsheetCell } = require('./securityUtils');
 
 const ROMAN_ORDER = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, '1': 1, '2': 2, '3': 3, '4': 4 };
 
@@ -258,14 +259,14 @@ const exportCourseMainFacultyToExcel = async (rows = [], options = {}) => {
     };
   });
 
-  // Data rows formatting
+  // Data rows formatting with formula-injection neutralization
   rows.forEach((item, index) => {
     const row = worksheet.addRow({
-      courseCode: item.courseCode || '',
-      courseName: item.courseName || '',
-      mainFacultyAssigned: item.mainFacultyAssigned || '',
-      year: item.year || '',
-      section: item.section || ''
+      courseCode: sanitizeSpreadsheetCell(item.courseCode || ''),
+      courseName: sanitizeSpreadsheetCell(item.courseName || ''),
+      mainFacultyAssigned: sanitizeSpreadsheetCell(item.mainFacultyAssigned || ''),
+      year: sanitizeSpreadsheetCell(item.year || ''),
+      section: sanitizeSpreadsheetCell(item.section || '')
     });
 
     row.height = 22;

@@ -7,6 +7,8 @@ const otpTokenSchema = new mongoose.Schema(
   {
     empId:          { type: String, required: true, trim: true },
     otpHash:        { type: String, required: true },          // Keyed HMAC-SHA-256 of the 6-digit OTP
+    purpose:        { type: String, enum: ['login', 'email_change'], default: 'login' },
+    targetEmail:    { type: String, default: null, trim: true, lowercase: true },
     expiresAt:      { type: Date, required: true },
     usedAt:         { type: Date, default: null },
     attempts:       { type: Number, default: 0 },              // wrong-guess counter (max 5)
@@ -29,23 +31,35 @@ otpTokenSchema.statics.hashOtp = (raw) =>
     .digest('hex');
 
 /** Check if a recent active OTP was generated within cooldown window */
-otpTokenSchema.statics.getRecentActiveOtp = async function (empId, cooldownSeconds = 60) {
+otpTokenSchema.statics.getRecentActiveOtp = async function (empId, cooldownSeconds = 60, purpose = 'login') {
   const cutoff = new Date(Date.now() - cooldownSeconds * 1000);
-  return this.findOne({
+  const query = {
     empId,
     usedAt: null,
     deliveryStatus: { $ne: 'failed' },
     createdAt: { $gt: cutoff },
-  }).sort({ createdAt: -1 });
+  };
+  if (purpose === 'email_change') {
+    query.purpose = 'email_change';
+  } else {
+    query.purpose = { $in: ['login', null] };
+  }
+  return this.findOne(query).sort({ createdAt: -1 });
 };
 
 /** Generate a 6-digit OTP, persist it, and return raw OTP + docId */
-otpTokenSchema.statics.createOtp = async function (empId, ttlMinutes = 10) {
-  // Invalidate any existing active OTPs for this user without deleting records
-  await this.updateMany(
-    { empId, usedAt: null },
-    { $set: { usedAt: new Date() } }
-  );
+otpTokenSchema.statics.createOtp = async function (empId, ttlMinutes = 5, options = {}) {
+  const purpose = options.purpose === 'email_change' ? 'email_change' : 'login';
+  const targetEmail = options.targetEmail ? String(options.targetEmail).trim().toLowerCase() : null;
+
+  // Invalidate any existing active OTPs for this user & purpose without deleting records
+  const invFilter = { empId, usedAt: null };
+  if (purpose === 'email_change') {
+    invFilter.purpose = 'email_change';
+  } else {
+    invFilter.purpose = { $in: ['login', null] };
+  }
+  await this.updateMany(invFilter, { $set: { usedAt: new Date() } });
 
   // Cryptographically secure 6-digit OTP generation (CWE-338 fix)
   const raw = String(crypto.randomInt(100000, 1000000));
@@ -54,6 +68,8 @@ otpTokenSchema.statics.createOtp = async function (empId, ttlMinutes = 10) {
   const doc = await this.create({
     empId,
     otpHash,
+    purpose,
+    targetEmail,
     expiresAt,
     deliveryStatus: 'pending',
   });

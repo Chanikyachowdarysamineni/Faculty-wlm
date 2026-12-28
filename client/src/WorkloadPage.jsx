@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import './WorkloadPage.css';
@@ -24,7 +24,8 @@ import {
   filterCoursesByPreference,
   hasFacultySubmittedPreferences
 } from './utils/facultyPreferencesApi';
-import CourseMainFacultyExportModal from './components/CourseMainFacultyExportModal';
+
+const CourseMainFacultyExportModal = lazy(() => import('./components/CourseMainFacultyExportModal'));
 
 const AUTO_REFRESH_MS = 60000;
 
@@ -1059,17 +1060,26 @@ const WorkloadPage = ({ submissions }) => {
       }
 
       const editTargetId = editTarget ? (editTarget.id || editTarget._id) : null;
+      const idemKey = `wl_${editTargetId || 'create'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const reqHeaders = {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idemKey,
+        ...authHeader(),
+      };
       let res;
       if (editTargetId) {
+        const updatePayload = editTarget?.version !== undefined
+          ? { ...payload, expectedVersion: editTarget.version }
+          : payload;
         res = await fetch(`${API}/deva/workloads/${editTargetId}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json', ...authHeader() },
-          body: JSON.stringify(payload)
+          headers: reqHeaders,
+          body: JSON.stringify(updatePayload)
         });
       } else {
         res = await fetch(`${API}/deva/workloads`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeader() },
+          headers: reqHeaders,
           body: JSON.stringify(payload)
         });
       }
@@ -2792,13 +2802,17 @@ const WorkloadPage = ({ submissions }) => {
       )}
 
       {/* ── Course-wise Main Faculty Export Modal ── */}
-      <CourseMainFacultyExportModal
-        isOpen={showMainFacultyExportModal}
-        onClose={() => setShowMainFacultyExportModal(false)}
-        initialAcademicYear={selectedAcademicYear}
-        initialSemester={selectedSemester}
-        initialProgram={assignCourseProgram || 'All'}
-      />
+      {showMainFacultyExportModal && (
+        <Suspense fallback={null}>
+          <CourseMainFacultyExportModal
+            isOpen={showMainFacultyExportModal}
+            onClose={() => setShowMainFacultyExportModal(false)}
+            initialAcademicYear={selectedAcademicYear}
+            initialSemester={selectedSemester}
+            initialProgram={assignCourseProgram || 'All'}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

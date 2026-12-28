@@ -23,5 +23,6 @@ const submissionSchema = new mongoose.Schema(
 );
 
 submissionSchema.index({ empId: 1, academicYear: 1, semester: 1 }, { unique: true });
+submissionSchema.index({ academicYear: 1, semester: 1, createdAt: -1 }, { name: 'idx_submission_period_created' });
 
 module.exports = mongoose.model('Submission', submissionSchema);

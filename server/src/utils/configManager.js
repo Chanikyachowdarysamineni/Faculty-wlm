@@ -2,6 +2,7 @@
 
 const SystemConfig = require('../models/SystemConfig');
 const logger = require('./logger');
+const cache = require('./cache');
 
 let cachedConfig = null;
 let lastFetch = 0;
@@ -63,6 +64,7 @@ const refreshConfig = async () => {
     
     cachedConfig = config;
     lastFetch = Date.now();
+    await cache.del('system:config');
     return cachedConfig;
   } catch (err) {
     logger.error('Failed to refresh SystemConfig', { error: err.message });
@@ -75,9 +77,20 @@ const refreshConfig = async () => {
  * Gets the config from cache or DB if stale.
  */
 const getConfig = async () => {
-  if (!cachedConfig || Date.now() - lastFetch > CACHE_TTL) {
-    await refreshConfig();
+  if (cachedConfig && Date.now() - lastFetch <= CACHE_TTL) {
+    return cachedConfig;
   }
+  const resolved = await cache.getOrSet('system:config', 300, async () => {
+    let config = await SystemConfig.findOne({ singletonFlag: 'config' }).lean();
+    if (!config) {
+      logger.info('SystemConfig not found. Seeding default configuration...');
+      await SystemConfig.create(DEFAULT_CONFIG);
+      config = await SystemConfig.findOne({ singletonFlag: 'config' }).lean();
+    }
+    return config;
+  });
+  cachedConfig = resolved || DEFAULT_CONFIG;
+  lastFetch = Date.now();
   return cachedConfig;
 };
 

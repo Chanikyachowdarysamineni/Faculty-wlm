@@ -6,16 +6,18 @@
  * Fully responsive with mobile sidebar toggle
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import AdminManagement from './components/AdminManagement';
-import DesignationManagementModal from './components/DesignationManagementModal';
+import LoadingIndicator from './LoadingIndicator';
 import MobileBottomNav from './components/MobileBottomNav';
 import MobileAppTopBar from './components/MobileAppTopBar';
 import { InkoraAdminOverview } from './components/InkoraOverview';
+
+const AdminManagement = lazy(() => import('./components/AdminManagement'));
+const DesignationManagementModal = lazy(() => import('./components/DesignationManagementModal'));
 import { authJsonHeaders } from './utils/apiFetchAll';
 import API from './config';
 import { useSharedData } from './DataContext';
@@ -351,13 +353,15 @@ const AdminDashboard = () => {
 
         <main className="main-content">
           {activeTab === 'overview' && <AdminOverview user={currentUser} selectedSemester={selectedSemester} />}
-          {activeTab === 'admin-management' && <AdminManagement user={currentUser} />}
-          {activeTab === 'designations' && (
-             <div style={{ background: '#fff', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
-               <h2 style={{ marginTop: 0, marginBottom: '20px', color: '#1e293b' }}>Manage Designations</h2>
-               <DesignationManagementModal onClose={() => handleNavClick('overview')} isStandalone={true} />
-             </div>
-          )}
+          <Suspense fallback={<LoadingIndicator message="Loading view..." />}>
+            {activeTab === 'admin-management' && <AdminManagement user={currentUser} />}
+            {activeTab === 'designations' && (
+               <div style={{ background: '#fff', padding: 'clamp(14px, 2.5vw, 24px)', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
+                 <h2 style={{ marginTop: 0, marginBottom: '20px', color: '#1e293b' }}>Manage Designations</h2>
+                 <DesignationManagementModal onClose={() => handleNavClick('overview')} isStandalone={true} />
+               </div>
+            )}
+          </Suspense>
         </main>
       </div>
 

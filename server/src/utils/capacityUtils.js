@@ -124,7 +124,121 @@ const recalculateCapacity = async (empId, options = {}) => {
 };
 
 
+const recalculateCapacityBatch = async (empIds = [], options = {}) => {
+  const session = options.session;
+  const uniqueIds = Array.from(new Set((empIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+
+  const semestersToProcess = options.semester ? [String(options.semester).trim().toUpperCase()] : ['ODD', 'EVEN'];
+  let currentAcademicYear = options.academicYear;
+  if (!currentAcademicYear) {
+    const AcademicYear = mongoose.model('AcademicYear');
+    const yrQuery = AcademicYear.findOne({ isCurrent: true }).lean();
+    if (session) yrQuery.session(session);
+    const currentYrDoc = await yrQuery
+      || await AcademicYear.findOne({ status: 'ACTIVE' }).session(session).lean()
+      || await AcademicYear.findOne({}).session(session).lean();
+    currentAcademicYear = currentYrDoc?.name || process.env.DEFAULT_ACADEMIC_YEAR || '';
+  }
+
+  const facultyQuery = Faculty.find({ empId: { $in: uniqueIds } }).select('empId capacity designation').lean();
+  const wlQuery = Workload.find({
+    empId: { $in: uniqueIds },
+    semester: { $in: semestersToProcess },
+    academicYear: currentAcademicYear,
+    allocationStatus: { $nin: ['CANCELLED', 'UNALLOCATED'] },
+    isDeleted: { $ne: true },
+  }).select('empId semester manualL manualT manualP fixedL fixedT fixedP').lean();
+  const capQuery = FacultyCapacity.find({
+    empId: { $in: uniqueIds },
+    semester: { $in: semestersToProcess },
+    academicYear: currentAcademicYear,
+  }).lean();
+
+  if (session) {
+    facultyQuery.session(session);
+    wlQuery.session(session);
+    capQuery.session(session);
+  }
+
+  const [facultyRows, workloadRows, existingCapRows] = await Promise.all([facultyQuery, wlQuery, capQuery]);
+  if (facultyRows.length === 0) return [];
+
+  const { getDefaultCapacity } = require('./designationUtils');
+  const facultyById = new Map(facultyRows.map(f => [String(f.empId).trim(), f]));
+
+  const allocatedMap = new Map(); // `${empId}__${sem}` -> totalHours
+  for (const w of workloadRows) {
+    const key = `${String(w.empId).trim()}__${String(w.semester || 'ODD').toUpperCase()}`;
+    const hrs =
+      Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0)) +
+      Number(w.manualT !== undefined && w.manualT !== null ? w.manualT : (w.fixedT || 0)) +
+      Number(w.manualP !== undefined && w.manualP !== null ? w.manualP : (w.fixedP || 0));
+    allocatedMap.set(key, (allocatedMap.get(key) || 0) + hrs);
+  }
+
+  const existingCapMap = new Map(
+    existingCapRows.map(c => [`${String(c.empId).trim()}__${String(c.semester).toUpperCase()}`, c])
+  );
+
+  const bulkOps = [];
+  const broadcasts = [];
+  const updatedBy = options.updatedBy || 'System';
+
+  for (const id of uniqueIds) {
+    const fac = facultyById.get(id);
+    if (!fac) continue;
+
+    for (const sem of semestersToProcess) {
+      const key = `${id}__${sem}`;
+      const existing = existingCapMap.get(key);
+      const capacity = existing?.capacity !== undefined && existing?.capacity !== null
+        ? Number(existing.capacity)
+        : ((fac.capacity !== undefined && fac.capacity !== null) ? Number(fac.capacity) : getDefaultCapacity(fac.designation));
+      const allocated = allocatedMap.get(key) || 0;
+      const remaining = capacity - allocated;
+      const workloadPercentage = capacity > 0 ? Math.round(((allocated / capacity) * 100) * 100) / 100 : 0;
+      const status = getStatus(remaining, workloadPercentage);
+
+      bulkOps.push({
+        updateOne: {
+          filter: { empId: id, semester: sem, academicYear: currentAcademicYear },
+          update: {
+            $set: {
+              capacity,
+              allocated,
+              remaining,
+              workloadPercentage,
+              status,
+              updatedBy,
+            },
+          },
+          upsert: true,
+        },
+      });
+
+      broadcasts.push({
+        type: 'CAPACITY_UPDATE',
+        data: { empId: id, semester: sem, allocated, remaining, workloadPercentage, status, capacity },
+      });
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    await FacultyCapacity.bulkWrite(bulkOps, session ? { session, ordered: false } : { ordered: false });
+  }
+
+  if (wsHandler) {
+    for (const payload of broadcasts) {
+      wsHandler.broadcast(payload);
+    }
+  }
+
+  return broadcasts.map(b => b.data);
+};
+
 module.exports = {
   getStatus,
-  recalculateCapacity
+  recalculateCapacity,
+  recalculateCapacityBatch,
 };

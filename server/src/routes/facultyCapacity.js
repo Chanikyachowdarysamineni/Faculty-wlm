@@ -5,11 +5,11 @@ const router = express.Router();
 const { sendError, sendValidationError } = require('../utils/response');
 const mongoose = require('mongoose');
 const { body, validationResult } = require('express-validator');
-const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { requireAuth, requireAdmin, requireSelfOrAdmin } = require('../middleware/auth');
 const Faculty = require('../models/Faculty');
 const FacultyCapacity = require('../models/FacultyCapacity');
 const AcademicYear = require('../models/AcademicYear');
-const { recalculateCapacity } = require('../utils/capacityUtils');
+const { recalculateCapacity, recalculateCapacityBatch } = require('../utils/capacityUtils');
 
 const resolvePeriodParams = async (req) => {
   let academicYear = String(req.query.academicYear || req.body?.academicYear || req.headers['x-academic-year'] || '').trim();
@@ -21,8 +21,8 @@ const resolvePeriodParams = async (req) => {
   return { academicYear, semester };
 };
 
-// 1. GET Faculty Capacity
-router.get('/:empId/capacity', requireAuth, async (req, res, next) => {
+// 1. GET Faculty Capacity (IDOR protected: self or admin)
+router.get('/:empId/capacity', requireAuth, requireSelfOrAdmin, async (req, res, next) => {
   try {
     const faculty = await Faculty.findOne({ empId: req.params.empId }).lean();
     if (!faculty) return sendError(res, 'Faculty not found', 404);
@@ -160,39 +160,51 @@ router.post('/bulk-capacity', requireAuth, requireAdmin, async (req, res, next) 
   try {
     let successCount = 0;
     const errors = [];
+    const { academicYear, semester } = await resolvePeriodParams(req);
+    const adminEmpId = req.user.id || req.user.empId || 'system';
+    const validEntries = req.body.data.filter(item => item?.empId && item?.capacity != null);
+    const empIds = Array.from(new Set(validEntries.map(e => String(e.empId).trim())));
+
+    const existingFac = await Faculty.find({ empId: { $in: empIds } }).select('empId').session(session).lean();
+    const existingSet = new Set(existingFac.map(f => String(f.empId).trim()));
+
+    const facBulkOps = [];
+    const capBulkOps = [];
+    const syncedIds = [];
 
     for (const item of req.body.data) {
-      const { empId, capacity } = item;
-      
+      const empId = item?.empId ? String(item.empId).trim() : '';
+      const capacity = item?.capacity;
       if (!empId || capacity == null) {
         errors.push(`Missing data for entry: ${JSON.stringify(item)}`);
         continue;
       }
-      
-      const faculty = await Faculty.findOne({ empId }).session(session);
-      if (!faculty) {
+      if (!existingSet.has(empId)) {
         errors.push(`Faculty not found: ${empId}`);
         continue;
       }
-
-      const oldCapacity = faculty.capacity;
-
-      const adminEmpId = req.user.id || req.user.empId || 'system';
-      faculty.capacity = Number(capacity);
-      faculty.updatedBy = adminEmpId;
-      await faculty.save({ session });
-
-      const { academicYear, semester } = await resolvePeriodParams(req);
-      await FacultyCapacity.findOneAndUpdate(
-        { empId, semester, ...(academicYear ? { academicYear } : {}) },
-        { $set: { capacity: Number(capacity), updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
-        { upsert: true, session }
-      );
-
-      await recalculateCapacity(empId, { session, updatedBy: adminEmpId, academicYear, semester });
-
-
+      const capNum = Number(capacity);
+      facBulkOps.push({
+        updateOne: {
+          filter: { empId },
+          update: { $set: { capacity: capNum, updatedBy: adminEmpId } },
+        },
+      });
+      capBulkOps.push({
+        updateOne: {
+          filter: { empId, semester, ...(academicYear ? { academicYear } : {}) },
+          update: { $set: { capacity: capNum, updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
+          upsert: true,
+        },
+      });
+      syncedIds.push(empId);
       successCount++;
+    }
+
+    if (facBulkOps.length > 0) {
+      await Faculty.bulkWrite(facBulkOps, { session, ordered: false });
+      await FacultyCapacity.bulkWrite(capBulkOps, { session, ordered: false });
+      await recalculateCapacityBatch(syncedIds, { session, updatedBy: adminEmpId, academicYear, semester });
     }
 
     await session.commitTransaction();

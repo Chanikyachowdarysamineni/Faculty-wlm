@@ -8,6 +8,7 @@
 'use strict';
 
 const ExcelJS = require('exceljs');
+const { sanitizeSpreadsheetCell } = require('./securityUtils');
 
 /**
  * Generate CSV string from data array and column definitions
@@ -97,12 +98,9 @@ const generateMultiSheetExcel = async (sheets = []) => {
       worksheet.getColumn(idx + 1).width = col.width || 18;
     });
 
-    // Add data rows
+    // Add data rows with spreadsheet formula-injection neutralization
     data.forEach((item, itemIdx) => {
-      const rowData = columns.map(col => {
-        const val = item[col.key];
-        return val === null || val === undefined ? '' : val;
-      });
+      const rowData = columns.map(col => sanitizeSpreadsheetCell(item[col.key]));
       const row = worksheet.addRow(rowData);
       row.alignment = { horizontal: 'left', vertical: 'middle', wrapText: false };
       row.height = 20;

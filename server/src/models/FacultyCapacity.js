@@ -33,5 +33,7 @@ const facultyCapacitySchema = new mongoose.Schema(
 
 // Enforce one capacity record per faculty per semester
 facultyCapacitySchema.index({ empId: 1, academicYear: 1, semester: 1 }, { unique: true });
+facultyCapacitySchema.index({ academicYear: 1, semester: 1, empId: 1 }, { name: 'idx_cap_period_emp' });
+facultyCapacitySchema.index({ academicYear: 1, semester: 1, status: 1 }, { name: 'idx_cap_period_status' });
 
 module.exports = mongoose.model('FacultyCapacity', facultyCapacitySchema);

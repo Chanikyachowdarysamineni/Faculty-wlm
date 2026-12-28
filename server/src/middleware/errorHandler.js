@@ -119,10 +119,12 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  // 7. Generic / 500 errors
+  // 7. Generic / sanitized production errors (never leak internals or stack traces)
   let message = err.message || 'An error occurred';
   if (status >= 500) {
     message = `An unexpected error occurred while processing your request. Please try again or contact the administrator (Reference: ${correlationId}).`;
+  } else if (!isDevelopment && /mongo|mongoose|e11000|syntaxerror|typeerror/i.test(String(message))) {
+    message = `Invalid request payload or parameter (Reference: ${correlationId}).`;
   }
 
   res.status(status).json({

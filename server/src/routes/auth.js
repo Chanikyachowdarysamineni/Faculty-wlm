@@ -21,19 +21,61 @@ const OtpToken = require('../models/OtpToken');
 const PasswordResetToken = require('../models/PasswordResetToken');
 const TokenBlacklist = require('../models/TokenBlacklist');
 const { signToken } = require('../utils/jwt');
-const { requireAuth, requireAdmin, validateActiveSession } = require('../middleware/auth');
+const { requireAuth, requireAdmin, validateActiveSession, AUTH_COOKIE_NAME, CSRF_COOKIE_NAME } = require('../middleware/auth');
+const { recordAudit } = require('../utils/auditLogger');
 const emailQueue = require('../services/emailQueue');
-const getIp = (req) => req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+const getIp = (req) => {
+  const xff = req.headers['x-forwarded-for'];
+  const firstIp = typeof xff === 'string' ? xff.split(',')[0].trim() : '';
+  return req.ip || firstIp || req.socket?.remoteAddress || '';
+};
 const { sendSuccess, sendError, sendUnauthorized, sendValidationError } = require('../utils/response');
 const logger = require('../utils/logger');
 const { validateLogin, validateChangePassword, validatePasswordReset } = require('../middleware/validators');
-const { loginLimiter, otpLimiter, otpIpLimiter } = require('../middleware/rateLimiters');
+const { loginLimiter, otpLimiter, otpIpLimiter, passwordResetLimiter } = require('../middleware/rateLimiters');
 const { isAdminEmployeeId } = require('../config/adminConfig');
 
 const router = express.Router();
 
-const RESET_TOKEN_TTL_MINUTES = Number(process.env.RESET_TOKEN_TTL_MINUTES || 30);
-const OTP_EXPIRY_MINUTES = Number(process.env.OTP_EXPIRY_MINUTES || 10);
+const RESET_TOKEN_TTL_MINUTES = Number(process.env.RESET_TOKEN_TTL_MINUTES || 15);
+const OTP_EXPIRY_MINUTES = Number(process.env.OTP_EXPIRY_MINUTES || 5);
+const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 8 * 60 * 60 * 1000);
+
+const setAuthCookies = (res, token, req) => {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const sameSite = isHttps ? 'none' : 'lax';
+  const csrfToken = crypto.randomBytes(24).toString('hex');
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: Boolean(isHttps),
+    sameSite,
+    path: '/',
+    maxAge: SESSION_TTL_MS,
+  });
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+    httpOnly: false,
+    secure: Boolean(isHttps),
+    sameSite,
+    path: '/',
+    maxAge: SESSION_TTL_MS,
+  });
+};
+
+const clearAuthCookies = (res, req) => {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const sameSite = isHttps ? 'none' : 'lax';
+  res.clearCookie(AUTH_COOKIE_NAME, { httpOnly: true, secure: Boolean(isHttps), sameSite, path: '/' });
+  res.clearCookie(CSRF_COOKIE_NAME, { httpOnly: false, secure: Boolean(isHttps), sameSite, path: '/' });
+};
+
+const validateDeliverableEmail = (email) => {
+  const trimmed = String(email || '').trim().toLowerCase();
+  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+  const domain = trimmed.split('@')[1] || '';
+  const isPlaceholder = ['wlm.local', 'localhost', 'example.com', 'test.com'].includes(domain) ||
+    domain.endsWith('.local') || domain.endsWith('.test') || domain.endsWith('.invalid');
+  return { valid: emailRegex.test(trimmed) && !isPlaceholder, trimmed };
+};
 
 // ── Email transport (configured via env vars with connection pool) ──────────────
 let mailTransport = null;
@@ -64,7 +106,7 @@ const getMailTransport = () => {
     greetingTimeout: 5000,
     socketTimeout: 15000,
     tls: {
-      rejectUnauthorized: false,
+      rejectUnauthorized: process.env.SMTP_ALLOW_SELF_SIGNED !== 'true',
     },
   });
 
@@ -518,7 +560,8 @@ router.post(
 
       if (!user) {
         logger.warn('Password login attempted for non-existent account', { identifier: rawIdentifier, ip: getIp(req) });
-        return sendError(res, isEmail ? 'Registered email address not found.' : 'Employee ID not found.', 401);
+        recordAudit({ req, action: 'LOGIN_FAILED', resourceType: 'Auth', resourceId: rawIdentifier, summary: 'Login failed (unknown identifier)' });
+        return sendError(res, 'Invalid credentials.', 401);
       }
 
       const empId = user.empId;
@@ -584,17 +627,31 @@ router.post(
             }
           );
           logger.warn('Account locked due to consecutive failed password attempts', { empId, ip: getIp(req) });
+          recordAudit({ req, action: 'ACCOUNT_LOCKED', resourceType: 'Auth', resourceId: empId, summary: 'Account locked after 5 failed login attempts' });
           return sendError(res, 'Too many failed login attempts. Account locked for 15 minutes.', 429);
         }
 
         await User.updateOne({ _id: user._id }, { $set: { failedLoginAttempts: newAttempts } });
         logger.warn('Failed login attempt', { empId, attempts: newAttempts, ip: getIp(req) });
-        return sendError(res, `Invalid password. ${5 - newAttempts} attempt(s) remaining.`, 401);
+        recordAudit({ req, action: 'LOGIN_FAILED', resourceType: 'Auth', resourceId: empId, summary: `Failed login attempt ${newAttempts}/5` });
+        return sendError(res, `Invalid credentials. ${5 - newAttempts} attempt(s) remaining.`, 401);
       }
 
       // Reset failed login attempts on success
       if (user.failedLoginAttempts || user.lockUntil) {
         await User.updateOne({ _id: user._id }, { $set: { failedLoginAttempts: 0, lockUntil: null } });
+      }
+
+      const clientIp = getIp(req);
+      if (user.lastLoginIp && clientIp && user.lastLoginIp !== clientIp) {
+        logger.warn('Suspicious login detected from new IP', { empId: user.empId, previousIp: user.lastLoginIp, newIp: clientIp });
+        recordAudit({
+          req,
+          action: 'SUSPICIOUS_LOGIN_NEW_IP',
+          resourceType: 'Auth',
+          resourceId: user.empId,
+          summary: `Login for ${user.empId} from new IP (${clientIp})`,
+        });
       }
 
       const isAdminUser = isAdminEmployeeId(user.empId) || Boolean(user.canAccessAdmin) || String(user.role).toLowerCase() === 'admin';
@@ -610,13 +667,15 @@ router.post(
         tokenVersion:   user.tokenVersion || 0,
       };
       const token = signToken(payload);
+      setAuthCookies(res, token, req);
 
       await User.updateOne(
         { _id: user._id },
-        { $set: { lastLoginIp: getIp(req), lastLoginAt: new Date() } }
+        { $set: { lastLoginIp: clientIp, lastLoginAt: new Date() } }
       );
 
-      logger.info('Password login successful', { empId: user.empId, role: userRole, ip: getIp(req) });
+      logger.info('Password login successful', { empId: user.empId, role: userRole, ip: clientIp });
+      recordAudit({ req, action: 'LOGIN_SUCCESS', resourceType: 'Auth', resourceId: user.empId, summary: `Password login for ${user.empId}` });
       return sendSuccess(res, { token, user: payload }, 200, { message: 'Login successful' });
     } catch (err) {
       logger.error('Login error', { error: err.message });
@@ -652,12 +711,18 @@ router.post(
 
       if (!user) {
         logger.warn('OTP requested for non-existent user', { identifier: rawIdentifier, ip: getIp(req) });
-        return sendError(
+        OtpToken.hashOtp('000000'); // Constant-time padding to prevent timing enumeration
+        return sendSuccess(
           res,
-          isEmail
-            ? 'Email address is not linked to any registered account. Please contact the administrator.'
-            : 'Employee ID is not registered. Please contact the administrator.',
-          404
+          {
+            maskedEmail: 'your registered email',
+            expiryMinutes: OTP_EXPIRY_MINUTES,
+            cooldownSeconds: 60,
+          },
+          200,
+          {
+            message: 'If an eligible account is registered, an OTP has been sent to the linked email.',
+          }
         );
       }
 
@@ -827,7 +892,8 @@ router.post(
       const { user, facultyData, isEmail } = await findUserAndFaculty(rawIdentifier);
 
       if (!user) {
-        return sendError(res, isEmail ? 'Linked email not found.' : 'Employee ID not found.', 401);
+        OtpToken.hashOtp('000000');
+        return sendError(res, 'Invalid or expired OTP.', 401);
       }
 
       const empId = user.empId;
@@ -850,9 +916,10 @@ router.post(
         return sendError(res, `Account is temporarily locked. Try again in ${minutesLeft} minute(s).`, 429);
       }
 
-      // Find the most recent active OTP doc
+      // Find the most recent active login OTP doc (purpose excludes email_change)
       const otpDoc = await OtpToken.findOne({
         empId,
+        purpose: { $in: ['login', null] },
         usedAt: null,
         expiresAt: { $gt: new Date() },
       }).sort({ createdAt: -1 });
@@ -872,8 +939,9 @@ router.post(
         // Increment attempt counter; lock after 5 bad guesses
         const newAttempts = (otpDoc.attempts || 0) + 1;
         if (newAttempts >= 5) {
-          await OtpToken.updateMany({ empId, usedAt: null }, { $set: { usedAt: new Date() } });
+          await OtpToken.updateMany({ empId, purpose: { $in: ['login', null] }, usedAt: null }, { $set: { usedAt: new Date() } });
           await User.updateOne({ _id: user._id }, { $set: { lockUntil: new Date(Date.now() + 15 * 60 * 1000) } });
+          recordAudit({ req, action: 'ACCOUNT_LOCKED_OTP', resourceType: 'Auth', resourceId: empId, summary: 'Account locked after 5 failed OTP attempts' });
           return sendError(res, 'Too many wrong OTP attempts. Account locked for 15 minutes.', 429);
         }
         await OtpToken.updateOne({ _id: otpDoc._id }, { $set: { attempts: newAttempts } });
@@ -881,7 +949,7 @@ router.post(
       }
 
       // Single-use token: invalidate OTP tokens for this user to prevent replay
-      await OtpToken.updateMany({ empId, usedAt: null }, { $set: { usedAt: new Date() } });
+      await OtpToken.updateMany({ empId, purpose: { $in: ['login', null] }, usedAt: null }, { $set: { usedAt: new Date() } });
 
       // Reset failed login attempts on success
       if (user.failedLoginAttempts || user.lockUntil) {
@@ -900,14 +968,28 @@ router.post(
         forcePasswordChange: false, // OTP login bypasses forced password change
         tokenVersion:   user.tokenVersion || 0,
       };
+      const clientIp = getIp(req);
+      if (user.lastLoginIp && clientIp && user.lastLoginIp !== clientIp) {
+        logger.warn('Suspicious OTP login detected from new IP', { empId: user.empId, previousIp: user.lastLoginIp, newIp: clientIp });
+        recordAudit({
+          req,
+          action: 'SUSPICIOUS_LOGIN_NEW_IP',
+          resourceType: 'Auth',
+          resourceId: user.empId,
+          summary: `OTP login for ${user.empId} from new IP (${clientIp})`,
+        });
+      }
+
       const token = signToken(payload);
+      setAuthCookies(res, token, req);
 
       await User.updateOne(
         { _id: user._id },
-        { $set: { lastLoginIp: getIp(req), lastLoginAt: new Date() } }
+        { $set: { lastLoginIp: clientIp, lastLoginAt: new Date() } }
       );
 
-      logger.info('OTP login successful', { empId: user.empId, role: userRole, ip: getIp(req) });
+      logger.info('OTP login successful', { empId: user.empId, role: userRole, ip: clientIp });
+      recordAudit({ req, action: 'OTP_LOGIN_SUCCESS', resourceType: 'Auth', resourceId: user.empId, summary: `OTP login for ${user.empId}` });
       return sendSuccess(res, { token, user: payload }, 200, { message: 'Login successful' });
     } catch (err) {
       logger.error('Verify OTP error', { error: err.message });
@@ -937,6 +1019,7 @@ router.get('/email-queue/status', requireAuth, requireAdmin, async (req, res, ne
 router.post(
   '/forgot-password',
   otpIpLimiter,
+  passwordResetLimiter,
   otpLimiter,
   [
     body('employeeId')
@@ -984,15 +1067,19 @@ router.post(
       const email = user?.email || facultyData?.email || (isEmail ? rawIdentifier : '');
       if (!email) {
         logger.warn('Password reset requested but no verified email on file', { empId });
-        return sendError(res, 'No verified email address found for this account. Please contact the administrator.', 400);
+        return sendSuccess(res, {
+          maskedEmail: 'your registered email',
+          expiryMinutes: 15,
+        }, 200, {
+          message: 'If an account is associated with this identifier, a password reset code and link have been sent to your registered email.'
+        });
       }
 
       // Generate reset token and 6-digit verification code
-      const { rawToken, resetCode, expiresAt } = await PasswordResetToken.createReset(empId, 15, getIp(req));
+      const { rawToken, resetCode } = await PasswordResetToken.createReset(empId, RESET_TOKEN_TTL_MINUTES, getIp(req));
 
-      const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-      const host = req.get('host') || 'localhost:3000';
-      const appUrl = `${protocol}://${host}/csefaculty`;
+      // Prevent Host header poisoning by pinning PUBLIC_APP_URL or allowlisted deployment origin
+      const appUrl = (process.env.PUBLIC_APP_URL || process.env.CLIENT_ORIGIN?.split(',')[0]?.trim() || 'https://faculty-wlm.vercel.app').replace(/\/$/, '') + '/csefaculty';
 
       const { subject, html, text } = generatePasswordResetEmailContent({
         empId,
@@ -1214,7 +1301,9 @@ router.put(
         tokenVersion: nextTokenVersion,
       };
       const newToken = signToken(updatedUserPayload);
+      setAuthCookies(res, newToken, req);
 
+      recordAudit({ req, action: 'PASSWORD_CHANGED', resourceType: 'Auth', resourceId: user.empId, summary: `Password updated for ${user.empId}` });
       logger.info('Password changed successfully', { empId: user.empId });
       return sendSuccess(res, {
         token: newToken,
@@ -1249,6 +1338,170 @@ router.get('/me', requireAuth, async (req, res, next) => {
 });
 
 // ─────────────────────────────────────────────────────────
+//  POST /api/auth/request-email-change  (requires auth + password re-auth)
+//  Employee ID and mobile alone are rejected for changing email addresses.
+// ─────────────────────────────────────────────────────────
+router.post(
+  '/request-email-change',
+  requireAuth,
+  otpIpLimiter,
+  otpLimiter,
+  [
+    body('currentPassword').notEmpty().withMessage('Current account password is required to change email.'),
+    body('newEmail').trim().isEmail().withMessage('Valid new email address is required.'),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return sendValidationError(res, errors.array());
+
+      const empId = String(req.user.id || req.user.empId || '').trim();
+      const { user, facultyData } = await findUserAndFaculty(empId);
+      if (!user) return sendError(res, 'User account not found.', 404);
+
+      if (!user.passwordHash || !bcrypt.compareSync(String(req.body.currentPassword), user.passwordHash)) {
+        recordAudit({ req, action: 'EMAIL_CHANGE_REAUTH_FAILED', resourceType: 'Auth', resourceId: empId, summary: 'Failed password reauthentication for email change' });
+        return sendError(res, 'Current password verification failed. Please enter your account password.', 401);
+      }
+
+      const { valid, trimmed: newEmail } = validateDeliverableEmail(req.body.newEmail);
+      if (!valid) {
+        return sendError(res, 'Please enter a valid deliverable email address.', 400);
+      }
+
+      const currentEmail = String(user.email || facultyData?.email || '').trim().toLowerCase();
+      if (newEmail === currentEmail) {
+        return sendError(res, 'New email address matches your current verified email.', 400);
+      }
+
+      const escaped = newEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const existingOwner = await Faculty.findOne({ email: new RegExp(`^${escaped}$`, 'i'), empId: { $ne: empId }, isDeleted: { $ne: true } }).lean();
+      if (existingOwner) {
+        return sendError(res, 'This email address is already registered to another faculty account.', 409);
+      }
+
+      const recentOtp = await OtpToken.getRecentActiveOtp(empId, 60, 'email_change');
+      if (recentOtp) {
+        const waitSeconds = Math.max(1, 60 - Math.floor((Date.now() - new Date(recentOtp.createdAt).getTime()) / 1000));
+        return sendError(res, `Please wait ${waitSeconds}s before requesting another verification code.`, 429);
+      }
+
+      const { raw: rawOtp, docId } = await OtpToken.createOtp(empId, OTP_EXPIRY_MINUTES, {
+        purpose: 'email_change',
+        targetEmail: newEmail,
+      });
+
+      const { subject, html, text } = generateOtpEmailContent(rawOtp, OTP_EXPIRY_MINUTES);
+      await emailQueue.enqueueEmail({
+        type: 'otp',
+        empId,
+        to: newEmail,
+        subject: `Verify Email Address Change – FWLM`,
+        text: text.replace('logging in to', 'verifying your new email address in'),
+        html: html.replace('logging in to', 'verifying your new email address in'),
+        otpTokenId: docId,
+        metadata: { category: 'EMAIL_CHANGE', targetEmail: newEmail, clientIp: getIp(req) },
+      });
+
+      recordAudit({ req, action: 'EMAIL_CHANGE_REQUESTED', resourceType: 'Auth', resourceId: empId, summary: `Email change verification sent to ${maskEmail(newEmail)}` });
+      return sendSuccess(
+        res,
+        { maskedEmail: maskEmail(newEmail), expiryMinutes: OTP_EXPIRY_MINUTES, cooldownSeconds: 60 },
+        200,
+        { message: `Verification OTP sent to ${maskEmail(newEmail)}. Valid for ${OTP_EXPIRY_MINUTES} minutes.` }
+      );
+    } catch (err) {
+      logger.error('Request email change error', { error: err.message });
+      next(err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────
+//  POST /api/auth/confirm-email-change  (verifies OTP on new email)
+// ─────────────────────────────────────────────────────────
+router.post(
+  '/confirm-email-change',
+  requireAuth,
+  loginLimiter,
+  [
+    body('newEmail').trim().isEmail().withMessage('Valid email address is required.'),
+    body('otp').trim().isLength({ min: 6, max: 6 }).isNumeric().withMessage('OTP must be a 6-digit number.'),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return sendValidationError(res, errors.array());
+
+      const empId = String(req.user.id || req.user.empId || '').trim();
+      const targetEmail = String(req.body.newEmail || '').trim().toLowerCase();
+      const rawOtp = String(req.body.otp || '').trim();
+
+      const otpDoc = await OtpToken.findOne({
+        empId,
+        purpose: 'email_change',
+        targetEmail,
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+      }).sort({ createdAt: -1 });
+
+      if (!otpDoc) {
+        return sendError(res, 'Email verification OTP has expired or was not found.', 400);
+      }
+
+      const expectedHash = OtpToken.hashOtp(rawOtp);
+      const expectedBuf = Buffer.from(expectedHash, 'utf8');
+      const storedBuf = Buffer.from(otpDoc.otpHash || '', 'utf8');
+      const isMatch = expectedBuf.length === storedBuf.length && crypto.timingSafeEqual(expectedBuf, storedBuf);
+
+      if (!isMatch) {
+        const attempts = (otpDoc.attempts || 0) + 1;
+        if (attempts >= 5) {
+          await OtpToken.updateOne({ _id: otpDoc._id }, { $set: { usedAt: new Date() } });
+          return sendError(res, 'Too many failed verification attempts. Please request a new email verification OTP.', 429);
+        }
+        await OtpToken.updateOne({ _id: otpDoc._id }, { $set: { attempts } });
+        return sendError(res, `Invalid verification OTP. ${5 - attempts} attempt(s) remaining.`, 401);
+      }
+
+      await OtpToken.updateMany({ empId, purpose: 'email_change', usedAt: null }, { $set: { usedAt: new Date() } });
+
+      const [updatedUser] = await Promise.all([
+        User.findOneAndUpdate(
+          { empId },
+          { $set: { email: targetEmail }, $inc: { tokenVersion: 1 } },
+          { new: true }
+        ).lean(),
+        Faculty.findOneAndUpdate(
+          { empId },
+          { $set: { email: targetEmail, updatedAt: new Date() } },
+          { new: true }
+        ).lean(),
+      ]);
+
+      const isAdminUser = isAdminEmployeeId(empId) || Boolean(updatedUser?.canAccessAdmin) || String(updatedUser?.role || '').toLowerCase() === 'admin';
+      const payload = {
+        id: empId,
+        empId,
+        role: isAdminUser ? 'admin' : (updatedUser?.role || 'faculty'),
+        name: updatedUser?.name || req.user.name,
+        canAccessAdmin: Boolean(updatedUser?.canAccessAdmin || isAdminUser),
+        forcePasswordChange: Boolean(updatedUser?.forcePasswordChange),
+        tokenVersion: updatedUser?.tokenVersion || 0,
+      };
+      const newToken = signToken(payload);
+      setAuthCookies(res, newToken, req);
+
+      recordAudit({ req, action: 'EMAIL_CHANGED', resourceType: 'Auth', resourceId: empId, summary: `Verified email updated to ${maskEmail(targetEmail)}` });
+      return sendSuccess(res, { email: targetEmail, token: newToken, user: payload }, 200, { message: 'Email address verified and updated successfully.' });
+    } catch (err) {
+      logger.error('Confirm email change error', { error: err.message });
+      next(err);
+    }
+  }
+);
+
+// ─────────────────────────────────────────────────────────
 //  POST /api/auth/logout  (requires auth)
 // ─────────────────────────────────────────────────────────
 router.post('/logout', requireAuth, async (req, res, next) => {
@@ -1257,16 +1510,17 @@ router.post('/logout', requireAuth, async (req, res, next) => {
       return sendError(res, 'User not authenticated.', 401);
     }
 
-    // Log the logout event and blacklist the token
+    // Blacklist the active token and clear secure cookies
     if (req.token) {
       const expiresAt = req.user?.exp ? new Date(req.user.exp * 1000) : new Date(Date.now() + 8 * 3600000);
       try {
         await TokenBlacklist.create({ token: req.token, expiresAt });
       } catch (e) {
-        // Ignore duplicate key errors if already blacklisted
         if (e.code !== 11000) throw e;
       }
     }
+    clearAuthCookies(res, req);
+    recordAudit({ req, action: 'LOGOUT', resourceType: 'Auth', resourceId: req.user.id, summary: `User ${req.user.id} logged out` });
 
     logger.info('User logged out successfully', { empId: req.user.id });
     return sendSuccess(res, null, 200, { message: 'Logged out successfully.' });
