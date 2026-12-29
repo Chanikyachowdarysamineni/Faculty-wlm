@@ -15,6 +15,7 @@ const CourseWiseWorkloadPage = lazy(() => import('./CourseWiseWorkloadPage'));
 const CourseLoadsPage = lazy(() => import('./CourseLoadsPage'));
 const DesignationDetailsPage = lazy(() => import('./DesignationDetailsPage'));
 const DesignationsOverviewPage = lazy(() => import('./pages/DesignationsOverviewPage'));
+const AboutDeveloperPage = lazy(() => import('./pages/AboutDeveloperPage'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 
 import { useAuth } from './AuthContext';
@@ -96,9 +97,34 @@ const DesignationsOverviewPageWrapper = () => {
   );
 };
 
+const AboutDeveloperPageWrapper = () => {
+  return (
+    <Suspense fallback={<LoadingIndicator message="Loading developer profile..." />}>
+      <AboutDeveloperPage />
+    </Suspense>
+  );
+};
+
+/**
+ * Resolves the Faculty Workload app shortcut cleanly based on user role & active mode.
+ * Admin mode opens /workload; Faculty mode opens /myworkload.
+ */
+const WorkloadShortcutRedirect = () => {
+  const { currentUser } = useAuth();
+  const isPureAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Admin';
+  let dashMode = null;
+  try {
+    dashMode = sessionStorage.getItem('wlm_dash_mode');
+  } catch {}
+  const useAdminView = isPureAdmin || (Boolean(currentUser?.canAccessAdmin) && dashMode === 'admin');
+  return <Navigate to={useAdminView ? '/workload' : '/myworkload'} replace />;
+};
+
 export const publicRoutes = [
   { path: '/login', element: <LoginPageWrapper />, title: 'Login' },
   { path: '/reset-password', element: <LoginPageWrapper />, title: 'Reset Password' },
+  { path: '/about-developer', element: <AboutDeveloperPageWrapper />, title: 'About Developer' },
+  { path: '/developer', element: <AboutDeveloperPageWrapper />, title: 'About Developer' },
   { path: '/privacy-policy', element: <Suspense fallback={<LoadingIndicator message="Loading Privacy Policy..." />}><LegalPage type="privacy" /></Suspense>, title: 'Privacy Policy' },
   { path: '/terms', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
   { path: '/terms-and-conditions', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
@@ -107,6 +133,8 @@ export const publicRoutes = [
 
 export const protectedRoutes = [
   { path: '/', element: <ProtectedRoute><DashboardWrapper /></ProtectedRoute>, title: 'Dashboard' },
+  { path: '/about-developer', element: <AboutDeveloperPageWrapper />, title: 'About Developer' },
+  { path: '/developer', element: <AboutDeveloperPageWrapper />, title: 'About Developer' },
   { path: '/privacy-policy', element: <Suspense fallback={<LoadingIndicator message="Loading Privacy Policy..." />}><LegalPage type="privacy" /></Suspense>, title: 'Privacy Policy' },
   { path: '/terms', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
   { path: '/terms-and-conditions', element: <Suspense fallback={<LoadingIndicator message="Loading Terms & Conditions..." />}><LegalPage type="terms" /></Suspense>, title: 'Terms & Conditions' },
@@ -122,6 +150,8 @@ export const protectedRoutes = [
   { path: '/designations', element: <ProtectedRoute roles={['admin']}><DashboardWrapper initialTab="designations" /></ProtectedRoute>, title: 'Manage Designations' },
   { path: '/admin-management', element: <ProtectedRoute roles={['admin']}><DashboardWrapper initialTab="admin-management" /></ProtectedRoute>, title: 'Admin Management' },
   { path: '/facultyform', element: <ProtectedRoute><DashboardWrapper initialTab="facultyform" /></ProtectedRoute>, title: 'Faculty Form' },
+  { path: '/faculty-form', element: <ProtectedRoute><DashboardWrapper initialTab="facultyform" /></ProtectedRoute>, title: 'Faculty Form' },
+  { path: '/faculty-workload', element: <ProtectedRoute><WorkloadShortcutRedirect /></ProtectedRoute>, title: 'Faculty Workload' },
   { path: '/mysubmissions', element: <ProtectedRoute><DashboardWrapper initialTab="mysubmissions" /></ProtectedRoute>, title: 'My Submissions' },
   { path: '/myworkload', element: <ProtectedRoute><DashboardWrapper initialTab="myworkload" /></ProtectedRoute>, title: 'My Workload' },
   { path: '/profile', element: <ProtectedRoute><DashboardWrapper initialTab="profile" /></ProtectedRoute>, title: 'Profile' },

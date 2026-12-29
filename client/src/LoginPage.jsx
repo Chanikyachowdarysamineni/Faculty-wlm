@@ -1,13 +1,48 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import API from './config';
+import { useMobileExperience } from './utils/mobileApp';
 import './LoginPage.css';
 
 const OTP_LENGTH = 6;
 
+const EyeIcon = ({ open }) =>
+  open ? (
+    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+      <line x1="1" y1="1" x2="23" y2="23"/>
+    </svg>
+  ) : (
+    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  );
+
+const UserFieldIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+    <circle cx="12" cy="7" r="4"/>
+  </svg>
+);
+
+const LockFieldIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+  </svg>
+);
+
 const LoginPage = ({ onLogin }) => {
+  const isMobile = useMobileExperience();
   // ── Mode: 'password' | 'otp'
   const [authMode, setAuthMode] = useState('password');
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   // Common identifier
   const [employeeId, setEmployeeId] = useState('');
@@ -123,7 +158,7 @@ const LoginPage = ({ onLogin }) => {
 
     const trimmedId = employeeId.trim();
     if (!trimmedId) {
-      setForgotError('Please enter your Employee ID or registered Email.');
+      setForgotError('Please enter your Employee ID.');
       return;
     }
 
@@ -283,7 +318,7 @@ const LoginPage = ({ onLogin }) => {
 
     const trimmedId = employeeId.trim();
     if (!trimmedId) {
-      setLoginError('Please enter your Employee ID or registered Email.');
+      setLoginError('Please enter your Employee ID.');
       return;
     }
     if (!password) {
@@ -390,7 +425,7 @@ const LoginPage = ({ onLogin }) => {
     if (sendLoading) return;
     setSendError('');
     if (!employeeId.trim()) {
-      setSendError('Please enter your Employee ID or registered Email.');
+      setSendError('Please enter your Employee ID.');
       return;
     }
     setSendLoading(true);
@@ -549,30 +584,43 @@ const LoginPage = ({ onLogin }) => {
                 fetchpriority="high"
               />
             </div>
-            <div className="wlm-dev-credit">
-              <img
-                src={`${pub}/developer.webp`}
-                alt="Chanikya Chowdary Samineni"
-                className="wlm-dev-avatar"
-                width="44"
-                height="44"
-              />
-              <div className="wlm-dev-meta">
-                <span className="wlm-dev-label">✦ Developed by ✦</span>
-                <a
-                  href="https://my-profile-ruby-eta.vercel.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="wlm-dev-name"
-                >Chanikya Chowdary Samineni</a>
+            {isMobile ? (
+              <div className="wlm-mobile-brand-copy">
+                <div className="wlm-brand-kicker-row">
+                  <span className="wlm-brand-kicker">VFSTR · Dept. of CSE</span>
+                  <span className="wlm-secure-chip">Secured</span>
+                </div>
+                <h1 className="wlm-mobile-brand-name">Faculty Workload Portal</h1>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="wlm-desktop-brand-badge">VFSTR · Department of CSE</div>
+                <div className="wlm-dev-credit">
+                  <img
+                    src={`${pub}/developer.webp`}
+                    alt="Chanikya Chowdary Samineni"
+                    className="wlm-dev-avatar"
+                    width="44"
+                    height="44"
+                  />
+                  <div className="wlm-dev-meta">
+                    <span className="wlm-dev-label">✦ Developed by ✦</span>
+                    <a
+                      href="https://my-profile-ruby-eta.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="wlm-dev-name"
+                    >Chanikya Chowdary Samineni</a>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
         {/* Right Panel */}
         <div className="wlm-right">
-          <div className="wlm-site-name">Faculty Work Load Management</div>
+          {!isMobile && <div className="wlm-site-name">Faculty Work Load Management</div>}
 
           {/* ── Mode Switcher Tabs ── */}
           <div className="wlm-auth-tabs">
@@ -581,7 +629,7 @@ const LoginPage = ({ onLogin }) => {
               className={`wlm-auth-tab ${authMode === 'password' ? 'active' : ''}`}
               onClick={() => { setAuthMode('password'); setLoginError(''); }}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
@@ -592,7 +640,7 @@ const LoginPage = ({ onLogin }) => {
               className={`wlm-auth-tab ${authMode === 'otp' ? 'active' : ''}`}
               onClick={() => { setAuthMode('otp'); setSendError(''); setVerifyError(''); }}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                 <polyline points="22,6 12,13 2,6"/>
               </svg>
@@ -601,10 +649,9 @@ const LoginPage = ({ onLogin }) => {
             {authMode === 'forgot' && (
               <button
                 type="button"
-                className="wlm-auth-tab active"
-                style={{ background: 'rgba(245, 158, 11, 0.25)', borderColor: '#f59e0b' }}
+                className="wlm-auth-tab active is-reset-tab"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 2l-2 2m-1-1l-3 3m2-2l-3 3m2-2l-3 3M7 11a5 5 0 1 1 5 5H7v-5z"/>
                 </svg>
                 Reset Password
@@ -617,107 +664,109 @@ const LoginPage = ({ onLogin }) => {
              ════════════════════════════════════════════════ */}
           {authMode === 'password' && (
             <>
-              <h2 className="wlm-title">Member Login</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', marginBottom: '16px', lineHeight: 1.5 }}>
-                Enter your <strong style={{ color: '#fff' }}>Employee ID</strong> and password.
-              </p>
+              <div className="wlm-form-head">
+                <h2 className="wlm-title">Member Login</h2>
+                <p className="wlm-subtitle">
+                  Sign in with your <strong className="wlm-sub-highlight">Employee ID</strong> and password.
+                </p>
+              </div>
 
               <form className="wlm-form" onSubmit={handlePasswordLogin}>
-                {/* Employee ID or Email */}
-                <div className="wlm-input-group">
-                  <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                      <circle cx="12" cy="7" r="4"/>
-                    </svg>
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Employee ID or Email"
-                    value={employeeId}
-                    onChange={e => setEmployeeId(e.target.value)}
-                    className="wlm-input"
-                    required
-                    autoFocus
-                    autoComplete="username"
-                  />
+                {/* Employee ID */}
+                <div className="wlm-field-block">
+                  <label htmlFor="wlm-login-id" className="wlm-field-label">Employee ID</label>
+                  <div className="wlm-input-group">
+                    <span className="wlm-input-icon">
+                      <UserFieldIcon />
+                    </span>
+                    <input
+                      id="wlm-login-id"
+                      type="text"
+                      placeholder="Enter Employee ID"
+                      value={employeeId}
+                      onChange={e => setEmployeeId(e.target.value)}
+                      className="wlm-input"
+                      required
+                      autoFocus={!isMobile}
+                      autoComplete="username"
+                    />
+                  </div>
                 </div>
 
                 {/* Password Input */}
-                <div className="wlm-input-group">
-                  <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                  </span>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Password (Default: Mobile No)"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="wlm-input"
-                    required
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    className="wlm-eye-btn"
-                    onClick={() => setShowPassword(p => !p)}
-                    tabIndex={-1}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                        <line x1="1" y1="1" x2="23" y2="23"/>
-                      </svg>
-                    ) : (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                        <circle cx="12" cy="12" r="3"/>
-                      </svg>
-                    )}
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px 10px', marginTop: '-4px' }}>
-                  <span style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.7)' }}>
-                    Default Password: <b style={{ color: '#a5b4fc' }}>Registered Mobile No</b>
-                  </span>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="wlm-field-block">
+                  <div className="wlm-label-row">
+                    <label htmlFor="wlm-login-pw" className="wlm-field-label">Password</label>
                     <button
                       type="button"
-                      className="wlm-forgot-link"
-                      style={{ fontSize: '11.5px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#fcd34d', fontWeight: 600 }}
+                      className="wlm-inline-link-btn wlm-forgot-cta"
                       onClick={() => { setAuthMode('forgot'); setForgotStep('request'); setResetToken(''); setForgotError(''); }}
                     >
                       Forgot Password?
                     </button>
-                    <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px' }}>|</span>
+                  </div>
+                  <div className="wlm-input-group">
+                    <span className="wlm-input-icon">
+                      <LockFieldIcon />
+                    </span>
+                    <input
+                      id="wlm-login-pw"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Default: Registered Mobile No"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      onKeyUp={e => setCapsLockOn(Boolean(e.getModifierState && e.getModifierState('CapsLock')))}
+                      onKeyDown={e => setCapsLockOn(Boolean(e.getModifierState && e.getModifierState('CapsLock')))}
+                      className="wlm-input"
+                      required
+                      autoComplete="current-password"
+                    />
                     <button
                       type="button"
-                      className="wlm-forgot-link"
-                      style={{ fontSize: '11.5px', background: 'transparent', border: 'none', cursor: 'pointer' }}
-                      onClick={() => { setAuthMode('otp'); setStep('id'); }}
+                      className="wlm-eye-btn"
+                      onClick={() => setShowPassword(p => !p)}
+                      tabIndex={-1}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      Use OTP
+                      <EyeIcon open={showPassword} />
                     </button>
                   </div>
                 </div>
 
-                <button type="submit" className="wlm-login-btn" disabled={loginLoading} style={{ marginTop: '8px' }}>
+                {capsLockOn && (
+                  <div className="wlm-capslock-note" role="status">
+                    Caps Lock is on
+                  </div>
+                )}
+
+                <div className="wlm-helper-row">
+                  <span className="wlm-default-hint">
+                    <span className="wlm-hint-dot" aria-hidden="true" />
+                    First login? Use <b>Registered Mobile No</b>
+                  </span>
+                  {!isMobile && (
+                    <button
+                      type="button"
+                      className="wlm-inline-link-btn"
+                      onClick={() => { setAuthMode('otp'); setStep('id'); }}
+                    >
+                      Login via Email OTP
+                    </button>
+                  )}
+                </div>
+
+                <button type="submit" className="wlm-login-btn" disabled={loginLoading}>
                   {loginLoading
                     ? <><span className="wlm-btn-spinner" /> SIGNING IN…</>
                     : 'SIGN IN'}
                 </button>
 
-                {loginError && <p className="wlm-error">{loginError}</p>}
+                {loginError && (
+                  <div className="wlm-error" role="alert">
+                    <span aria-hidden="true">⚠</span>
+                    <span>{loginError}</span>
+                  </div>
+                )}
               </form>
             </>
           )}
@@ -728,13 +777,13 @@ const LoginPage = ({ onLogin }) => {
           {authMode === 'otp' && step === 'id' && (
             <>
               <h2 className="wlm-title">OTP Login</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', marginBottom: '20px', lineHeight: 1.5 }}>
-                Enter your <strong style={{ color: '#fff' }}>Employee ID</strong> to receive a one-time password on your registered email.
+              <p className="wlm-subtitle">
+                Enter your <strong className="wlm-sub-highlight">Employee ID</strong> to receive a one-time password on your registered email.
               </p>
               <form className="wlm-form" onSubmit={handleSendOtp}>
                 <div className="wlm-input-group">
                   <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
                       <circle cx="12" cy="7" r="4"/>
@@ -742,12 +791,12 @@ const LoginPage = ({ onLogin }) => {
                   </span>
                   <input
                     type="text"
-                    placeholder="Employee ID or Email"
+                    placeholder="Employee ID"
                     value={employeeId}
                     onChange={e => setEmployeeId(e.target.value)}
                     className="wlm-input"
                     required
-                    autoFocus
+                    autoFocus={!isMobile}
                     autoComplete="username"
                   />
                 </div>
@@ -760,11 +809,10 @@ const LoginPage = ({ onLogin }) => {
 
                 {sendError && <p className="wlm-error">{sendError}</p>}
 
-                <div style={{ textAlign: 'center', marginTop: '10px' }}>
+                <div className="wlm-center-back-row">
                   <button
                     type="button"
-                    className="wlm-forgot-link"
-                    style={{ fontSize: '12px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    className="wlm-inline-link-btn"
                     onClick={() => { setAuthMode('password'); }}
                   >
                     ← Back to Password Login
@@ -777,11 +825,11 @@ const LoginPage = ({ onLogin }) => {
           {authMode === 'otp' && step === 'otp' && (
             <>
               <h2 className="wlm-title">Enter OTP</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', marginBottom: '6px', lineHeight: 1.5 }}>
-                A 6-digit OTP has been sent to
+              <p className="wlm-subtitle" style={{ marginBottom: '6px' }}>
+                A 6-digit verification code has been sent to
               </p>
               {maskedEmail && (
-                <p style={{ fontSize: '14px', color: '#a5b4fc', fontWeight: 600, marginBottom: '20px', wordBreak: 'break-all' }}>
+                <p className="wlm-masked-email">
                   {maskedEmail}
                 </p>
               )}
@@ -825,19 +873,18 @@ const LoginPage = ({ onLogin }) => {
               </form>
 
               {/* Resend + Back */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '16px' }}>
+              <div className="wlm-helper-row" style={{ marginTop: '14px' }}>
                 <button
                   type="button"
-                  className="wlm-forgot-link"
-                  style={{ fontSize: '13px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  className="wlm-inline-link-btn"
                   onClick={() => { setStep('id'); setSendError(''); setVerifyError(''); }}
                 >
                   ← Change ID
                 </button>
                 <button
                   type="button"
-                  className="wlm-forgot-link"
-                  style={{ fontSize: '13px', opacity: resendCooldown > 0 ? 0.5 : 1, cursor: resendCooldown > 0 ? 'default' : 'pointer', background: 'transparent', border: 'none' }}
+                  className="wlm-inline-link-btn"
+                  style={{ opacity: resendCooldown > 0 ? 0.5 : 1, cursor: resendCooldown > 0 ? 'default' : 'pointer' }}
                   onClick={handleResendOtp}
                   disabled={resendCooldown > 0 || sendLoading}
                 >
@@ -853,14 +900,14 @@ const LoginPage = ({ onLogin }) => {
           {authMode === 'forgot' && forgotStep === 'request' && (
             <>
               <h2 className="wlm-title">Reset Password</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', marginBottom: '18px', lineHeight: 1.5 }}>
-                Enter your <strong style={{ color: '#fff' }}>Employee ID</strong> or <strong style={{ color: '#fff' }}>registered Email</strong> to receive a 6-digit verification code.
+              <p className="wlm-subtitle">
+                Enter your <strong className="wlm-sub-highlight">Employee ID</strong> to receive a 6-digit verification code.
               </p>
 
               <form className="wlm-form" onSubmit={handleRequestReset}>
                 <div className="wlm-input-group">
                   <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
                       <circle cx="12" cy="7" r="4"/>
@@ -868,12 +915,12 @@ const LoginPage = ({ onLogin }) => {
                   </span>
                   <input
                     type="text"
-                    placeholder="Employee ID or Registered Email"
+                    placeholder="Employee ID"
                     value={employeeId}
                     onChange={e => setEmployeeId(e.target.value)}
                     className="wlm-input"
                     required
-                    autoFocus
+                    autoFocus={!isMobile}
                     autoComplete="username"
                   />
                 </div>
@@ -886,11 +933,10 @@ const LoginPage = ({ onLogin }) => {
 
                 {forgotError && <p className="wlm-error">{forgotError}</p>}
 
-                <div style={{ textAlign: 'center', marginTop: '14px' }}>
+                <div className="wlm-center-back-row">
                   <button
                     type="button"
-                    className="wlm-forgot-link"
-                    style={{ fontSize: '12px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    className="wlm-inline-link-btn"
                     onClick={() => { setAuthMode('password'); }}
                   >
                     ← Back to Password Login
@@ -903,18 +949,18 @@ const LoginPage = ({ onLogin }) => {
           {authMode === 'forgot' && forgotStep === 'reset' && (
             <>
               <h2 className="wlm-title">Set New Password</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.75)', marginBottom: '6px', lineHeight: 1.5 }}>
+              <p className="wlm-subtitle" style={{ marginBottom: '6px' }}>
                 {resetToken ? 'Resetting password via authorized link for:' : 'Enter the 6-digit verification code sent to:'}
               </p>
-              <p style={{ fontSize: '14px', color: '#a5b4fc', fontWeight: 600, marginBottom: '16px', wordBreak: 'break-all' }}>
+              <p className="wlm-masked-email">
                 {forgotMaskedEmail || employeeId}
               </p>
 
               <form className="wlm-form" onSubmit={handleConfirmReset}>
                 {!resetToken && (
-                  <div className="wlm-input-group" style={{ marginBottom: '12px' }}>
+                  <div className="wlm-input-group">
                     <span className="wlm-input-icon">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                      <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
                         fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                       </svg>
@@ -927,15 +973,15 @@ const LoginPage = ({ onLogin }) => {
                       className="wlm-input"
                       maxLength={6}
                       required
-                      autoFocus
+                      autoFocus={!isMobile}
                     />
                   </div>
                 )}
 
                 {/* New Password */}
-                <div className="wlm-input-group" style={{ marginBottom: '12px' }}>
+                <div className="wlm-input-group">
                   <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                       <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
@@ -955,28 +1001,29 @@ const LoginPage = ({ onLogin }) => {
                     className="wlm-eye-btn"
                     onClick={() => setShowNewResetPassword(p => !p)}
                     tabIndex={-1}
+                    aria-label={showNewResetPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showNewResetPassword ? '👁️' : '🔒'}
+                    <EyeIcon open={showNewResetPassword} />
                   </button>
                 </div>
 
                 {/* Password Strength Indicator */}
                 {newResetPassword && (
-                  <div style={{ marginBottom: '12px', background: 'rgba(0,0,0,0.2)', padding: '8px 12px', borderRadius: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
-                      <span style={{ color: 'rgba(255,255,255,0.7)' }}>Strength:</span>
+                  <div className="wlm-strength-box">
+                    <div className="wlm-strength-head">
+                      <span>Strength:</span>
                       <strong style={{ color: resetPassStrength.color }}>{resetPassStrength.label}</strong>
                     </div>
-                    <div style={{ width: '100%', height: '4px', background: 'rgba(255,255,255,0.15)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div className="wlm-strength-track">
                       <div style={{ width: resetPassStrength.width, height: '100%', background: resetPassStrength.color, transition: 'all 0.3s' }} />
                     </div>
                   </div>
                 )}
 
                 {/* Confirm Password */}
-                <div className="wlm-input-group" style={{ marginBottom: '12px' }}>
+                <div className="wlm-input-group">
                   <span className="wlm-input-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
                       fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
@@ -995,22 +1042,23 @@ const LoginPage = ({ onLogin }) => {
                     className="wlm-eye-btn"
                     onClick={() => setShowConfirmResetPassword(p => !p)}
                     tabIndex={-1}
+                    aria-label={showConfirmResetPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showConfirmResetPassword ? '👁️' : '🔒'}
+                    <EyeIcon open={showConfirmResetPassword} />
                   </button>
                 </div>
 
                 {confirmResetPassword && (
-                  <div style={{ fontSize: '11px', marginBottom: '10px' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 600 }}>
                     {newResetPassword === confirmResetPassword ? (
-                      <span style={{ color: '#86efac' }}>✓ Passwords match</span>
+                      <span style={{ color: '#16a34a' }}>✓ Passwords match</span>
                     ) : (
-                      <span style={{ color: '#fca5a5' }}>✕ Passwords do not match</span>
+                      <span style={{ color: '#dc2626' }}>✕ Passwords do not match</span>
                     )}
                   </div>
                 )}
 
-                <button type="submit" className="wlm-login-btn" disabled={forgotLoading} style={{ marginTop: '8px' }}>
+                <button type="submit" className="wlm-login-btn" disabled={forgotLoading} style={{ marginTop: '6px' }}>
                   {forgotLoading
                     ? <><span className="wlm-btn-spinner" /> UPDATING PASSWORD…</>
                     : 'RESET PASSWORD'}
@@ -1018,19 +1066,18 @@ const LoginPage = ({ onLogin }) => {
 
                 {forgotError && <p className="wlm-error">{forgotError}</p>}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '14px' }}>
+                <div className="wlm-helper-row" style={{ marginTop: '8px' }}>
                   <button
                     type="button"
-                    className="wlm-forgot-link"
-                    style={{ fontSize: '12px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                    className="wlm-inline-link-btn"
                     onClick={() => { setForgotStep('request'); setResetToken(''); setForgotError(''); }}
                   >
                     ← Change ID
                   </button>
                   <button
                     type="button"
-                    className="wlm-forgot-link"
-                    style={{ fontSize: '12px', opacity: forgotCooldown > 0 ? 0.5 : 1, cursor: forgotCooldown > 0 ? 'default' : 'pointer', background: 'transparent', border: 'none' }}
+                    className="wlm-inline-link-btn"
+                    style={{ opacity: forgotCooldown > 0 ? 0.5 : 1, cursor: forgotCooldown > 0 ? 'default' : 'pointer' }}
                     onClick={handleRequestReset}
                     disabled={forgotCooldown > 0 || forgotLoading}
                   >
@@ -1043,68 +1090,42 @@ const LoginPage = ({ onLogin }) => {
 
           {authMode === 'forgot' && forgotStep === 'success' && resetSuccessInfo && (
             <>
-              <h2 className="wlm-title" style={{ color: '#86efac' }}>Password Reset!</h2>
-              <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.85)', marginBottom: '16px', lineHeight: 1.5 }}>
+              <h2 className="wlm-title wlm-title-success">Password Reset!</h2>
+              <p className="wlm-subtitle">
                 Your account password has been successfully reset.
               </p>
 
-              <div style={{
-                background: 'rgba(0, 0, 0, 0.35)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                marginBottom: '16px',
-                fontSize: '12.5px',
-                color: '#e2e8f0',
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px', marginBottom: '6px' }}>
-                  <span style={{ color: 'rgba(255,255,255,0.6)' }}>Account:</span>
-                  <strong style={{ color: '#fff', wordBreak: 'break-word' }}>{resetSuccessInfo.account}</strong>
+              <div className="wlm-reset-summary">
+                <div className="wlm-reset-summary-row">
+                  <span className="wlm-reset-key">Account:</span>
+                  <strong className="wlm-reset-val">{resetSuccessInfo.account}</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 10px' }}>
-                  <span style={{ color: 'rgba(255,255,255,0.6)' }}>Date & Time:</span>
-                  <span style={{ color: '#a5b4fc' }}>{new Date(resetSuccessInfo.changedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>
+                <div className="wlm-reset-summary-row">
+                  <span className="wlm-reset-key">Date &amp; Time:</span>
+                  <span className="wlm-reset-time">{new Date(resetSuccessInfo.changedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>
                 </div>
               </div>
 
               {/* Secure Password Reveal & Copy Box */}
-              <div style={{ marginBottom: '16px' }}>
-                <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)', display: 'block', marginBottom: '6px' }}>
+              <div className="wlm-secret-wrap">
+                <span className="wlm-secret-label">
                   Your New Password:
                 </span>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  background: 'rgba(255,255,255,0.1)',
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  borderRadius: '8px',
-                  padding: '6px 10px',
-                  gap: '8px',
-                }}>
+                <div className="wlm-secret-box">
                   <input
                     type={showSuccessResetPassword ? 'text' : 'password'}
                     readOnly
                     value={resetSuccessInfo.savedPassword}
-                    style={{
-                      flex: '1 1 140px',
-                      minWidth: 0,
-                      border: 'none',
-                      background: 'transparent',
-                      fontFamily: 'monospace',
-                      fontSize: '16px',
-                      fontWeight: 700,
-                      color: '#fff',
-                      outline: 'none',
-                    }}
+                    className="wlm-secret-input"
                   />
                   <button
                     type="button"
                     onClick={() => setShowSuccessResetPassword(s => !s)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.7)', padding: '6px 8px', minWidth: '34px', minHeight: '34px', fontSize: '14px' }}
+                    className="wlm-secret-toggle"
                     title={showSuccessResetPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showSuccessResetPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showSuccessResetPassword ? '👁️' : '🔒'}
+                    <EyeIcon open={showSuccessResetPassword} />
                   </button>
                   <button
                     type="button"
@@ -1113,18 +1134,7 @@ const LoginPage = ({ onLogin }) => {
                       setCopiedResetPassword(true);
                       setTimeout(() => setCopiedResetPassword(false), 2000);
                     }}
-                    style={{
-                      background: copiedResetPassword ? '#10b981' : '#4f46e5',
-                      color: '#ffffff',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '7px 12px',
-                      minHeight: '34px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      transition: 'background 0.2s',
-                    }}
+                    className={`wlm-secret-copy${copiedResetPassword ? ' is-copied' : ''}`}
                   >
                     {copiedResetPassword ? '✓ Copied' : 'Copy'}
                   </button>
@@ -1132,21 +1142,11 @@ const LoginPage = ({ onLogin }) => {
               </div>
 
               {/* Requirement 3 Important Alert Box */}
-              <div style={{
-                background: 'rgba(245, 158, 11, 0.15)',
-                borderLeft: '4px solid #f59e0b',
-                padding: '10px 14px',
-                borderRadius: '6px',
-                color: '#fef3c7',
-                fontSize: '12.5px',
-                lineHeight: 1.5,
-                marginBottom: '16px',
-                textAlign: 'left',
-              }}>
+              <div className="wlm-alert-warn">
                 <strong>Important:</strong> Please take a screenshot of your new password for future logins and store it securely, or save it in your password manager.
               </div>
 
-              <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.65)', marginBottom: '18px', lineHeight: 1.4 }}>
+              <p className="wlm-subtitle" style={{ fontSize: '12px', marginBottom: '16px' }}>
                 ✉️ A confirmation email has been sent to your registered institutional email address linked with Department of CSE, VFSTR.
               </p>
 
@@ -1161,31 +1161,39 @@ const LoginPage = ({ onLogin }) => {
             </>
           )}
 
-          <div
-            style={{
-              marginTop: '18px',
-              paddingTop: '12px',
-              borderTop: '1px solid rgba(255,255,255,0.12)',
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              gap: '10px',
-              flexWrap: 'wrap',
-              fontSize: '12px',
-              color: 'rgba(255,255,255,0.65)',
-            }}
-          >
-            <Link to="/privacy-policy" style={{ color: '#c7d2fe', textDecoration: 'none', fontWeight: 500 }}>
+          <div className="wlm-legal-bar">
+            <Link to="/privacy-policy" className="wlm-legal-link">
               Privacy Policy
             </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/terms" style={{ color: '#c7d2fe', textDecoration: 'none', fontWeight: 500 }}>
+            <span className="wlm-legal-sep" aria-hidden="true">·</span>
+            <Link to="/terms" className="wlm-legal-link">
               Terms &amp; Conditions
             </Link>
           </div>
 
         </div>
       </div>
+
+      {isMobile && (
+        <div className="wlm-dev-credit wlm-dev-credit-mobile">
+          <img
+            src={`${pub}/developer.webp`}
+            alt="Chanikya Chowdary Samineni"
+            className="wlm-dev-avatar"
+            width="38"
+            height="38"
+          />
+          <div className="wlm-dev-meta">
+            <span className="wlm-dev-label">✦ Developed by ✦</span>
+            <a
+              href="https://my-profile-ruby-eta.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wlm-dev-name"
+            >Chanikya Chowdary Samineni</a>
+          </div>
+        </div>
+      )}
 
       {/* ── Force Password Change Modal (First Login with Default Mobile No) ── */}
       {showForceChange && (

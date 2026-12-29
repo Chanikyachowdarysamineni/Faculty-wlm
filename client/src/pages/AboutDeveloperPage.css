@@ -1,0 +1,339 @@
+.adp-page {
+  min-height: 100dvh;
+  background: radial-gradient(125% 58% at 50% 0%, #e4e9fb 0%, #f1f4fc 44%, #f7f9fe 100%);
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  padding-bottom: max(28px, env(safe-area-inset-bottom, 24px));
+  box-sizing: border-box;
+}
+
+.adp-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(242, 245, 255, 0.92);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(203, 213, 235, 0.65);
+  padding: max(10px, env(safe-area-inset-top, 10px)) 14px 10px;
+}
+
+.adp-topbar-inner {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adp-back-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px !important;
+  min-height: 40px !important;
+  border-radius: 12px;
+  border: 1px solid #d5e0f7;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(37, 87, 214, 0.08);
+}
+
+.adp-back-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.adp-app-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f5;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.adp-chip-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.adp-main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adp-hero-card {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #dfe7f6;
+  border-radius: 24px;
+  padding: 26px 18px 22px;
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(24, 39, 75, 0.07);
+}
+
+.adp-hero-glow {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 92px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #3730a3 58%, #4f46e5 100%);
+  pointer-events: none;
+}
+
+.adp-avatar-ring {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  margin: 14px auto 14px;
+  border-radius: 50%;
+  padding: 4px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  z-index: 1;
+}
+
+.adp-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.adp-verified-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+}
+
+.adp-name {
+  margin: 0;
+  font-size: clamp(20px, 4.8vw, 24px);
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.adp-designation-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #2557d6;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.adp-bio {
+  margin: 12px auto 0;
+  max-width: 520px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.adp-section-card {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #e4ebf7;
+  border-radius: 20px;
+  padding: 15px 14px;
+  box-shadow: 0 6px 20px rgba(24, 39, 75, 0.045);
+}
+
+.adp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.adp-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.adp-section-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.adp-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.adp-link-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1px solid #e6ecf8;
+  background: #f8faff;
+  text-decoration: none;
+  color: #0f172a;
+  transition: transform 0.13s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.adp-link-row:active,
+.adp-link-row:hover {
+  background: #eef3ff;
+  border-color: #93b4fc;
+}
+
+.adp-link-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.adp-link-icon.is-indigo {
+  background: #e8efff;
+  color: #2557d6;
+}
+
+.adp-link-icon.is-slate {
+  background: #eef2f7;
+  color: #1e293b;
+}
+
+.adp-link-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.adp-link-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.adp-link-sub {
+  font-size: 12px;
+  color: #2557d6;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adp-link-arrow {
+  font-size: 17px;
+  font-weight: 700;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.adp-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adp-meta-tile {
+  background: #f8faff;
+  border: 1px solid #e6ecf8;
+  border-radius: 13px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adp-meta-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.adp-meta-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.adp-meta-val.adp-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.adp-legal-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid #eef2f9;
+}
+
+.adp-legal-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2557d6;
+  background: #f1f5ff;
+  border: 1px solid #dbe4f8;
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+@media (max-width: 360px) {
+  .adp-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}

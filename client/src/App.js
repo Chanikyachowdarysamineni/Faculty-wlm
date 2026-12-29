@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import API from './config';
 import ErrorBoundary from './ErrorBoundary';
 import ToastProvider from './Toast';
@@ -32,16 +32,136 @@ function loadSavedUser() {
   }
 }
 
+const PUBLIC_SHORTCUT_ROUTES = new Set(['/about-developer', '/developer', '/privacy-policy', '/terms', '/terms-and-conditions']);
+
+function normalizeDeepLinkRoute(rawUrlOrPath) {
+  if (!rawUrlOrPath || typeof rawUrlOrPath !== 'string') return '';
+  let route = rawUrlOrPath.trim();
+  if (!route) return '';
+
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(route)) {
+    try {
+      const parsed = new URL(route);
+      route = parsed.pathname || '';
+      if ((!route || route === '/') && parsed.host && parsed.host !== 'app') {
+        route = `/${parsed.host}`;
+      }
+    } catch {
+      const idx = route.indexOf('://');
+      if (idx !== -1) {
+        route = route.slice(idx + 3).replace(/^app/, '');
+      }
+    }
+  }
+
+  route = route.replace(/^\/csefaculty(?=\/|$)/i, '');
+  if (!route.startsWith('/')) route = `/${route}`;
+  route = route.replace(/\/+$/, '') || '/';
+
+  if (route === '/faculty-preferences') return '/faculty-form';
+  return route;
+}
+
+function DeepLinkHandler({ currentUser }) {
+  const navigate = useNavigate();
+  const prevUserRef = useRef(currentUser);
+  const coldHandledRef = useRef(false);
+
+  const dispatchRoute = useCallback(
+    (rawRoute) => {
+      const target = normalizeDeepLinkRoute(rawRoute);
+      if (!target) return;
+
+      if (PUBLIC_SHORTCUT_ROUTES.has(target) || currentUser) {
+        try { sessionStorage.removeItem('wlm_pending_shortcut'); } catch {}
+        navigate(target, { replace: false });
+      } else {
+        try { sessionStorage.setItem('wlm_pending_shortcut', target); } catch {}
+        navigate('/login', { replace: false });
+      }
+    },
+    [currentUser, navigate]
+  );
+
+  // Resume pending shortcut after successful authentication
+  useEffect(() => {
+    const justLoggedIn = !prevUserRef.current && Boolean(currentUser);
+    prevUserRef.current = currentUser;
+    if (!justLoggedIn && !currentUser) return;
+    try {
+      const pending = sessionStorage.getItem('wlm_pending_shortcut');
+      if (pending && currentUser) {
+        sessionStorage.removeItem('wlm_pending_shortcut');
+        navigate(pending, { replace: true });
+      }
+    } catch {}
+  }, [currentUser, navigate]);
+
+  // Cold-start + warm-start Android App Shortcuts & Capacitor deep links
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const consumeNativePending = () => {
+      try {
+        const pending = window.AndroidDeepLink?.consumePendingRoute?.();
+        if (pending) {
+          coldHandledRef.current = true;
+          dispatchRoute(pending);
+        }
+      } catch {}
+    };
+
+    consumeNativePending();
+
+    const onNativeEvent = (e) => {
+      const raw = e?.detail?.route || e?.detail;
+      if (raw) {
+        try { window.AndroidDeepLink?.consumePendingRoute?.(); } catch {}
+        dispatchRoute(raw);
+      }
+    };
+    window.addEventListener('wlm:deeplink', onNativeEvent);
+
+    const cap = window.Capacitor;
+    let urlListenerHandle = null;
+    if (cap?.isNativePlatform?.() && cap.Plugins?.App) {
+      cap.Plugins.App.getLaunchUrl?.()
+        .then((res) => {
+          if (res?.url && !coldHandledRef.current) {
+            coldHandledRef.current = true;
+            dispatchRoute(res.url);
+          }
+        })
+        .catch(() => {});
+
+      urlListenerHandle = cap.Plugins.App.addListener?.('appUrlOpen', (event) => {
+        if (event?.url) dispatchRoute(event.url);
+      });
+    }
+
+    return () => {
+      window.removeEventListener('wlm:deeplink', onNativeEvent);
+      Promise.resolve(urlListenerHandle).then((h) => h?.remove?.()).catch(() => {});
+    };
+  }, [dispatchRoute]);
+
+  return null;
+}
+
 function AppContent({
   currentUser,
 }) {
   if (currentUser) {
+    let pendingShortcut = null;
+    try {
+      pendingShortcut = sessionStorage.getItem('wlm_pending_shortcut');
+    } catch {}
     return (
       <Routes>
         {protectedRoutes.map((route, index) => (
           <Route key={index} path={route.path} element={route.element} />
         ))}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={pendingShortcut || '/'} replace />} />
       </Routes>
     );
   }
@@ -158,6 +278,7 @@ function App() {
             <AcademicPeriodProvider currentUser={currentUser}>
               <ToastProvider>
                 <LoadingProvider>
+                  <DeepLinkHandler currentUser={currentUser} />
                   <AppContent 
                     currentUser={currentUser}
                   />

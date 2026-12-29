@@ -44,16 +44,30 @@
     {
       "name": "Dashboard",
       "short_name": "Dashboard",
-      "description": "Open FWMS Dashboard",
-      "url": "/csefaculty/",
-      "icons": [{ "src": "/csefaculty/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "description": "Open CSE Faculty Workload Dashboard",
+      "url": "/csefaculty/dashboard",
+      "icons": [{ "src": "/csefaculty/icons/shortcut-dashboard.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Course Preferences",
-      "short_name": "Preferences",
-      "description": "Submit or review faculty course preferences",
+      "name": "Faculty Workload",
+      "short_name": "Workload",
+      "description": "View assigned faculty teaching workload",
+      "url": "/csefaculty/faculty-workload",
+      "icons": [{ "src": "/csefaculty/icons/shortcut-workload.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Faculty Form",
+      "short_name": "Form",
+      "description": "Open course preference submission form",
       "url": "/csefaculty/faculty-form",
-      "icons": [{ "src": "/csefaculty/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/csefaculty/icons/shortcut-form.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "About Developer",
+      "short_name": "Developer",
+      "description": "Developer profile & portfolio information",
+      "url": "/csefaculty/about-developer",
+      "icons": [{ "src": "/csefaculty/icons/shortcut-developer.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

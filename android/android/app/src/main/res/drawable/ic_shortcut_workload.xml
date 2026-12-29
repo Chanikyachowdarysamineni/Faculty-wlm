@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Soft circular shortcut backing matching Android 48dp safe margin -->
+    <path
+        android:fillColor="#EEF2FF"
+        android:strokeColor="#C7D2FE"
+        android:strokeWidth="1"
+        android:pathData="M24,4 A20,20 0 1,1 23.99,4 Z" />
+
+    <!-- Briefcase / Workload Hours Icon -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1D4ED8"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M15,20 h18 a2,2 0 0 1 2,2 v9 a2,2 0 0 1 -2,2 h-18 a2,2 0 0 1 -2,-2 v-9 a2,2 0 0 1 2,-2 z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1D4ED8"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M20,20 v-2.2 a1.8,1.8 0 0 1 1.8,-1.8 h4.4 a1.8,1.8 0 0 1 1.8,1.8 v2.2" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4F46E5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M14,25.5 h20" />
+</vector>

@@ -30,10 +30,56 @@ import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
     private WebView printWebViewRef;
+    private volatile String pendingShortcutRoute = null;
+
+    private String extractShortcutRoute(Intent intent) {
+        if (intent == null) return null;
+        String extraRoute = intent.getStringExtra("shortcut_route");
+        if (extraRoute != null && !extraRoute.trim().isEmpty()) {
+            return extraRoute.trim();
+        }
+        Uri data = intent.getData();
+        if (data != null && "com.vignan.csefaculty".equalsIgnoreCase(data.getScheme())) {
+            String path = data.getPath();
+            if (path != null && !path.trim().isEmpty()) {
+                return path.trim();
+            }
+            String host = data.getHost();
+            if (host != null && !"app".equalsIgnoreCase(host)) {
+                return "/" + host;
+            }
+        }
+        return null;
+    }
+
+    private void handleIncomingShortcutIntent(Intent intent, boolean dispatchLiveEvent) {
+        final String route = extractShortcutRoute(intent);
+        if (route == null || route.isEmpty()) return;
+        pendingShortcutRoute = route;
+        if (dispatchLiveEvent && this.bridge != null && this.bridge.getWebView() != null) {
+            final String safeJsRoute = route.replace("\\", "\\\\").replace("'", "\\'");
+            runOnUiThread(() -> {
+                if (this.bridge != null && this.bridge.getWebView() != null) {
+                    this.bridge.getWebView().evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('wlm:deeplink', { detail: { route: '" + safeJsRoute + "' } }));",
+                        null
+                    );
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingShortcutIntent(intent, true);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        handleIncomingShortcutIntent(getIntent(), false);
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
             WebView.setWebContentsDebuggingEnabled(false);
@@ -54,6 +100,16 @@ public class MainActivity extends BridgeActivity {
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().addJavascriptInterface(new AndroidExportBridge(), "AndroidExporter");
+            this.bridge.getWebView().addJavascriptInterface(new AndroidDeepLinkBridge(), "AndroidDeepLink");
+        }
+    }
+
+    private final class AndroidDeepLinkBridge {
+        @JavascriptInterface
+        public String consumePendingRoute() {
+            String route = pendingShortcutRoute;
+            pendingShortcutRoute = null;
+            return route == null ? "" : route;
         }
     }
 

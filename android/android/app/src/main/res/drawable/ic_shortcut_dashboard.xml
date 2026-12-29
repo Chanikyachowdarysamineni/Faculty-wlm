@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Soft circular shortcut backing matching Android 48dp safe margin -->
+    <path
+        android:fillColor="#EEF2FF"
+        android:strokeColor="#C7D2FE"
+        android:strokeWidth="1"
+        android:pathData="M24,4 A20,20 0 1,1 23.99,4 Z" />
+
+    <!-- 4-Tile Dashboard Grid Icon -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M15,15 h7.2 a1.4,1.4 0 0 1 1.4,1.4 v5.8 a1.4,1.4 0 0 1 -1.4,1.4 h-7.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-5.8 a1.4,1.4 0 0 1 1.4,-1.4 z
+                          M25.8,15 h7.2 a1.4,1.4 0 0 1 1.4,1.4 v5.8 a1.4,1.4 0 0 1 -1.4,1.4 h-7.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-5.8 a1.4,1.4 0 0 1 1.4,-1.4 z
+                          M15,24.4 h7.2 a1.4,1.4 0 0 1 1.4,1.4 v5.8 a1.4,1.4 0 0 1 -1.4,1.4 h-7.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-5.8 a1.4,1.4 0 0 1 1.4,-1.4 z
+                          M25.8,24.4 h7.2 a1.4,1.4 0 0 1 1.4,1.4 v5.8 a1.4,1.4 0 0 1 -1.4,1.4 h-7.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-5.8 a1.4,1.4 0 0 1 1.4,-1.4 z" />
+</vector>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="shortcut_dashboard"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_dashboard"
+        android:shortcutShortLabel="@string/shortcut_dashboard_short"
+        android:shortcutLongLabel="@string/shortcut_dashboard_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.vignan.csefaculty"
+            android:targetClass="com.vignan.csefaculty.MainActivity"
+            android:data="com.vignan.csefaculty://app/dashboard">
+            <extra android:name="shortcut_route" android:value="/dashboard" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_faculty_workload"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_workload"
+        android:shortcutShortLabel="@string/shortcut_workload_short"
+        android:shortcutLongLabel="@string/shortcut_workload_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.vignan.csefaculty"
+            android:targetClass="com.vignan.csefaculty.MainActivity"
+            android:data="com.vignan.csefaculty://app/faculty-workload">
+            <extra android:name="shortcut_route" android:value="/faculty-workload" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_faculty_form"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_faculty_form"
+        android:shortcutShortLabel="@string/shortcut_faculty_form_short"
+        android:shortcutLongLabel="@string/shortcut_faculty_form_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.vignan.csefaculty"
+            android:targetClass="com.vignan.csefaculty.MainActivity"
+            android:data="com.vignan.csefaculty://app/faculty-form">
+            <extra android:name="shortcut_route" android:value="/faculty-form" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_about_developer"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_developer"
+        android:shortcutShortLabel="@string/shortcut_about_developer_short"
+        android:shortcutLongLabel="@string/shortcut_about_developer_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.vignan.csefaculty"
+            android:targetClass="com.vignan.csefaculty.MainActivity"
+            android:data="com.vignan.csefaculty://app/about-developer">
+            <extra android:name="shortcut_route" android:value="/about-developer" />
+        </intent>
+    </shortcut>
+
+</shortcuts>

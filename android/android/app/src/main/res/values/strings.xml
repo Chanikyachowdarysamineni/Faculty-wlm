@@ -4,4 +4,14 @@
     <string name="title_activity_main">CSE Faculty Work</string>
     <string name="package_name">com.vignan.csefaculty</string>
     <string name="custom_url_scheme">com.vignan.csefaculty</string>
+
+    <!-- Home Screen App Shortcut Labels -->
+    <string name="shortcut_dashboard_short">Dashboard</string>
+    <string name="shortcut_dashboard_long">Dashboard</string>
+    <string name="shortcut_workload_short">Faculty Workload</string>
+    <string name="shortcut_workload_long">Faculty Workload</string>
+    <string name="shortcut_faculty_form_short">Faculty Form</string>
+    <string name="shortcut_faculty_form_long">Faculty Form</string>
+    <string name="shortcut_about_developer_short">About Developer</string>
+    <string name="shortcut_about_developer_long">About Developer</string>
 </resources>
