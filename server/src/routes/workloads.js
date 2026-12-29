@@ -1597,9 +1597,12 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
 
       // CRITICAL: Validate that the selected year matches the course's year
       if (course) {
-        // Course has an explicit year - validate it matches the submitted year
+        // Course has an explicit year - validate it matches the submitted year (strip M.Tech_ prefix)
         const courseYear = resolveCourseYear(course);
-        if (courseYear !== normalizedYear) {
+        const comparableCourseYear = course.program === 'M.Tech' ? String(courseYear).replace(/^M\.Tech_/i, '') : courseYear;
+        const comparableCreateYear = course.program === 'M.Tech' ? String(normalizedYear).replace(/^M\.Tech_/i, '') : normalizedYear;
+        if (comparableCourseYear !== comparableCreateYear) {
+          await session.abortTransaction();
           logger.warn('Year mismatch for course', { 
             courseId, 
             courseSubjectCode: course.subjectCode,
@@ -1619,7 +1622,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         session.endSession();
         return sendError(res, 'Validation failed: Semester is required', 400);
       }
-      if (course && course.semester && course.semester !== semType) {
+      if (course && course.semester && String(course.semester).trim().toUpperCase() !== String(semType).trim().toUpperCase()) {
         await session.abortTransaction();
         session.endSession();
         return sendError(res, `Course belongs to ${course.semester} semester, but active context is ${semType} semester.`, 400);
@@ -1690,9 +1693,10 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         if (existingMain) {
           if (existingMain.empId === effectiveMember.empId) {
             // Same faculty member: update hours instead of throwing 409
-            existingMain.manualL = manualL ?? effectiveCourse.L;
-            existingMain.manualT = manualT ?? effectiveCourse.T;
-            existingMain.manualP = manualP ?? effectiveCourse.P;
+            const parseNum = (v, fb) => (v !== undefined && v !== null && String(v).trim() !== '' ? Number(v) : Number(fb ?? 0));
+            existingMain.manualL = parseNum(manualL, effectiveCourse.L);
+            existingMain.manualT = parseNum(manualT, effectiveCourse.T);
+            existingMain.manualP = parseNum(manualP, effectiveCourse.P);
             existingMain.empName = effectiveMember.name;
             existingMain.designation = effectiveMember.designation;
             existingMain.department = effectiveMember.department || 'CSE';

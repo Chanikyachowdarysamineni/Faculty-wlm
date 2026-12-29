@@ -506,6 +506,7 @@ const AdminOverview = ({ user }) => {
           taDesignationsCount={taDesignationsCount}
           facultyDesignationsCount={facultyDesignationsCount}
           onOpenDesignation={(desigId) => navigate(`/admin/designations/${desigId}`)}
+          onOpenDesignationsPage={() => navigate('/admin/designations')}
           onNavigate={(path) => navigate(path)}
           loading={loading}
         />

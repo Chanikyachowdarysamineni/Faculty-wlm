@@ -14,6 +14,7 @@ const Workload    = require('../models/Workload');
 const CourseAllocation = require('../models/CourseAllocation');
 const Setting     = require('../models/Setting');
 const { sendSuccess, sendError, sendValidationError, sendConflict, sendNotFound, sendCreated, sendPaginated } = require('../utils/response');
+const logger      = require('../utils/logger');
 const { requireAuth, requireAdmin, requireSelfOrAdmin } = require('../middleware/auth');
 const requireAcademicPeriod = require('../middleware/academicPeriod');
 const { getFacultyWorkloadSummary, getFacultyWorkloadReport } = require('../utils/workloadHours');

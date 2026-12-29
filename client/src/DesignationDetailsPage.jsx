@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import { exportAsCSV, exportAsExcel } from './utils/exportUtils';
@@ -19,7 +19,10 @@ import './DesignationDetailsPage.css';
 const DesignationDetailsPage = () => {
   const { designationId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useMobileExperience();
+  const backTarget = location.state?.from || (isMobile ? '/admin/designations' : '/dashboard');
+  const backText = backTarget === '/admin/designations' ? 'All Designations' : 'Home Dashboard';
   const { currentUser, onLogout } = useAuth();
   const { selectedAcademicYear, selectedSemester } = useAcademicPeriod();
   const { showToast } = useToast();
@@ -219,9 +222,9 @@ const DesignationDetailsPage = () => {
           isAdmin={true}
           onBack={() => {
             try { sessionStorage.setItem('wlm_dash_mode', 'admin'); } catch {}
-            navigate('/dashboard');
+            navigate(backTarget);
           }}
-          backLabel="Back to Dashboard"
+          backLabel={`Back to ${backText}`}
           onOpenProfile={() => navigate('/profile')}
           onLogout={onLogout}
         />

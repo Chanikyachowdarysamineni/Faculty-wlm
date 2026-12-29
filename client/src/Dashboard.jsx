@@ -1691,6 +1691,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                       taDesignationsCount={taDesignationsCount}
                                       facultyDesignationsCount={facultyDesignationsCount}
                                       onOpenDesignation={(desigId) => navigate(`/admin/designations/${desigId}`)}
+                                      onOpenDesignationsPage={() => navigate('/admin/designations')}
                                       onNavigate={(path) => {
                                         if (path === '/faculty') {
                                           handleNavClick('faculty');

@@ -65,11 +65,16 @@ export const InkoraAdminOverview = ({
   taDesignationsCount = 0,
   facultyDesignationsCount = 0,
   onOpenDesignation,
+  onOpenDesignationsPage,
   onNavigate,
   onRetrySync,
   syncText = '',
   loading = false,
 }) => {
+  const totalDesigStaff = (rawDesignations || []).reduce((sum, d) => sum + (Number(d.count) || 0), 0);
+  const overloadedDesigCount = (rawDesignations || []).filter(
+    (d) => Number(d.remainingCapacity ?? 0) < 0 || Boolean(d.isOverloaded)
+  ).length;
   return (
     <div className="ik-overview">
       {/* Compact sync status strip (replaces large segmented strip card cleanly) */}
@@ -185,92 +190,61 @@ export const InkoraAdminOverview = ({
         </button>
       </div>
 
-      {/* ── Section Header + Filter Pills ── */}
-      <div className="ik-section-head">
-        <h2 className="ik-section-title">Designations</h2>
-        <button
-          type="button"
-          className="ik-view-all-link"
-          onClick={() => onToggleExpand && onToggleExpand('perfect')}
-        >
-          {expandedCard === 'perfect' ? 'Hide target' : `At target (${perfectCount})`}
-        </button>
-      </div>
+      {/* ── Designations Summary Entry Card (Opens Separate All-Designations Page) ── */}
+      <button
+        type="button"
+        className="ik-desig-entry-card"
+        onClick={() => {
+          if (onOpenDesignationsPage) {
+            onOpenDesignationsPage();
+          } else if (onNavigate) {
+            onNavigate('/admin/designations');
+          }
+        }}
+      >
+        <div className="ik-desig-entry-top">
+          <div className="ik-desig-entry-left">
+            <span className="ik-desig-entry-icon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <div className="ik-desig-entry-titles">
+              <div className="ik-desig-entry-title-row">
+                <span className="ik-desig-entry-title">Designations</span>
+                <span className="ik-desig-count-pill">{rawDesignations.length} roles</span>
+              </div>
+              <span className="ik-desig-entry-sub">
+                Faculty ({facultyDesignationsCount}) · TA &amp; Inst ({taDesignationsCount}) · {totalDesigStaff} staff
+              </span>
+            </div>
+          </div>
 
-      <div className="ik-pill-tabs" role="tablist" aria-label="Filter designations">
-        <button
-          type="button"
-          className={`ik-pill-tab${desigTab === 'ALL' ? ' active' : ''}`}
-          onClick={() => onChangeDesigTab && onChangeDesigTab('ALL')}
-        >
-          All ({rawDesignations.length})
-        </button>
-        <button
-          type="button"
-          className={`ik-pill-tab${desigTab === 'FACULTY' ? ' active' : ''}`}
-          onClick={() => onChangeDesigTab && onChangeDesigTab('FACULTY')}
-        >
-          Faculty ({facultyDesignationsCount})
-        </button>
-        <button
-          type="button"
-          className={`ik-pill-tab${desigTab === 'TA' ? ' active' : ''}`}
-          onClick={() => onChangeDesigTab && onChangeDesigTab('TA')}
-        >
-          TA &amp; Inst ({taDesignationsCount})
-        </button>
-      </div>
+          <span className="ik-desig-view-pill">
+            <span>View All</span>
+            <span aria-hidden="true">›</span>
+          </span>
+        </div>
 
-      {/* ── Grouped White Rounded List Card ── */}
-      <div className="ik-grouped-card">
-        {loading ? (
-          <div className="ik-grouped-empty">Loading designations...</div>
-        ) : displayedDesignations.length === 0 ? (
-          <div className="ik-grouped-empty">No designations in this filter.</div>
-        ) : (
-          displayedDesignations.map((item) => {
-            const name = item.designation || item.name || '';
-            const dId = item.id || item.designationId || item._id;
-            const allocHrs = Number(item.totalAllocated ?? 0);
-            const capHrs = Number(item.totalCapacity ?? 0);
-            const remHrs = Number(item.remainingCapacity ?? 0);
-            const isOver = remHrs < 0 || item.isOverloaded;
-            const utilPct = capHrs > 0 ? Math.min(100, Math.round((allocHrs / capHrs) * 100)) : 0;
-
-            return (
-              <button
-                key={dId || name}
-                type="button"
-                className="ik-grouped-row"
-                onClick={() => dId && onOpenDesignation && onOpenDesignation(dId)}
-              >
-                <span className={`ik-row-icon-box${isOver ? ' is-warn' : ''}`}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                </span>
-                <span className="ik-row-center">
-                  <span className="ik-row-title">{name}</span>
-                  <span className="ik-row-sub">
-                    <span className={`ik-mini-dot${isOver ? ' is-orange' : ' is-green'}`} />
-                    {allocHrs}h / {capHrs}h ({utilPct}%)
-                  </span>
-                </span>
-                <span className="ik-row-right">
-                  <span className="ik-row-amount">{item.count}</span>
-                  <span className={`ik-row-cap${isOver ? ' is-warn' : ''}`}>
-                    {isOver ? `Over ${Math.abs(remHrs)}h` : `${remHrs}h left`}
-                  </span>
-                </span>
-              </button>
-            );
-          })
-        )}
-      </div>
+        <div className="ik-desig-entry-foot">
+          <div className="ik-desig-bar-track" aria-hidden="true">
+            <div
+              className={`ik-desig-bar-fill${overloadedDesigCount > 0 ? ' is-warn' : ''}`}
+              style={{ width: `${Math.min(100, Math.max(avgUtilPct > 0 ? 5 : 0, Number(avgUtilPct) || 0))}%` }}
+            />
+          </div>
+          <div className="ik-desig-entry-meta">
+            <span>{totalAllocated}h / {totalCapacity}h ({avgUtilPct}%)</span>
+            <span className={overloadedDesigCount > 0 ? 'is-warn' : 'is-ok'}>
+              {overloadedDesigCount > 0 ? `${overloadedDesigCount} overloaded` : `${perfectCount} at target`}
+            </span>
+          </div>
+        </div>
+      </button>
     </div>
   );
 };

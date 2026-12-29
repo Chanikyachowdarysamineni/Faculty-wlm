@@ -166,13 +166,30 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     const year = await AcademicYear.findById(req.params.id);
     
     if (!year) return sendNotFound(res, 'Academic year not found');
-    
-    if (name) year.name = name.trim();
+    if (year.status === 'ARCHIVED') {
+      return sendError(res, 'Archived academic year cannot be modified. Restore it to ACTIVE first.', 403);
+    }
+
+    if (name && name.trim() !== year.name) {
+      const existing = await AcademicYear.findOne({ name: name.trim(), _id: { $ne: year._id } }).lean();
+      if (existing) {
+        return sendError(res, `Academic year "${name.trim()}" already exists.`, 409);
+      }
+      year.name = name.trim();
+    }
     if (startDate) year.startDate = startDate;
     if (endDate) year.endDate = endDate;
     
     await year.save();
     await cache.del('academic_years:all');
+    recordAudit({
+      req,
+      action: 'ACADEMIC_YEAR_UPDATE',
+      resourceType: 'AcademicYear',
+      resourceId: String(year._id),
+      academicYear: year.name,
+      summary: `Updated academic year ${year.name}`,
+    });
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, year, 200);
   } catch (err) {
@@ -189,11 +206,38 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     if (year.isCurrent) {
       return sendError(res, 'Cannot delete the current active academic year', 400);
     }
+
+    const Course = require('../models/Course');
+    const Workload = require('../models/Workload');
+    const CourseAllocation = require('../models/CourseAllocation');
+    const HistoricalSnapshot = require('../models/HistoricalSnapshot');
+    const [hasCourses, hasWorkloads, hasAllocations, hasSnapshots] = await Promise.all([
+      Course.exists({ academicYear: year.name }),
+      Workload.exists({ academicYear: year.name }),
+      CourseAllocation.exists({ academicYear: year.name }),
+      HistoricalSnapshot.exists({ academicYear: year.name }),
+    ]);
+
+    if (hasCourses || hasWorkloads || hasAllocations || hasSnapshots) {
+      return sendError(
+        res,
+        `Cannot delete academic year "${year.name}" because historical courses, workloads, allocations, or snapshots exist. Archive it instead.`,
+        409
+      );
+    }
     
     await AcademicYearSemester.deleteMany({ academicYearId: year._id });
     await AcademicYear.deleteOne({ _id: year._id });
     
     await cache.del('academic_years:all');
+    recordAudit({
+      req,
+      action: 'ACADEMIC_YEAR_DELETE',
+      resourceType: 'AcademicYear',
+      resourceId: String(year._id),
+      academicYear: year.name,
+      summary: `Deleted empty academic year ${year.name}`,
+    });
     wsHandler.broadcast({ type: 'academic_period_updated' });
     sendSuccess(res, { message: 'Academic year deleted successfully' }, 200);
   } catch (err) {
