@@ -181,7 +181,7 @@ router.get('/by-faculty/:empId', requireAuth, requireSelfOrAdmin, requireAcademi
 // PUT /api/submissions/by-faculty/:empId  (self or admin — update preferences)
 router.put(
   '/by-faculty/:empId',
-  requireAuth, requireSelfOrAdmin,
+  requireAuth, requireSelfOrAdmin, requireAcademicPeriod,
   [
     body('prefs').isArray({ min: 1, max: 5 }).withMessage('Provide 1–5 course preferences.'),
     body('prefs.*').isInt({ min: 1 }).withMessage('Each preference must be a valid course ID.'),
@@ -267,7 +267,7 @@ router.put(
 // POST /api/submissions  (auth)
 router.post(
   '/',
-  requireAuth,
+  requireAuth, requireAcademicPeriod,
   validateSubmissionCreate,
   async (req, res, next) => {
     try {
@@ -806,7 +806,7 @@ router.get('/preference-analysis', requireAuth, requireAdmin, requireAcademicPer
 });
 
 // DELETE /api/submissions/:id  (admin)
-router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
+router.delete('/:id', requireAuth, requireAdmin, requireAcademicPeriod, async (req, res, next) => {
   try {
     const doc = await Submission.findById(req.params.id);
     if (!doc || (req.query.semester && doc.semester !== req.query.semester && !(req.query.semester === 'ODD' && !doc.semester))) {

@@ -218,9 +218,9 @@ const toClient = (doc) => ({
   fixedT:      Number(doc.course?.T ?? doc.fixedT ?? 0),
   fixedP:      Number(doc.course?.P ?? doc.fixedP ?? 0),
   C:           Number(doc.course?.C ?? doc.C ?? 0),
-  manualL:     Number(doc.manualL || 0),
-  manualT:     Number(doc.manualT || 0),
-  manualP:     Number(doc.manualP || 0),
+  manualL:     Number(doc.manualL ?? 0),
+  manualT:     Number(doc.manualT ?? 0),
+  manualP:     Number(doc.manualP ?? 0),
   isVisible:   doc.isVisible === true,
   allocationRow: doc.allocationRow ?? null,
   scheduleSlots: Array.isArray(doc.scheduleSlots) ? doc.scheduleSlots : [],
@@ -249,7 +249,7 @@ const normalizeSlots = (slots = []) =>
       : emptyFacultySlot();
   });
 
-const syncMainFacultyToAllocation = async ({ courseId, year, section, faculty, academicYear, semester }, session = null) => {
+const syncMainFacultyToAllocation = async ({ courseId, year, section, faculty, academicYear, semester, manualHours = null }, session = null) => {
   const numericCourseId = Number(courseId || 0);
   if (!numericCourseId || !year || !section || !faculty?.empId) return;
 
@@ -266,9 +266,13 @@ const syncMainFacultyToAllocation = async ({ courseId, year, section, faculty, a
   if (session) existingQuery.session(session);
   const existing = await existingQuery.exec();
 
-  const lecturePrimary = toPrimarySlot(faculty, course.L);
-  const tutorialPrimary = toPrimarySlot(faculty, course.T);
-  const practicalPrimary = toPrimarySlot(faculty, course.P);
+  const hL = (manualHours && manualHours.L !== undefined && manualHours.L !== null) ? Number(manualHours.L) : Number(course.L || 0);
+  const hT = (manualHours && manualHours.T !== undefined && manualHours.T !== null) ? Number(manualHours.T) : Number(course.T || 0);
+  const hP = (manualHours && manualHours.P !== undefined && manualHours.P !== null) ? Number(manualHours.P) : Number(course.P || 0);
+
+  const lecturePrimary = toPrimarySlot(faculty, hL);
+  const tutorialPrimary = toPrimarySlot(faculty, hT);
+  const practicalPrimary = toPrimarySlot(faculty, hP);
 
   const existingLectureSlots = Array.isArray(existing?.lectureSlots) ? existing.lectureSlots : [];
   const existingTutorialSlots = Array.isArray(existing?.tutorialSlots) ? existing.tutorialSlots : [];
@@ -279,10 +283,14 @@ const syncMainFacultyToAllocation = async ({ courseId, year, section, faculty, a
   lectureSlots[0] = lecturePrimary;
 
   const tutorialSlots = normalizeSlots(existingTutorialSlots);
-  if (course.T > 0) tutorialSlots[0] = tutorialPrimary;
+  if (course.T > 0 || hT > 0 || tutorialSlots[0]?.empId === faculty.empId) {
+    tutorialSlots[0] = (course.T > 0 || hT > 0) ? tutorialPrimary : emptyFacultySlot();
+  }
 
   const practicalSlots = normalizeSlots(existingPracticalSlots);
-  if (course.P > 0) practicalSlots[0] = practicalPrimary;
+  if (course.P > 0 || hP > 0 || practicalSlots[0]?.empId === faculty.empId) {
+    practicalSlots[0] = (course.P > 0 || hP > 0) ? practicalPrimary : emptyFacultySlot();
+  }
 
   const lectureSlot = lectureSlots[0] || {};
 
@@ -354,7 +362,7 @@ const clearMainFacultyFromAllocation = async ({ courseId, year, section, empId, 
 };
 
 // Sync a TA workload assignment to the allocation at the specified row index (1-3)
-const syncTAToAllocation = async ({ courseId, year, section, faculty, allocationRow, academicYear, semester }, session = null) => {
+const syncTAToAllocation = async ({ courseId, year, section, faculty, allocationRow, academicYear, semester, manualHours = null }, session = null) => {
   const numericCourseId = Number(courseId || 0);
   const rowIdx = Number(allocationRow || 0);
   if (!numericCourseId || !year || !section || !faculty?.empId || rowIdx < 1 || rowIdx > 3) return;
@@ -364,7 +372,8 @@ const syncTAToAllocation = async ({ courseId, year, section, faculty, allocation
   const course = await courseQuery.exec();
   if (!course) return;
 
-  const taSlot = toPrimarySlot(faculty, 0);
+  const hT = (manualHours && manualHours.T !== undefined && manualHours.T !== null) ? Number(manualHours.T) : Number(course.T || 0);
+  const hP = (manualHours && manualHours.P !== undefined && manualHours.P !== null) ? Number(manualHours.P) : Number(course.P || 0);
 
   const query = { courseId: numericCourseId, year, section };
   if (academicYear) query.academicYear = String(academicYear).trim();
@@ -376,8 +385,8 @@ const syncTAToAllocation = async ({ courseId, year, section, faculty, allocation
 
   const tutorialSlots = normalizeSlots(existing?.tutorialSlots);
   const practicalSlots = normalizeSlots(existing?.practicalSlots);
-  if (course.T > 0) tutorialSlots[rowIdx] = taSlot;
-  if (course.P > 0) practicalSlots[rowIdx] = taSlot;
+  if (course.T > 0 || hT > 0) tutorialSlots[rowIdx] = toPrimarySlot(faculty, hT);
+  if (course.P > 0 || hP > 0) practicalSlots[rowIdx] = toPrimarySlot(faculty, hP);
 
   const setObj = {
     courseId: numericCourseId,
@@ -490,7 +499,7 @@ router.get('/', requireAuth, requireAcademicPeriod, validatePagination, async (r
     const [total, docs] = await Promise.all([
       Workload.countDocuments(filter),
       Workload.find(filter)
-        .select('faculty course sectionRef empId empName facultyRole designation mobile department courseId courseType subjectCode subjectName shortName program year section fixedL fixedT fixedP C manualL manualT manualP isVisible allocationRow allocationStatus semester academicYear createdAt')
+        .select('faculty course sectionRef empId empName facultyRole designation mobile department courseId courseType subjectCode subjectName shortName program year section fixedL fixedT fixedP C manualL manualT manualP isVisible allocationRow allocationStatus scheduleSlots semester academicYear createdAt __v')
         .sort({ year: 1, section: 1, subjectCode: 1, createdAt: -1, _id: 1 })
         .skip(skip)
         .limit(limit)
@@ -1022,26 +1031,33 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
 
     const { getDefaultCapacity } = require('../utils/designationUtils');
     const defaultCap = getDefaultCapacity(faculty.designation);
-    const totalCapacity = Number(faculty.capacity || defaultCap);
-    
+    const capRecord = await FacultyCapacity.findOne({
+      empId: workload.empId,
+      ...(workload.semester ? { semester: workload.semester } : {}),
+      ...(workload.academicYear ? { academicYear: workload.academicYear } : {}),
+    }).session(session).lean();
+    const totalCapacity = Number(capRecord?.capacity ?? faculty.capacity ?? defaultCap);
+    const effectiveL = String(workload.facultyRole || 'Main Faculty') === 'TA' ? 0 : newL;
+
     // Get current total hours excluding this workload in the same academic period
     const otherWorkloads = await Workload.find({ 
       empId: workload.empId, 
       _id: { $ne: id },
       isDeleted: { $ne: true },
+      allocationStatus: { $nin: ['CANCELLED', 'UNALLOCATED'] },
       ...(workload.academicYear ? { academicYear: workload.academicYear } : {}),
       ...(workload.semester ? { semester: workload.semester } : {}),
     }).session(session).lean();
 
     let currentTotalHours = 0;
     otherWorkloads.forEach(w => {
-      const L = Number(w.manualL || w.fixedL || 0);
-      const T = Number(w.manualT || w.fixedT || 0);
-      const P = Number(w.manualP || w.fixedP || 0);
+      const L = Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0));
+      const T = Number(w.manualT !== undefined && w.manualT !== null ? w.manualT : (w.fixedT || 0));
+      const P = Number(w.manualP !== undefined && w.manualP !== null ? w.manualP : (w.fixedP || 0));
       currentTotalHours += (L + T + P);
     });
 
-    const newWorkloadHours = newL + newT + newP;
+    const newWorkloadHours = effectiveL + newT + newP;
     const updatedTotal = currentTotalHours + newWorkloadHours;
     const excessHours = updatedTotal > totalCapacity ? updatedTotal - totalCapacity : 0;
 
@@ -1049,15 +1065,15 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
       id,
       {
         $set: {
-          manualL: newL,
+          manualL: effectiveL,
           manualT: newT,
           manualP: newP,
-        }
+        },
+        $inc: { __v: 1 },
       },
       { new: true, session }
     ).lean();
 
-    // S-6 FIX: Sync updated hours to CourseAllocation for Main Faculty
     if (result && String(result.facultyRole || 'Main Faculty') === 'Main Faculty') {
       try {
         await syncMainFacultyToAllocation({
@@ -1066,6 +1082,7 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
           section: result.section,
           academicYear: result.academicYear,
           semester: result.semester,
+          manualHours: { L: result.manualL, T: result.manualT, P: result.manualP },
           faculty: {
             empId: result.empId,
             empName: result.empName,
@@ -1075,16 +1092,32 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
         logger.info('Synced allocation after period update', { id, empId: result.empId });
       } catch (syncErr) {
         logger.error('Failed to sync allocation after period update', { id, empId: result.empId, error: syncErr.message });
-        // Non-fatal — log but do not fail the request
+      }
+    } else if (result && String(result.facultyRole || '') === 'TA' && result.allocationRow) {
+      try {
+        await syncTAToAllocation({
+          courseId: result.courseId,
+          year: result.year,
+          section: result.section,
+          academicYear: result.academicYear,
+          semester: result.semester,
+          allocationRow: result.allocationRow,
+          manualHours: { L: 0, T: result.manualT, P: result.manualP },
+          faculty: {
+            empId: result.empId,
+            empName: result.empName,
+            designation: result.designation,
+          },
+        }, session);
+      } catch (syncErr) {
+        logger.error('Failed to sync TA allocation after period update', { id, empId: result.empId, error: syncErr.message });
       }
     }
-
-
 
     logger.info('Workload periods updated', {
       id,
       empId: workload.empId,
-      newL,
+      newL: effectiveL,
       newT,
       newP,
       updatedTotal,
@@ -1095,8 +1128,21 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
 
     await session.commitTransaction();
 
-    // S-6 FIX: Recalculate capacity after period change
     await recalculateCapacity(workload.empId, { updatedBy: req.user.empId, academicYear: workload.academicYear, semester: workload.semester });
+    recordAudit({
+      req,
+      action: 'WORKLOAD_PERIODS_UPDATE',
+      resourceType: 'Workload',
+      resourceId: String(id),
+      academicYear: workload.academicYear,
+      semester: workload.semester,
+      summary: `Updated periods L/T/P (${effectiveL}/${newT}/${newP}) for ${workload.empId}`,
+      changes: {
+        before: { manualL: workload.manualL, manualT: workload.manualT, manualP: workload.manualP },
+        after: { manualL: effectiveL, manualT: newT, manualP: newP },
+      },
+    });
+    wsHandler.broadcast({ type: 'workload_updated' });
 
     sendSuccess(res, {
       ...toClient(result),
@@ -1659,6 +1705,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
               section: existingMain.section,
               academicYear: yearName,
               semester: semType,
+              manualHours: { L: existingMain.manualL, T: existingMain.manualT, P: existingMain.manualP },
               faculty: {
                 empId: existingMain.empId,
                 empName: existingMain.empName,
@@ -1739,6 +1786,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
               section: existingTa.section,
               academicYear: yearName,
               semester: semType,
+              manualHours: { L: 0, T: existingTa.manualT, P: existingTa.manualP },
               faculty: { empId: existingTa.empId, empName: existingTa.empName, designation: existingTa.designation },
               allocationRow: existingTa.allocationRow,
             }, session);
@@ -1818,6 +1866,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
             section: duplicateRole.section,
             academicYear: yearName,
             semester: semType,
+            manualHours: { L: duplicateRole.manualL, T: duplicateRole.manualT, P: duplicateRole.manualP },
             faculty: {
               empId: duplicateRole.empId,
               empName: duplicateRole.empName,
@@ -1831,6 +1880,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
             section: duplicateRole.section,
             academicYear: yearName,
             semester: semType,
+            manualHours: { L: 0, T: duplicateRole.manualT, P: duplicateRole.manualP },
             faculty: { empId: duplicateRole.empId, empName: duplicateRole.empName, designation: duplicateRole.designation },
             allocationRow: duplicateRole.allocationRow,
           }, session);
@@ -1890,6 +1940,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
           section: doc.section,
           academicYear: doc.academicYear,
           semester: doc.semester,
+          manualHours: { L: doc.manualL, T: doc.manualT, P: doc.manualP },
           faculty: {
             empId: doc.empId,
             empName: doc.empName,
@@ -1905,6 +1956,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
           section: doc.section,
           academicYear: doc.academicYear,
           semester: doc.semester,
+          manualHours: { L: 0, T: doc.manualT, P: doc.manualP },
           faculty: { empId: doc.empId, empName: doc.empName, designation: doc.designation },
           allocationRow: doc.allocationRow,
         }, session); // H-5: Pass session
@@ -2223,9 +2275,21 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       fixedT: effectiveCourse.T,
       fixedP: effectiveCourse.P,
       C: effectiveCourse.C,
-      manualL: normalizedFacultyRole === 'TA' ? 0 : Number(updates.manualL ?? current.manualL ?? effectiveCourse.L ?? 0),
-      manualT: Number(updates.manualT ?? current.manualT ?? effectiveCourse.T ?? 0),
-      manualP: Number(updates.manualP ?? current.manualP ?? effectiveCourse.P ?? 0),
+      manualL: normalizedFacultyRole === 'TA' ? 0 : Number(
+        updates.manualL !== undefined && updates.manualL !== null && String(updates.manualL).trim() !== ''
+          ? updates.manualL
+          : (current.manualL ?? effectiveCourse.L ?? 0)
+      ),
+      manualT: Number(
+        updates.manualT !== undefined && updates.manualT !== null && String(updates.manualT).trim() !== ''
+          ? updates.manualT
+          : (current.manualT ?? effectiveCourse.T ?? 0)
+      ),
+      manualP: Number(
+        updates.manualP !== undefined && updates.manualP !== null && String(updates.manualP).trim() !== ''
+          ? updates.manualP
+          : (current.manualP ?? effectiveCourse.P ?? 0)
+      ),
       allocationRow: nextAllocationRow,
       ...(Array.isArray(updates.scheduleSlots) ? { scheduleSlots: updates.scheduleSlots } : {}),
       semester: (course && course.semester) ? course.semester : (current.semester || semType),
@@ -2336,6 +2400,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
         section: doc.section,
         academicYear: doc.academicYear,
         semester: doc.semester,
+        manualHours: { L: doc.manualL, T: doc.manualT, P: doc.manualP },
         faculty: {
           empId: doc.empId,
           empName: doc.empName,
@@ -2374,6 +2439,7 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
         section: doc.section,
         academicYear: doc.academicYear,
         semester: doc.semester,
+        manualHours: { L: 0, T: doc.manualT, P: doc.manualP },
         faculty: { empId: doc.empId, empName: doc.empName, designation: doc.designation },
         allocationRow: doc.allocationRow,
       }, session); // H-5: Pass session

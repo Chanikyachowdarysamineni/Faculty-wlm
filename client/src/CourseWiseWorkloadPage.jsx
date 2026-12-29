@@ -283,16 +283,28 @@ const CourseWiseWorkloadPage = () => {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || 'Failed to save');
       
-      // Update local data with saved changes
+      // Update local data with normalized numeric values after save
       const updatedData = data.map(row => {
-        if (editMap[row.courseOfferingId]) {
-          const newRow = { ...row, ...editMap[row.courseOfferingId] };
-          const totals = calculateTotals(newRow);
-          return { ...newRow, ...totals };
-        }
-        return row;
+        const edits = editMap[row.courseOfferingId];
+        if (!edits) return row;
+        const tp = Number(edits.tpBatches !== undefined ? (edits.tpBatches === '' ? 0 : edits.tpBatches) : (row.tpBatches ?? 0)) || 0;
+        const sec = Number(edits.noOfSections !== undefined ? (edits.noOfSections === '' ? 0 : edits.noOfSections) : (row.noOfSections ?? 0)) || 0;
+        const strength = Number(edits.studentStrength !== undefined ? (edits.studentStrength === '' ? 0 : edits.studentStrength) : (row.studentStrength ?? 0)) || 0;
+        const totalL = row.L * sec;
+        const totalT = row.T * tp * sec;
+        const totalP = row.P * tp * sec;
+        return {
+          ...row,
+          tpBatches: tp,
+          noOfSections: sec,
+          studentStrength: strength,
+          totalL,
+          totalT,
+          totalP,
+          total: totalL + totalT + totalP,
+        };
       });
-      
+
       setData(updatedData);
       setEditMap({});
       setUnsaved(false);

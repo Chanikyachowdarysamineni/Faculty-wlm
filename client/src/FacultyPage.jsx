@@ -52,8 +52,14 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
       return vErrs;
     },
     onSubmit: async (values) => {
-      const payload = { ...values, semester: selectedSemester };
-      if (!payload.capacity) payload.capacity = getDefaultCapacity(payload.designation.trim());
+      const payload = {
+        ...values,
+        semester: selectedSemester,
+        academicYear: selectedAcademicYear,
+      };
+      if (payload.capacity === '' || payload.capacity === undefined || payload.capacity === null) {
+        payload.capacity = getDefaultCapacity(payload.designation.trim());
+      }
       return fetch(
         editTarget ? `${API}/deva/faculty/${encodeURIComponent(editTarget.empId)}` : `${API}/deva/faculty`,
         {
@@ -65,6 +71,8 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
     },
     onSuccess: (data, res) => {
       refetchFaculty();
+      window.dispatchEvent(new CustomEvent('wlm:workloads_reload'));
+      window.dispatchEvent(new CustomEvent('wlm:allocations_reload'));
       showToast(editTarget ? 'Faculty updated successfully.' : 'Faculty added successfully.');
       setShowModal(false);
       resetForm(EMPTY_FORM);

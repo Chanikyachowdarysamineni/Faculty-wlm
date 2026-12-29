@@ -22,7 +22,9 @@ const ManageCourseTypesModal = ({ onClose }) => {
       const res = await fetch(`${API}/deva/course-types`, { headers: authJsonHeaders() });
       const data = await res.json();
       if (res.ok && data.success) {
-        setCourseTypes(data.data || []);
+        const loaded = data.data || [];
+        setCourseTypes(loaded);
+        syncContext(loaded);
       } else {
         showToast({ type: 'error', message: data.message || 'Failed to fetch course types' });
       }
@@ -57,6 +59,7 @@ const ManageCourseTypesModal = ({ onClose }) => {
       if (res.ok && data.success) {
         setNewTypeName('');
         await fetchTypes();
+        window.dispatchEvent(new CustomEvent('wlm:courses_reload'));
         showToast({ type: 'success', message: `Added "${newTypeName.trim()}" successfully` });
       } else {
         showToast({ type: 'error', message: data.message || 'Failed to add course type' });
@@ -80,6 +83,7 @@ const ManageCourseTypesModal = ({ onClose }) => {
         const updated = courseTypes.map(t => t.id === ct.id ? { ...t, isActive: !ct.isActive } : t);
         setCourseTypes(updated);
         syncContext(updated);
+        window.dispatchEvent(new CustomEvent('wlm:courses_reload'));
         showToast({ type: 'success', message: `"${ct.name}" is now ${!ct.isActive ? 'active' : 'hidden'}` });
       } else {
         showToast({ type: 'error', message: data.message || 'Failed to update status' });

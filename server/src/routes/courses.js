@@ -379,24 +379,26 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     if (updates.T !== undefined && updates.T !== current.T) cascadeUpdates.fixedT = updates.T;
     if (updates.P !== undefined && updates.P !== current.P) cascadeUpdates.fixedP = updates.P;
 
-    // Recalculate Workload fixed and manual hours when L, T, or P changes
+    // Recalculate Workload fixed and manual hours when L, T, or P changes (never assign Lecture hours to TA)
     if (updates.L !== undefined && updates.L !== current.L) {
+      await Workload.updateMany({ courseId }, { $set: { fixedL: updates.L } }, { session });
       await Workload.updateMany(
         {
           courseId,
+          facultyRole: { $ne: 'TA' },
           $or: [
-            { facultyRole: 'Main Faculty' },
             { manualL: current.L },
             { manualL: { $exists: false } },
             { manualL: null }
           ]
         },
-        { $set: { manualL: updates.L, fixedL: updates.L } },
+        { $set: { manualL: updates.L } },
         { session }
       );
     }
 
     if (updates.T !== undefined && updates.T !== current.T) {
+      await Workload.updateMany({ courseId }, { $set: { fixedT: updates.T } }, { session });
       await Workload.updateMany(
         {
           courseId,
@@ -406,12 +408,13 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
             { manualT: null }
           ]
         },
-        { $set: { manualT: updates.T, fixedT: updates.T } },
+        { $set: { manualT: updates.T } },
         { session }
       );
     }
 
     if (updates.P !== undefined && updates.P !== current.P) {
+      await Workload.updateMany({ courseId }, { $set: { fixedP: updates.P } }, { session });
       await Workload.updateMany(
         {
           courseId,
@@ -421,7 +424,7 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
             { manualP: null }
           ]
         },
-        { $set: { manualP: updates.P, fixedP: updates.P } },
+        { $set: { manualP: updates.P } },
         { session }
       );
     }

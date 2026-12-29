@@ -224,9 +224,9 @@ router.put('/:courseOfferingId', requireAuth, requireAdmin, requireAcademicPerio
       { academicYearId, semesterType: semType, courseOfferingId },
       {
         $set: {
-          tpBatches: Number(tpBatches) || 0,
-          noOfSections: Number(noOfSections) || 0,
-          studentStrength: Number(studentStrength) || 0,
+          tpBatches: Math.max(0, Number(tpBatches) || 0),
+          noOfSections: Math.max(0, Number(noOfSections) || 0),
+          studentStrength: Math.max(0, Number(studentStrength) || 0),
           updatedBy: req.user?._id?.toString() || 'Admin'
         }
       },
@@ -261,7 +261,7 @@ router.put('/bulk/update', requireAuth, requireAdmin, requireAcademicPeriod, asy
       const setOnInsertFields = {};
       ['tpBatches', 'noOfSections', 'studentStrength'].forEach((field) => {
         if (item[field] !== undefined && item[field] !== null && item[field] !== '') {
-          setFields[field] = Number(item[field]) || 0;
+          setFields[field] = Math.max(0, Number(item[field]) || 0);
         } else if (item[field] === '') {
           setFields[field] = 0;
         } else {

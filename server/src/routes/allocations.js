@@ -394,8 +394,8 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
     if (!course)
       return sendNotFound(res, 'Course not found.');
 
-    const targetSemester = semester || course.semester ;
-    if (course.semester !== targetSemester) {
+    const targetSemester = String(semester || course.semester || '').trim().toUpperCase();
+    if (String(course.semester || '').trim().toUpperCase() !== targetSemester) {
       return sendError(res, `Course belongs to ${course.semester} semester, but allocation was requested for ${targetSemester} semester.`, 400);
     }
 

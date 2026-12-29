@@ -1146,6 +1146,10 @@ const WorkloadPage = ({ submissions }) => {
       }
 
       await fetchWorkloads(); // refresh list from server
+      if (payload.empId && payload.empId !== '__other__' && payload.empId !== 'OTHER') {
+        fetchFacultyWorkloadHours(payload.empId);
+      }
+      window.dispatchEvent(new CustomEvent('wlm:allocations_reload'));
       showToast(editTarget ? 'Workload updated successfully.' : 'Workload assigned successfully.');
 
       if (keepOpen && !editTarget) {
@@ -1175,10 +1179,26 @@ const WorkloadPage = ({ submissions }) => {
 
     try {
       const newCapacity = Number(editCapacityValue);
-      const res = await fetch(`${API}/deva/workloads/faculty/${editCapacityTarget}/capacity`, {
+      const qp = new URLSearchParams();
+      if (selectedAcademicYear) qp.set('academicYear', selectedAcademicYear);
+      if (selectedSemester) qp.set('semester', selectedSemester);
+      if (selectedAcademicYearId) qp.set('academicYearId', selectedAcademicYearId);
+      const qs = qp.toString() ? `?${qp.toString()}` : '';
+      const res = await fetch(`${API}/deva/workloads/faculty/${encodeURIComponent(editCapacityTarget)}/capacity${qs}`, {
         method: 'PATCH',
-        headers: { ...authJsonHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ capacity: newCapacity })
+        headers: {
+          ...authJsonHeaders(),
+          'Content-Type': 'application/json',
+          'x-academic-year': selectedAcademicYear || '',
+          'x-semester': selectedSemester || '',
+          ...(selectedAcademicYearId ? { 'x-academic-year-id': selectedAcademicYearId } : {})
+        },
+        body: JSON.stringify({
+          capacity: newCapacity,
+          academicYear: selectedAcademicYear,
+          semester: selectedSemester,
+          academicYearId: selectedAcademicYearId
+        })
       });
       const data = await res.json();
       if (!data.success) {
@@ -1187,6 +1207,8 @@ const WorkloadPage = ({ submissions }) => {
       }
       setFaculty(prev => prev.map(f => String(f.empId) === String(editCapacityTarget) ? { ...f, capacity: newCapacity } : f));
       await fetchWorkloads();
+      fetchFacultyWorkloadHours(editCapacityTarget);
+      window.dispatchEvent(new CustomEvent('wlm:faculty_reload'));
       showToast.success(`Workload capacity successfully updated to ${newCapacity}h.`);
       setEditCapacityTarget(null);
       setEditCapacityValue('');

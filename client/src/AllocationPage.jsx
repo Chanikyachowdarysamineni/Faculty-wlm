@@ -408,7 +408,10 @@ const AllocationPage = ({ isAdmin = true }) => {
   const [mainFacultyMap, setMainFacultyMap] = useState({});
   const fetchMainFaculty = useCallback(async () => {
     try {
-      const url = `${API}/deva/workloads/main-faculty?year=${encodeURIComponent(workloadYearQuery)}`;
+      const qp = new URLSearchParams({ year: workloadYearQuery });
+      if (selectedSemester) qp.set('semester', selectedSemester);
+      if (selectedAcademicYear) qp.set('academicYear', selectedAcademicYear);
+      const url = `${API}/deva/workloads/main-faculty?${qp.toString()}`;
       const result = await fetchJsonWithRetry(url, { headers: authHeader() });
       if (!result.success || !result.data?.success) {
         setMainFacultyMap({});
@@ -420,7 +423,7 @@ const AllocationPage = ({ isAdmin = true }) => {
       setMainFacultyMap({});
       return { success: false, message: 'Failed to load main faculty map.' };
     }
-  }, [yearKey, selectedSemester]);
+  }, [workloadYearQuery, selectedSemester, selectedAcademicYear]);
 
 
   const loadSectionsConfig = useCallback(async () => {
@@ -844,7 +847,10 @@ const AllocationPage = ({ isAdmin = true }) => {
           lectureSlots,
           lectureSlot: lectureSlots[0] || { empId: '', empName: '', designation: '', hours: 0 },
           tutorialSlots,
-          practicalSlots})});
+          practicalSlots,
+          academicYear: selectedAcademicYear,
+          semester: selectedSemester,
+        })});
       const data = await res.json();
       if (!res.ok || !data?.success) {
         return { success: false, message: data?.message || 'Could not persist allocation.' };
@@ -863,7 +869,7 @@ const AllocationPage = ({ isAdmin = true }) => {
       console.error('Error persisting allocation:', e);
       return { success: false, message: e.message || 'Could not persist allocation.' };
     }
-  }, [yearCourses, yearKey, toSlot]);
+  }, [yearCourses, yearKey, toSlot, refetchAllocationData, selectedAcademicYear, selectedSemester]);
 
   const queueAutoPersist = useCallback((courseId, section, sourceMap) => {
     const key = `${courseId}__${section}`;

@@ -193,7 +193,13 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
         }
       }
 
-      const hours = cfg.getHours(existingEmpWl || existingWl);
+      const hours = (existingEmpWl && !existingEmpWl.isDeleted)
+        ? {
+            hoursL: facultyRole === 'TA' ? 0 : Number(existingEmpWl.manualL ?? fixedL ?? 0),
+            hoursT: Number(existingEmpWl.manualT ?? fixedT ?? 0),
+            hoursP: Number(existingEmpWl.manualP ?? fixedP ?? 0),
+          }
+        : cfg.getHours(existingEmpWl || existingWl);
 
       const updateData = {
         empId: slotEmpId,
@@ -228,18 +234,24 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
       };
 
       if (existingEmpWl) {
-        // Preserves admin's existing isVisible toggle state (never overwrites visibility on sync)
+        // Preserves admin's existing isVisible toggle and manual L/T/P hours (never overwrite manual overrides on sync)
         const needsUpdate = Object.entries(updateData).some(([k, v]) => {
-          if (k === 'deletedAt') return false;
+          if (k === 'deletedAt' || k === 'manualL' || k === 'manualT' || k === 'manualP') return false;
           return existingEmpWl[k] !== v;
         });
         if (needsUpdate || existingEmpWl.isDeleted) {
+          const safeSyncData = { ...updateData };
+          if (!existingEmpWl.isDeleted) {
+            safeSyncData.manualL = hours.hoursL;
+            safeSyncData.manualT = hours.hoursT;
+            safeSyncData.manualP = hours.hoursP;
+          }
           await Workload.findByIdAndUpdate(
             existingEmpWl._id,
-            { $set: updateData },
+            { $set: safeSyncData },
             { new: true, ...(session && { session }) }
           );
-          Object.assign(existingEmpWl, updateData);
+          Object.assign(existingEmpWl, safeSyncData);
         }
       } else {
         if (existingWl) {

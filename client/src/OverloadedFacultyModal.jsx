@@ -92,14 +92,20 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
       }
 
       setSaveSuccess('Workload periods updated successfully!');
-      
+      const updatedL = Number(data.data?.manualL ?? editForm.manualL);
+      const updatedT = Number(data.data?.manualT ?? editForm.manualT);
+      const updatedP = Number(data.data?.manualP ?? editForm.manualP);
+
+      window.dispatchEvent(new CustomEvent('wlm:workloads_reload'));
+      window.dispatchEvent(new CustomEvent('wlm:allocations_reload'));
+
       // Update the workload in the list
       setEditingWorkload(prev => ({
         ...prev,
-        lectureHours: editForm.manualL,
-        tutorialHours: editForm.manualT,
-        practicalHours: editForm.manualP,
-        totalHours: editForm.manualL + editForm.manualT + editForm.manualP,
+        lectureHours: updatedL,
+        tutorialHours: updatedT,
+        practicalHours: updatedP,
+        totalHours: updatedL + updatedT + updatedP,
       }));
 
       // Update the selected faculty data
@@ -108,10 +114,10 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
           a.id === editingWorkload.id
             ? {
               ...a,
-              lectureHours: editForm.manualL,
-              tutorialHours: editForm.manualT,
-              practicalHours: editForm.manualP,
-              totalHours: editForm.manualL + editForm.manualT + editForm.manualP,
+              lectureHours: updatedL,
+              tutorialHours: updatedT,
+              practicalHours: updatedP,
+              totalHours: updatedL + updatedT + updatedP,
             }
             : a
         );
