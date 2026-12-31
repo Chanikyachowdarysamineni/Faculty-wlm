@@ -22,6 +22,7 @@ import { authJsonHeaders } from './utils/apiFetchAll';
 import API from './config';
 import { useSharedData } from './DataContext';
 import { useMobileExperience } from './utils/mobileApp';
+import { isTaCategory } from './utils/designationHelpers';
 import './Dashboard.css';
 
 const AdminDashboard = () => {
@@ -452,21 +453,18 @@ const AdminOverview = ({ user }) => {
     return null;
   };
 
-  const isTaDesignation = (name = '') => {
-    const n = String(name || '').toLowerCase();
-    return n.includes('teaching associate') || n.includes('teaching assistant') || n.includes('teaching instructor') || n.startsWith('ta');
-  };
+  const isTaDesignation = (d) => isTaCategory(d);
 
   const rawDesignations = stats.designationStats || [];
-  const taDesignationsCount = rawDesignations.filter(d => isTaDesignation(d.designation || d.name)).length;
-  const facultyDesignationsCount = rawDesignations.filter(d => !isTaDesignation(d.designation || d.name)).length;
+  const taDesignationsCount = rawDesignations.filter(d => isTaDesignation(d)).length;
+  const facultyDesignationsCount = rawDesignations.filter(d => !isTaDesignation(d)).length;
 
   const displayedDesignationStats = useMemo(() => {
     if (desigTab === 'TA') {
-      return rawDesignations.filter(d => isTaDesignation(d.designation || d.name));
+      return rawDesignations.filter(d => isTaDesignation(d));
     }
     if (desigTab === 'FACULTY') {
-      return rawDesignations.filter(d => !isTaDesignation(d.designation || d.name));
+      return rawDesignations.filter(d => !isTaDesignation(d));
     }
     return rawDesignations;
   }, [rawDesignations, desigTab]);

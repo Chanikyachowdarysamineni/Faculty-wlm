@@ -14,8 +14,9 @@ const { sendSuccess, sendError, sendValidationError, sendConflict, sendNotFound,
 const logger = require('../utils/logger');
 const { ADMIN_EMPLOYEE_IDS } = require('../config/adminConfig');
 const { buildFacultyDateFilter } = require('../utils/academicPeriodUtils');
-const { getDefaultCapacity, isTADesignation, invalidateDesignationCache } = require('../utils/designationUtils');
+const { getDefaultCapacity, isTADesignation, resolveEffectiveCategory, resolveAllowMainFaculty, invalidateDesignationCache } = require('../utils/designationUtils');
 const cache = require('../utils/cache');
+const wsHandler = require('../websocket');
 
 const router = express.Router();
 
@@ -23,9 +24,20 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const detailed = req.query.detailed === 'true';
+    if (detailed) {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
     const result = await cache.getOrSet(`designations:enabled:${detailed ? 'detailed' : 'names'}`, 300, async () => {
       const docs = await Designation.find({ isEnabled: true }).sort({ order: 1 }).lean();
-      return detailed ? docs : docs.map(d => d.name);
+      if (!detailed) return docs.map(d => d.name);
+      return docs.map(d => {
+        const effectiveCat = resolveEffectiveCategory(d, d.name);
+        return {
+          ...d,
+          category: effectiveCat,
+          allowMainFaculty: resolveAllowMainFaculty({ ...d, category: effectiveCat }, d.name),
+        };
+      });
     });
     sendSuccess(res, result, 200);
   } catch (err) {
@@ -37,9 +49,18 @@ router.get('/', requireAuth, async (req, res, next) => {
 // GET /api/designations/admin (Admin only - raw objects)
 router.get('/admin', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const docs = await cache.getOrSet('designations:admin', 300, async () =>
-      Designation.find().sort({ order: 1 }).lean()
-    );
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const docs = await cache.getOrSet('designations:admin', 300, async () => {
+      const raw = await Designation.find().sort({ order: 1 }).lean();
+      return raw.map(d => {
+        const effectiveCat = resolveEffectiveCategory(d, d.name);
+        return {
+          ...d,
+          category: effectiveCat,
+          allowMainFaculty: resolveAllowMainFaculty({ ...d, category: effectiveCat }, d.name),
+        };
+      });
+    });
     sendSuccess(res, docs, 200);
   } catch (err) {
     logger.error('Error listing admin designations', { error: err.message });
@@ -50,7 +71,7 @@ router.get('/admin', requireAuth, requireAdmin, async (req, res, next) => {
 // POST /api/designations (Admin only)
 router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const { name, order, isEnabled, category } = req.body;
+    const { name, order, isEnabled, category, allowMainFaculty } = req.body;
     if (!name || !name.trim()) return sendError(res, 'Designation name is required.', 400);
 
     const trimmedName = name.trim();
@@ -66,15 +87,26 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
       targetCategory = isTADesignation(trimmedName) ? 'TA_INSTRUCTOR' : 'FACULTY';
     }
 
+    const resolvedAllowMain = targetCategory === 'FACULTY'
+      ? true
+      : (typeof allowMainFaculty === 'boolean'
+          ? allowMainFaculty
+          : resolveAllowMainFaculty({ name: trimmedName, category: targetCategory }, trimmedName));
+
     const doc = await Designation.create({
       name: trimmedName,
       category: targetCategory,
+      allowMainFaculty: resolvedAllowMain,
       order: order || 0,
       isEnabled: isEnabled !== false
     });
     invalidateDesignationCache();
     await cache.delPrefix('designations:');
-    sendSuccess(res, doc, 201);
+    wsHandler.broadcast({ type: 'designations_updated' });
+    sendSuccess(res, {
+      ...doc.toObject(),
+      allowMainFaculty: resolveAllowMainFaculty(doc, doc.name),
+    }, 201);
   } catch (err) {
     if (err.code === 11000) {
       return sendConflict(res, 'Designation already exists.');
@@ -89,18 +121,18 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
-    const { name, order, isEnabled, category } = req.body;
+    const { name, order, isEnabled, category, allowMainFaculty } = req.body;
     const newName = name?.trim();
-    
+
     const existing = await Designation.findById(req.params.id).session(session);
     if (!existing) {
       await session.abortTransaction();
       session.endSession();
       return sendNotFound(res, 'Designation not found');
     }
-    
+
     const oldName = existing.name;
-    const isNameChanged = newName && oldName !== newName;
+    const isNameChanged = Boolean(newName && oldName !== newName);
 
     if (isNameChanged) {
       const duplicate = await Designation.findOne({
@@ -116,10 +148,21 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
 
     existing.name = newName || existing.name;
     if (order !== undefined) existing.order = order;
-    if (isEnabled !== undefined) existing.isEnabled = isEnabled;
-    if (category && ['FACULTY', 'TA_INSTRUCTOR'].includes(category)) {
-      existing.category = category;
+    if (isEnabled !== undefined) existing.isEnabled = Boolean(isEnabled);
+
+    const effectiveCat = (category && ['FACULTY', 'TA_INSTRUCTOR'].includes(category))
+      ? category
+      : resolveEffectiveCategory(existing.toObject(), existing.name);
+    existing.category = effectiveCat;
+
+    if (effectiveCat === 'FACULTY') {
+      existing.allowMainFaculty = true;
+    } else if (typeof allowMainFaculty === 'boolean') {
+      existing.allowMainFaculty = allowMainFaculty;
+    } else {
+      existing.allowMainFaculty = resolveAllowMainFaculty({ ...existing.toObject(), category: effectiveCat }, existing.name);
     }
+
     await existing.save({ session });
     
     if (isNameChanged) {
@@ -164,7 +207,11 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     session.endSession();
     invalidateDesignationCache();
     await cache.delPrefix('designations:');
-    sendSuccess(res, existing, 200);
+    wsHandler.broadcast({ type: 'designations_updated' });
+    sendSuccess(res, {
+      ...existing.toObject(),
+      allowMainFaculty: resolveAllowMainFaculty(existing, existing.name),
+    }, 200);
   } catch (err) {
     await session.abortTransaction();
     session.endSession();
@@ -192,6 +239,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       await desig.save();
       invalidateDesignationCache();
       await cache.delPrefix('designations:');
+      wsHandler.broadcast({ type: 'designations_updated' });
       return sendSuccess(res, {
         message: `Designation "${desig.name}" is assigned to ${activeFacultyCount} active faculty member(s) and was disabled instead of deleted to protect data integrity.`,
         deactivated: true
@@ -201,6 +249,7 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     await Designation.findByIdAndDelete(req.params.id);
     invalidateDesignationCache();
     await cache.delPrefix('designations:');
+    wsHandler.broadcast({ type: 'designations_updated' });
     sendSuccess(res, { message: 'Designation deleted', deactivated: false }, 200);
   } catch (err) {
     logger.error('Error deleting designation', { error: err.message });

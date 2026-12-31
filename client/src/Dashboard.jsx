@@ -11,6 +11,7 @@ import { logAuthDiagnostics } from './utils/authDiagnostics';
 import { useSharedData } from './DataContext';
 import wsClient from './utils/WebSocketClient';
 import { useMobileExperience } from './utils/mobileApp';
+import { isTaCategory } from './utils/designationHelpers';
 import MobileAppTopBar from './components/MobileAppTopBar';
 import { InkoraAdminOverview, InkoraFacultyOverview } from './components/InkoraOverview';
 import './Dashboard.css';
@@ -57,10 +58,7 @@ const getDesignationColor = (name = '', index = 0) => {
   return DESIGNATION_COLOR_PALETTE[Math.abs(index) % DESIGNATION_COLOR_PALETTE.length];
 };
 
-const isTaDesignation = (name = '') => {
-  const n = String(name || '').toLowerCase();
-  return n.includes('teaching associate') || n.includes('teaching assistant') || n.includes('teaching instructor') || n.startsWith('ta');
-};
+const isTaDesignation = (d) => isTaCategory(d);
 
 const NAV_ITEMS = [
   {
@@ -1282,19 +1280,19 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
   }, [analytics.designationStats, analytics.taDesignationStats]);
 
   const taDesignationsCount = useMemo(() => {
-    return rawDesignations.filter(d => isTaDesignation(d.designation || d.name)).length;
+    return rawDesignations.filter(d => isTaDesignation(d)).length;
   }, [rawDesignations]);
 
   const facultyDesignationsCount = useMemo(() => {
-    return rawDesignations.filter(d => !isTaDesignation(d.designation || d.name)).length;
+    return rawDesignations.filter(d => !isTaDesignation(d)).length;
   }, [rawDesignations]);
 
   const displayedDesignationStats = useMemo(() => {
     if (desigTab === 'TA') {
-      return rawDesignations.filter(d => isTaDesignation(d.designation || d.name));
+      return rawDesignations.filter(d => isTaDesignation(d));
     }
     if (desigTab === 'FACULTY') {
-      return rawDesignations.filter(d => !isTaDesignation(d.designation || d.name));
+      return rawDesignations.filter(d => !isTaDesignation(d));
     }
     return rawDesignations;
   }, [rawDesignations, desigTab]);
@@ -1973,7 +1971,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
                                         const styling = getDesignationColor(desigName, idx);
                                         const desigId = item.id || item.designationId || item._id;
                                         const isOver = item.remainingCapacity < 0 || item.isOverloaded;
-                                        const isTA = isTaDesignation(desigName);
+                                        const isTA = isTaDesignation(item);
                                         const allocHrs = Number(item.totalAllocated ?? 0);
                                         const capHrs = Number(item.totalCapacity ?? 0);
                                         const utilPct = capHrs > 0 ? Math.min(100, Math.max(0, Math.round((allocHrs / capHrs) * 100))) : 0;

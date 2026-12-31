@@ -4,6 +4,7 @@ import { useAcademicPeriod } from './AcademicPeriodContext';
 import GlobalPeriodSelector from './components/GlobalPeriodSelector';
 import './WorkloadPage.css';
 import { getDefaultCapacity } from './utils/designationUtils';
+import { isTaCategory, isTaOnlyDesignation } from './utils/designationHelpers';
 import API from './config';
 import { exportAsCSV, exportAsExcel, exportAsPDF, printHtmlContent } from './utils/exportUtils';
 import { useToast } from './Toast';
@@ -199,6 +200,24 @@ const WorkloadPage = ({ submissions }) => {
   const [showFacultyDropdown, setShowFacultyDropdown] = useState(false); // Show faculty dropdown
 
   const [facultyLoading, setFacultyLoading] = useState(false);
+  const [designationsList, setDesignationsList] = useState([]);
+
+  const fetchDesignationsDetailed = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/deva/designations?detailed=true&_t=${Date.now()}`, {
+        headers: authHeader(),
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.data)) {
+        setDesignationsList(data.data);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    fetchDesignationsDetailed();
+  }, [fetchDesignationsDetailed]);
 
   // Sync shared context data to local state
   useEffect(() => {
@@ -254,6 +273,7 @@ const WorkloadPage = ({ submissions }) => {
   useEffect(() => {
     const handleReload = () => {
       fetchFacultyDirect();
+      fetchDesignationsDetailed();
     };
     window.addEventListener('wlm:faculty_reload', handleReload);
     window.addEventListener('wlm:designations_reload', handleReload);
@@ -261,7 +281,7 @@ const WorkloadPage = ({ submissions }) => {
       window.removeEventListener('wlm:faculty_reload', handleReload);
       window.removeEventListener('wlm:designations_reload', handleReload);
     };
-  }, [fetchFacultyDirect]);
+  }, [fetchFacultyDirect, fetchDesignationsDetailed]);
 
   // Faculty workload hours tracking
   const [facultyWorkloadSummary, setFacultyWorkloadSummary] = useState(null);
@@ -524,13 +544,13 @@ const WorkloadPage = ({ submissions }) => {
       return;
     }
     const f = facultyList.find(f => f.empId === val);
-    const isTa = f && isTaDesignationFaculty(f);
+    const isTaOnly = f && isTaOnlyFaculty(f);
 
     setForm(prev => {
-      const targetRole = (isTa && (prev.facultyRole === 'Main Faculty' || prev.facultyRole === 'Supporting Faculty'))
+      const targetRole = (isTaOnly && (prev.facultyRole === 'Main Faculty' || prev.facultyRole === 'Supporting Faculty'))
         ? 'TA'
         : prev.facultyRole;
-      const targetAllocationRow = (isTa && !prev.taAllocationRow) ? 'R2' : prev.taAllocationRow;
+      const targetAllocationRow = ((targetRole === 'TA' || isTaOnly) && !prev.taAllocationRow) ? 'R2' : prev.taAllocationRow;
 
       return {
         ...prev,
@@ -551,20 +571,13 @@ const WorkloadPage = ({ submissions }) => {
     }
   };
 
-  // Helper: check if a designation belongs to TA category
-  const isTADesignationStr = (desig) => {
-    const d = String(desig || '').toLowerCase().replace(/[\s_-]+/g, ' ');
-    return d === 'ta' ||
-      d.includes('teaching assistant') ||
-      d.includes('teaching associate') ||
-      d.includes('teaching instructor') ||
-      d === 'ti';
-  };
+  // Dynamic designation category & Main Faculty / TA eligibility helpers (driven by MongoDB designations)
+  const isTaDesignationFaculty = (f) => isTaCategory(f, designationsList);
 
-  const isTaDesignationFaculty = (f) => {
-    if (f?.category === 'TA_INSTRUCTOR') return true;
-    if (f?.category === 'FACULTY') return false;
-    return isTADesignationStr(f?.designation);
+  const isTaOnlyFaculty = (f, rawDesigStr = '') => {
+    const target = f || (rawDesigStr ? { designation: rawDesigStr } : null);
+    if (!target) return false;
+    return isTaOnlyDesignation(target, designationsList);
   };
 
   // Filter faculty by search input (ID, name, or designation)
@@ -578,9 +591,9 @@ const WorkloadPage = ({ submissions }) => {
   });
 
   const isMainOrSupportingRole = form.facultyRole === 'Main Faculty' || form.facultyRole === 'Supporting Faculty';
-  // Always keep TA / Instructors selectable directly in the employee dropdown (handleEmpIdChange auto-switches role to TA)
+  // Always keep TA / Instructors selectable directly in the employee dropdown
   const filteredFaculty = allMatchingFaculty;
-  const matchedTaFaculty = allMatchingFaculty.filter(f => isTaDesignationFaculty(f));
+  const matchedTaFaculty = allMatchingFaculty.filter(f => isTaOnlyFaculty(f));
 
   // ── Fetch faculty workload hours summary ──
   const fetchFacultyWorkloadHours = async (empId) => {
@@ -746,11 +759,11 @@ const WorkloadPage = ({ submissions }) => {
     if (!form.year) e.year = 'Select year.';
     if (!form.section) e.section = 'Select section.';
 
-    // TA Designation restrictions: Teaching Associate, Teaching Assistant, Teaching Assistant-I, Teaching Assistant-II, Teaching Instructor cannot be Main Faculty or Supporting Faculty
+    // TA-only designation restrictions: blocked from Main/Supporting unless Main Faculty Mode is ON
     const fac = facultyList.find(f => f.empId === form.empId);
     const desig = fac ? fac.designation : (form.empId === '__other__' ? form.designationOther : form.designation);
-    if ((isTaDesignationFaculty(fac) || isTADesignationStr(desig)) && (form.facultyRole === 'Main Faculty' || form.facultyRole === 'Supporting Faculty')) {
-      e.facultyRole = `${desig || 'TA-designated faculty'} can only participate in course allocations as TA (R2, R3, R4), not as ${form.facultyRole}.`;
+    if (isTaOnlyFaculty(fac, desig) && (form.facultyRole === 'Main Faculty' || form.facultyRole === 'Supporting Faculty')) {
+      e.facultyRole = `${desig || 'TA-designated faculty'} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${form.facultyRole}.`;
     }
 
     return e;
@@ -781,7 +794,7 @@ const WorkloadPage = ({ submissions }) => {
         emptyFormData.empName = fac.name || '';
         emptyFormData.designation = fac.designation || '';
         emptyFormData.mobile = fac.mobile || '';
-        if (isTaDesignationFaculty(fac)) {
+        if (isTaOnlyFaculty(fac)) {
           emptyFormData.facultyRole = 'TA';
           emptyFormData.manualL = '0';
           emptyFormData.taAllocationRow = 'R2';
@@ -894,8 +907,8 @@ const WorkloadPage = ({ submissions }) => {
 
       const facObj = facultyList.find(f => f.empId === resolvedEmpId);
       const facDesig = facObj ? facObj.designation : (form.designationOther || form.designation);
-      if (isTADesignationStr(facDesig) && (selectedRole === 'Main Faculty' || selectedRole === 'Supporting Faculty')) {
-        const errorMsg = `${facDesig || 'TA-designated faculty'} can only participate in course allocations as TA (R2, R3, R4), not as ${selectedRole}.`;
+      if (isTaOnlyFaculty(facObj, facDesig) && (selectedRole === 'Main Faculty' || selectedRole === 'Supporting Faculty')) {
+        const errorMsg = `${facDesig || 'TA-designated faculty'} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${selectedRole}.`;
         setErrors((prev) => ({ ...prev, facultyRole: errorMsg }));
         showToast({ type: 'error', message: errorMsg });
         setSaving(false);
@@ -1685,7 +1698,11 @@ const WorkloadPage = ({ submissions }) => {
                               <div style={{ fontWeight: 600, fontSize: '13px', color: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                 <span>{f.name} <span style={{ color: '#94a3b8', fontWeight: 400 }}>|</span> {f.empId} <span style={{ color: '#94a3b8', fontWeight: 400 }}>|</span> <span style={{ color: '#2563eb' }}>{f.designation || 'Faculty'}</span></span>
                                 {isTaDesignationFaculty(f) && (
-                                  <span style={{ fontSize: '10px', background: '#ffedd5', color: '#9a3412', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>TA (R2-R4)</span>
+                                  isTaOnlyFaculty(f) ? (
+                                    <span style={{ fontSize: '10px', background: '#ffedd5', color: '#9a3412', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>TA (R2-R4)</span>
+                                  ) : (
+                                    <span style={{ fontSize: '10px', background: '#e0e7ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>Main + TA</span>
+                                  )
                                 )}
                               </div>
                               <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px', display: 'flex', gap: '8px' }}>
@@ -1797,11 +1814,11 @@ const WorkloadPage = ({ submissions }) => {
                 value={form.facultyRole || 'Main Faculty'}
                 onChange={e => {
                   const newRole = e.target.value;
-                  const isTa = facMember && isTaDesignationFaculty(facMember);
-                  if (isTa && (newRole === 'Main Faculty' || newRole === 'Supporting Faculty')) {
+                  const isTaOnly = facMember && isTaOnlyFaculty(facMember);
+                  if (isTaOnly && (newRole === 'Main Faculty' || newRole === 'Supporting Faculty')) {
                     setErrors(prev => ({
                       ...prev,
-                      facultyRole: `${facMember.designation} can only participate in course allocations as TA (R2, R3, R4), not as ${newRole}.`
+                      facultyRole: `${facMember.designation} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${newRole}.`
                     }));
                   } else {
                     setErrors(prev => {
@@ -1814,7 +1831,7 @@ const WorkloadPage = ({ submissions }) => {
                     ...p,
                     facultyRole: newRole,
                     taAllocationRow: newRole === 'TA' ? (p.taAllocationRow || 'R2') : p.taAllocationRow,
-                    ...(newRole === 'TA' ? { manualL: '0' } : (p.manualL === '0' && selectedCourse ? { manualL: String(selectedCourse.L) } : {}))
+                    ...(newRole === 'TA' ? { manualL: '0' } : ((!p.manualL || p.manualL === '0') && selectedCourse ? { manualL: String(selectedCourse.L) } : {}))
                   }));
                 }}
               >

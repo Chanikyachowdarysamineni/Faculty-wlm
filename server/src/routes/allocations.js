@@ -24,7 +24,7 @@ const { exportLimiter } = require('../middleware/rateLimiters'); // M-12 FIX: ad
 const logger           = require('../utils/logger');
 const { mongoose } = require('../db');
 const { recalculateCapacity, recalculateCapacityBatch } = require('../utils/capacityUtils');
-const { isTADesignation, isTaDesignationAsync } = require('../utils/designationUtils');
+const { isTADesignation, isTaDesignationAsync, isTaOnlyDesignationAsync } = require('../utils/designationUtils');
 const { syncAllocationDocToWorkload, removeWorkloadsForAllocation, buildSyncContext } = require('../utils/allocationWorkloadSync');
 const { getCourseMainFacultyWorkloadData, exportCourseMainFacultyToExcel } = require('../utils/workloadExportUtils');
 const wsHandler = require('../websocket');
@@ -459,20 +459,20 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
       return sendConflict(res, 'This allocation was updated concurrently by another user. Please refresh and try again.');
     }
 
-    // RULE 1: Validate R1 must be MAIN faculty (not TA) for all types (L, T, P)
+    // RULE 1: Validate R1 must be eligible for Main Faculty (not TA-only designation) for all types (L, T, P)
     for (const slot of enrichedLSlots) {
-      if (slot?.empId && await isTaDesignationAsync(slot?.designation)) {
-        return sendError(res, 'R1 (Main Faculty slot) cannot be assigned to Teaching Associate/Assistant/Instructor designations. R1 is reserved for Main Faculty only.', 400);
+      if (slot?.empId && await isTaOnlyDesignationAsync(slot?.designation)) {
+        return sendError(res, 'R1 (Main Faculty slot) cannot be assigned to TA-only designations. Enable Main Faculty Mode in Manage Designations or use R2-R4.', 400);
       }
     }
 
-    // Validate R1 in T and P must not be TA designation
-    if (enrichedTutorials[0]?.empId && await isTaDesignationAsync(enrichedTutorials[0]?.designation)) {
-      return sendError(res, 'Tutorial R1 (Main Faculty slot) cannot be assigned to Teaching Associate/Assistant/Instructor designations.', 400);
+    // Validate R1 in T and P must not be TA-only designation
+    if (enrichedTutorials[0]?.empId && await isTaOnlyDesignationAsync(enrichedTutorials[0]?.designation)) {
+      return sendError(res, 'Tutorial R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400);
     }
 
-    if (enrichedPracticals[0]?.empId && await isTaDesignationAsync(enrichedPracticals[0]?.designation)) {
-      return sendError(res, 'Practical R1 (Main Faculty slot) cannot be assigned to Teaching Associate/Assistant/Instructor designations.', 400);
+    if (enrichedPracticals[0]?.empId && await isTaOnlyDesignationAsync(enrichedPracticals[0]?.designation)) {
+      return sendError(res, 'Practical R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400);
     }
 
     // ENHANCEMENT 1: AUTO-FILL - If L.R1 is set, auto-populate T.R1 and P.R1
@@ -482,16 +482,27 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
       enrichedPracticals[0] = mainFacultySlot;
     }
 
-    // TA assignment rules:
-    // 1) TA can only be placed in R2/R3/R4 (row index 1..3) of Tutorial/Practical.
-    // 2) Same TA cannot appear multiple times for the same subject+section.
-    // 3) If a TA already exists in a TA row position, another faculty cannot replace it directly.
+    // TA assignment rules for R2-R4 (row index 1..3):
+    // 1) TA-only designations are restricted to R2/R3/R4 of Tutorial/Practical.
+    // 2) Same TA cannot appear multiple times for the same subject+section or overlap R1 Main Faculty.
+    // 3) If a TA already exists in a TA row position (R2-R4), clear before replacing directly.
+    const r1EmpIds = new Set([
+      String(enrichedLSlots[0]?.empId || '').trim(),
+      String(enrichedTutorials[0]?.empId || '').trim(),
+      String(enrichedPracticals[0]?.empId || '').trim(),
+    ].filter(Boolean));
     const taEmpIds = [];
     const validateTaRules = async (slots, type, existingSlots = []) => {
-      for (let idx = 0; idx < slots.length; idx++) {
+      for (let idx = 1; idx < slots.length; idx++) {
         const slot = slots[idx];
         const empId = String(slot?.empId || '').trim();
         if (!empId) continue;
+
+        if (r1EmpIds.has(empId)) {
+          const err = new Error(`Same faculty (${slot?.empName || empId}) cannot hold both R1 (Main Faculty) and ${type} R${idx + 1} for the same subject and section.`);
+          err.status = 409;
+          throw err;
+        }
 
         const existingEmpId = String(existingSlots[idx]?.empId || '').trim();
         const existingIsTa = !!existingEmpId && await isTaDesignationAsync(existingSlots[idx]?.designation);
@@ -693,7 +704,7 @@ router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, asyn
     const periodStart = req.academicPeriod?.periodStart || req.academicPeriod?.academicYear?.startDate;
     const periodEnd = req.academicPeriod?.periodEnd || req.academicPeriod?.academicYear?.endDate;
 
-    // Cache designation -> isTA across the whole batch
+    // Cache designation -> isTA / isTA-only across the whole batch
     const taDesigCache = new Map();
     const checkTa = async (desig = '') => {
       const key = String(desig || '').trim().toLowerCase();
@@ -702,6 +713,15 @@ router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, asyn
         taDesigCache.set(key, await isTaDesignationAsync(desig));
       }
       return taDesigCache.get(key);
+    };
+    const taOnlyDesigCache = new Map();
+    const checkTaOnly = async (desig = '') => {
+      const key = String(desig || '').trim().toLowerCase();
+      if (!key) return false;
+      if (!taOnlyDesigCache.has(key)) {
+        taOnlyDesigCache.set(key, await isTaOnlyDesignationAsync(desig));
+      }
+      return taOnlyDesigCache.get(key);
     };
 
     const errors = [];
@@ -778,13 +798,13 @@ router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, asyn
 
       let taViolation = false;
       for (const slot of enrichedL) {
-        if (slot?.empId && await checkTa(slot.designation)) {
+        if (slot?.empId && await checkTaOnly(slot.designation)) {
           taViolation = true;
           break;
         }
       }
-      if (taViolation || (enrichedT[0]?.empId && await checkTa(enrichedT[0].designation)) || (enrichedP[0]?.empId && await checkTa(enrichedP[0].designation))) {
-        errors.push(`${course.subjectCode} Sec ${section}: R1 cannot be assigned to TA/Instructor designations.`);
+      if (taViolation || (enrichedT[0]?.empId && await checkTaOnly(enrichedT[0].designation)) || (enrichedP[0]?.empId && await checkTaOnly(enrichedP[0].designation))) {
+        errors.push(`${course.subjectCode} Sec ${section}: R1 cannot be assigned to TA-only designations.`);
         continue;
       }
 
@@ -795,10 +815,15 @@ router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, asyn
       }
 
       const existing = existingMap.get(`${courseId}__${year}__${section}`);
+      const r1EmpIds = new Set([
+        String(enrichedL[0]?.empId || '').trim(),
+        String(enrichedT[0]?.empId || '').trim(),
+        String(enrichedP[0]?.empId || '').trim(),
+      ].filter(Boolean));
       const taEmpIds = [];
       let taLockErr = null;
       const checkTaSlots = async (slots = [], existingSlots = [], label) => {
-        for (let idx = 0; idx < slots.length; idx++) {
+        for (let idx = 1; idx < slots.length; idx++) {
           const slot = slots[idx];
           const eid = String(slot?.empId || '').trim();
           const prevEid = String(existingSlots?.[idx]?.empId || '').trim();
@@ -808,6 +833,10 @@ router.post('/bulk-save', requireAuth, requireAdmin, requireAcademicPeriod, asyn
             return;
           }
           if (!eid) continue;
+          if (r1EmpIds.has(eid)) {
+            taLockErr = `Same faculty (${slot?.empName || eid}) cannot hold both R1 (Main Faculty) and ${label} R${idx + 1}.`;
+            return;
+          }
           if (await checkTa(slot?.designation)) {
             if (idx < 1 || idx > 3) {
               taLockErr = `TA can only be assigned in ${label} R2-R4.`;

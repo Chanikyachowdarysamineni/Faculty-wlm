@@ -435,7 +435,23 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
     }
     const facultyList = Array.from(facultyMap.values());
 
-    const { getDefaultCapacity } = require('../utils/designationUtils');
+    const Designation = require('../models/Designation');
+    const allDesignations = await Designation.find({ isEnabled: true }).sort({ order: 1, name: 1 }).lean();
+    const { getDefaultCapacity, isTADesignation, resolveEffectiveCategory, resolveAllowMainFaculty } = require('../utils/designationUtils');
+
+    const desigCategoryMap = new Map();
+    allDesignations.forEach((d) => {
+      const cat = resolveEffectiveCategory(d, d.name);
+      desigCategoryMap.set(String(d.name || '').trim().toLowerCase(), cat);
+    });
+    const resolveDefaultCapByDesig = (desigName = '') => {
+      const clean = String(desigName || '').trim().toLowerCase();
+      if (desigCategoryMap.has(clean)) {
+        return desigCategoryMap.get(clean) === 'TA_INSTRUCTOR' ? 12 : 18;
+      }
+      return getDefaultCapacity(desigName);
+    };
+
     // Build capacity map: empId -> capacity (semester-specific, fallback to faculty.capacity)
     const capacityMap = new Map();
     capacityList.forEach(c => {
@@ -443,7 +459,7 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
     });
     facultyList.forEach(f => {
       if (!capacityMap.has(f.empId)) {
-        capacityMap.set(f.empId, Number(f.capacity || getDefaultCapacity(f.designation)));
+        capacityMap.set(f.empId, Number(f.capacity || resolveDefaultCapByDesig(f.designation)));
       }
     });
 
@@ -461,7 +477,7 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
 
     facultyList.forEach(f => {
       const wData = workloadMap.get(f.empId) || { assignedHours: 0, courseCount: 0 };
-      const defaultCap = getDefaultCapacity(f.designation);
+      const defaultCap = resolveDefaultCapByDesig(f.designation);
       const capacity = capacityMap.get(f.empId) || Number(f.capacity || defaultCap);
       const assignedHours = wData.assignedHours;
       const pendingLoad = capacity - assignedHours;
@@ -490,13 +506,11 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
     pending.sort((a, b) => b.assignedHours - a.assignedHours);
     perfect.sort((a, b) => b.assignedHours - a.assignedHours);
 
-    // Fully dynamic designation-wise counts, workload, and capacity from database
-    const Designation = require('../models/Designation');
-    const allDesignations = await Designation.find({ isEnabled: true }).sort({ order: 1, name: 1 }).lean();
-
     const designationStats = allDesignations.map((desig) => {
       const desigIdStr = String(desig._id);
       const desigNameClean = desig.name.trim().toLowerCase();
+      const cat = resolveEffectiveCategory(desig, desig.name);
+      const allowMainFaculty = resolveAllowMainFaculty({ ...desig, category: cat }, desig.name);
 
       // Match faculty by stable designationId or designation name
       const matchingFaculty = facultyList.filter(f => {
@@ -509,7 +523,7 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
       let totalAllocated = 0;
       const list = matchingFaculty.map(f => {
         const wData = workloadMap.get(f.empId) || { assignedHours: 0, courseCount: 0 };
-        const defaultCap = getDefaultCapacity(f.designation);
+        const defaultCap = cat === 'TA_INSTRUCTOR' ? 12 : 18;
         const cap = capacityMap.get(f.empId) || Number(f.capacity || defaultCap);
         const assigned = wData.assignedHours || 0;
         totalCapacity += cap;
@@ -519,6 +533,8 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
           name: f.name,
           designation: f.designation,
           designationId: desigIdStr,
+          category: cat,
+          allowMainFaculty,
           capacity: cap,
           assignedHours: assigned,
           remainingCapacity: cap - assigned,
@@ -533,6 +549,8 @@ router.get('/dashboard-analytics', requireAuth, requireAdmin, requireAcademicPer
         designationId: desigIdStr,
         designation: desig.name,
         name: desig.name,
+        category: cat,
+        allowMainFaculty,
         order: desig.order ?? 0,
         count: matchingFaculty.length,
         totalCapacity,

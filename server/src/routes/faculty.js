@@ -28,7 +28,7 @@ const logger = require('../utils/logger');
 const { validateFacultyCreate, validateFacultyUpdate, validatePagination } = require('../middleware/validators');
 const { recalculateCapacity } = require('../utils/capacityUtils');
 const { ADMIN_EMPLOYEE_IDS, isBootstrapAdmin, isAdminEmployeeId } = require('../config/adminConfig');
-const { getDefaultCapacity } = require('../utils/designationUtils');
+const { getDefaultCapacity, getDesignationsFromDb, isTADesignation, resolveEffectiveCategory, resolveAllowMainFaculty } = require('../utils/designationUtils');
 const { buildFacultyDateFilter, validateEmploymentDates } = require('../utils/academicPeriodUtils');
 const { recordAudit } = require('../utils/auditLogger');
 const { redactFacultyPiiForViewer, sanitizeCsvImportString, isSafeProfilePicture } = require('../utils/securityUtils');
@@ -231,13 +231,34 @@ router.get('/', requireAuth, requireAcademicPeriod, validatePagination, async (r
 
     // H-3: Exclude soft-deleted faculty from count (pipeline already excludes them)
     const countFilter = buildFacultyFilter(filter, periodStart, periodEnd);
-    const [total, docs] = await Promise.all([
+    const [total, docs, desigDocs] = await Promise.all([
       Faculty.countDocuments(countFilter),
-      Faculty.aggregate(buildFacultyPipeline(filter, { slNo: 1 }, skip, limit, req.academicPeriod?.academicYearSemester?.semesterType || req.query.semester, req.academicPeriod?.academicYear?.name || req.query.academicYear, periodStart, periodEnd))
-
+      Faculty.aggregate(buildFacultyPipeline(filter, { slNo: 1 }, skip, limit, req.academicPeriod?.academicYearSemester?.semesterType || req.query.semester, req.academicPeriod?.academicYear?.name || req.query.academicYear, periodStart, periodEnd)),
+      getDesignationsFromDb(),
     ]);
+    const desigModeMap = new Map();
+    (desigDocs || []).forEach((dd) => {
+      const cat = resolveEffectiveCategory(dd, dd.name);
+      desigModeMap.set(String(dd.name || '').trim().toLowerCase(), {
+        category: cat,
+        allowMainFaculty: resolveAllowMainFaculty({ ...dd, category: cat }, dd.name),
+      });
+    });
+
     logger.info('Faculty listed', { userId: req.user.id, filter, total, page, limit });
-    const sanitized = docs.map((d) => redactFacultyPiiForViewer(toClient(d), req.user));
+    const sanitized = docs.map((d) => {
+      const item = redactFacultyPiiForViewer(toClient(d), req.user);
+      const key = String(item.designation || '').trim().toLowerCase();
+      const mode = desigModeMap.get(key) || {
+        category: isTADesignation(item.designation) ? 'TA_INSTRUCTOR' : 'FACULTY',
+        allowMainFaculty: resolveAllowMainFaculty(null, item.designation),
+      };
+      return {
+        ...item,
+        category: mode.category,
+        allowMainFaculty: mode.allowMainFaculty,
+      };
+    });
     sendPaginated(res, sanitized, { total, page, limit }, 200);
   } catch (err) {
     logger.error('Error listing faculty', { error: err.message, userId: req.user.id });

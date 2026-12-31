@@ -8,17 +8,10 @@ import { authJsonHeaders } from '../utils/apiFetchAll';
 import API from '../config';
 import GlobalPeriodSelector from '../components/GlobalPeriodSelector';
 import MobileAppTopBar from '../components/MobileAppTopBar';
+import { isTaCategory } from '../utils/designationHelpers';
 import '../DesignationDetailsPage.css';
 
-const isTaDesignation = (name = '') => {
-  const n = String(name || '').toLowerCase();
-  return (
-    n.includes('teaching associate') ||
-    n.includes('teaching assistant') ||
-    n.includes('teaching instructor') ||
-    n.startsWith('ta')
-  );
-};
+const isTaDesignation = (d) => isTaCategory(d);
 
 const DesignationsOverviewPage = () => {
   const navigate = useNavigate();
@@ -76,7 +69,7 @@ const DesignationsOverviewPage = () => {
   };
 
   const counts = useMemo(() => {
-    const ta = rawDesignations.filter((d) => isTaDesignation(d.designation || d.name)).length;
+    const ta = rawDesignations.filter((d) => isTaDesignation(d)).length;
     const fac = rawDesignations.length - ta;
     const over = rawDesignations.filter(
       (d) => Number(d.remainingCapacity ?? 0) < 0 || Boolean(d.isOverloaded)
@@ -87,9 +80,9 @@ const DesignationsOverviewPage = () => {
   const filteredDesignations = useMemo(() => {
     let list = rawDesignations;
     if (desigTab === 'FACULTY') {
-      list = list.filter((d) => !isTaDesignation(d.designation || d.name));
+      list = list.filter((d) => !isTaDesignation(d));
     } else if (desigTab === 'TA') {
-      list = list.filter((d) => isTaDesignation(d.designation || d.name));
+      list = list.filter((d) => isTaDesignation(d));
     } else if (desigTab === 'OVERLOADED') {
       list = list.filter((d) => Number(d.remainingCapacity ?? 0) < 0 || Boolean(d.isOverloaded));
     }

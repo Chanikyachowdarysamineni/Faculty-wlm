@@ -33,7 +33,7 @@ const { validateWorkloadCreate, validateWorkloadUpdate, validateWorkloadDelete, 
 const { normalizeCourseTypeKey, normalizeYear, deriveYearFromCode, resolveCourseYear } = require('../utils/courseUtils');
 const { calculateFacultyWorkload, getFacultyWorkloadSummary, canAssignWorkload, getFacultyWorkloadReport } = require('../utils/workloadHours');
 const { recalculateCapacity } = require('../utils/capacityUtils');
-const { isTADesignation, isTaDesignationAsync, getDefaultCapacity } = require('../utils/designationUtils');
+const { isTADesignation, isTaOnlyDesignationAsync, resolveEffectiveCategory, resolveAllowMainFaculty, getDefaultCapacity, getDefaultCapacityAsync } = require('../utils/designationUtils');
 const { reconcileAllAllocationsToWorkload, clearFacultyFromAllocation } = require('../utils/allocationWorkloadSync');
 const { ADMIN_EMPLOYEE_IDS } = require('../config/adminConfig');
 const { buildFacultyDateFilter } = require('../utils/academicPeriodUtils');
@@ -746,18 +746,25 @@ router.get('/eligible-faculty', requireAuth, requireAdmin, requireAcademicPeriod
     const periodEnd = req.academicPeriod?.periodEnd || req.academicPeriod?.academicYear?.endDate;
     const periodFilter = req.getPeriodFilter ? req.getPeriodFilter() : {};
 
-    // 2. Fetch Designations to build category map
+    // 2. Fetch Designations to build category & allowMainFaculty map
     const designationDocs = await Designation.find({ isEnabled: { $ne: false } }).lean();
     const desigMap = new Map();
     designationDocs.forEach(d => {
-      const cat = d.category || (isTADesignation(d.name) ? 'TA_INSTRUCTOR' : 'FACULTY');
-      desigMap.set(d.name.toLowerCase().trim(), cat);
+      const cat = resolveEffectiveCategory(d, d.name);
+      desigMap.set(d.name.toLowerCase().trim(), {
+        category: cat,
+        allowMainFaculty: resolveAllowMainFaculty({ ...d, category: cat }, d.name),
+      });
     });
 
-    const getFacultyCategory = (designationName) => {
+    const getFacultyMode = (designationName) => {
       const clean = String(designationName || '').toLowerCase().trim();
       if (desigMap.has(clean)) return desigMap.get(clean);
-      return isTADesignation(designationName) ? 'TA_INSTRUCTOR' : 'FACULTY';
+      const isTa = isTADesignation(designationName);
+      return {
+        category: isTa ? 'TA_INSTRUCTOR' : 'FACULTY',
+        allowMainFaculty: resolveAllowMainFaculty(null, designationName),
+      };
     };
 
     // 3. Faculty query
@@ -865,20 +872,23 @@ router.get('/eligible-faculty', requireAuth, requireAdmin, requireAcademicPeriod
     let results = facultyList.map((f, idx) => {
       const empIdStr = String(f.empId).trim();
       const wData = workloadByEmpId.get(empIdStr) || { assignedHours: 0, courseCount: 0 };
-      const defaultCap = getDefaultCapacity(f.designation);
+      const mode = getFacultyMode(f.designation);
+      const category = mode.category;
+      const allowMainFaculty = mode.allowMainFaculty;
+      const defaultCap = category === 'TA_INSTRUCTOR' ? 12 : 18;
       const cap = capacityByEmpId.get(empIdStr) || Number(f.capacity || defaultCap);
       const assigned = wData.assignedHours || 0;
       const remaining = cap - assigned;
-      const category = getFacultyCategory(f.designation);
 
       const isTaCategory = category === 'TA_INSTRUCTOR';
+      const isTaOnly = isTaCategory && !allowMainFaculty;
 
       let isEligible = true;
       let ineligibleReason = null;
 
-      if (isMainOrSupportingRequested && isTaCategory) {
+      if (isMainOrSupportingRequested && isTaOnly) {
         isEligible = false;
-        ineligibleReason = `${f.designation} can only be allocated as TA (R2, R3, R4), not as ${facultyRole || allocationSlot || 'Main/Supporting Faculty'}.`;
+        ineligibleReason = `${f.designation} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${facultyRole || allocationSlot || 'Main/Supporting Faculty'}.`;
       }
 
       let status = 'Available';
@@ -897,6 +907,7 @@ router.get('/eligible-faculty', requireAuth, requireAdmin, requireAcademicPeriod
         name: f.name,
         designation: f.designation,
         category,
+        allowMainFaculty,
         department: f.department || 'CSE',
         mobile: f.mobile || '—',
         email: f.email || '—',
@@ -907,8 +918,8 @@ router.get('/eligible-faculty', requireAuth, requireAdmin, requireAcademicPeriod
         status,
         isEligible,
         ineligibleReason,
-        allowedRoles: isTaCategory ? ['TA'] : ['Main Faculty', 'Supporting Faculty', 'TA'],
-        allowedSlots: isTaCategory ? ['R2', 'R3', 'R4'] : ['R1', 'R2', 'R3', 'R4']
+        allowedRoles: isTaOnly ? ['TA'] : ['Main Faculty', 'Supporting Faculty', 'TA'],
+        allowedSlots: isTaOnly ? ['R2', 'R3', 'R4'] : ['R1', 'R2', 'R3', 'R4']
       };
     });
 
@@ -1571,13 +1582,14 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         designation: designationOverride || 'Other',
       };
 
-      // TA designations default to 'TA' when facultyRole is omitted, and cannot be Main/Supporting Faculty
-      const isMemberTa = await isTaDesignationAsync(effectiveMember.designation);
-      const effectiveRole = (!facultyRole && isMemberTa) ? 'TA' : normalizedFacultyRole;
-      if (isMemberTa && (effectiveRole === 'Main Faculty' || effectiveRole === 'Supporting Faculty')) {
+      // TA-only designations default to 'TA' when facultyRole is omitted, and cannot be Main/Supporting Faculty.
+      // Designations with Main Faculty Mode ON (e.g. Teaching Associate or toggled TAs) allow Main/Supporting AND TA modes.
+      const isMemberTaOnly = await isTaOnlyDesignationAsync(effectiveMember.designation);
+      const effectiveRole = (!facultyRole && isMemberTaOnly) ? 'TA' : normalizedFacultyRole;
+      if (isMemberTaOnly && (effectiveRole === 'Main Faculty' || effectiveRole === 'Supporting Faculty')) {
         await session.abortTransaction();
         session.endSession();
-        return sendError(res, `${effectiveMember.designation} can only be allocated as TA (R2, R3, R4), not as ${effectiveRole}.`, 400);
+        return sendError(res, `${effectiveMember.designation} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${effectiveRole}.`, 400);
       }
 
       const course = courseId > 0 ? await Course.findOne({ courseId: Number(courseId) }).session(session).lean() : null;
@@ -1725,6 +1737,29 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
             logger.warn('Main faculty already assigned', { courseId: effectiveCourse.courseId, year: normalizedYear, section: normalizedSection, existingEmpId: existingMain.empId, newEmpId: effectiveMember.empId, userId: req.user.id });
             return sendConflict(res, `This course is already allocated to ${existingMain.empName || existingMain.empId} as Main Faculty for ${normalizedYear} Year, Section ${normalizedSection}.`);
           }
+        }
+      }
+
+      // Prevent the exact same faculty from being assigned as BOTH Main Faculty (R1) and TA (R2-R4) on the same course+section
+      if (effectiveRole === 'Main Faculty' || effectiveRole === 'TA') {
+        const conflictingRole = effectiveRole === 'Main Faculty' ? 'TA' : 'Main Faculty';
+        const conflictingSelf = await Workload.findOne({
+          empId: effectiveMember.empId,
+          courseId: effectiveCourse.courseId,
+          year: normalizedYear,
+          section: normalizedSection,
+          facultyRole: conflictingRole,
+          isDeleted: { $ne: true },
+          academicYear: yearName,
+          semester: semType,
+        }).select('empName facultyRole').session(session).lean();
+        if (conflictingSelf) {
+          await session.abortTransaction();
+          session.endSession();
+          return sendConflict(
+            res,
+            `${effectiveMember.name || effectiveMember.empId} is already assigned as ${conflictingRole} for ${effectiveCourse.subjectCode || effectiveCourse.subjectName} (${normalizedYear}-${normalizedSection}). Edit the existing row instead.`
+          );
         }
       }
 
@@ -2102,12 +2137,12 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       return sendNotFound(res, 'Employee not found.');
     }
 
-    // TA designations can ONLY be allocated as TA (R2, R3, R4)
-    const isMemberTa = await isTaDesignationAsync(effectiveMember.designation);
-    if (isMemberTa && (normalizedFacultyRole === 'Main Faculty' || normalizedFacultyRole === 'Supporting Faculty')) {
+    // TA-only designations can ONLY be allocated as TA (R2, R3, R4) unless Main Faculty Mode is toggled ON
+    const isMemberTaOnly = await isTaOnlyDesignationAsync(effectiveMember.designation);
+    if (isMemberTaOnly && (normalizedFacultyRole === 'Main Faculty' || normalizedFacultyRole === 'Supporting Faculty')) {
       await session.abortTransaction();
       session.endSession();
-      return sendError(res, `${effectiveMember.designation} can only be allocated as TA (R2, R3, R4), not as ${normalizedFacultyRole}.`, 400);
+      return sendError(res, `${effectiveMember.designation} is in TA Mode Only (R2, R3, R4). Enable Main Faculty Mode in Manage Designations to assign as ${normalizedFacultyRole}.`, 400);
     }
 
     const course = await Course.findOne({ courseId: nextCourseId }).session(session).lean();
@@ -2250,6 +2285,30 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       await session.abortTransaction();
       session.endSession();
       return sendConflict(res, ROLE_DUPLICATE_MSG);
+    }
+
+    // Prevent switching into a role that overlaps another active R1 / TA assignment by the exact same faculty on the same course+section
+    if (normalizedFacultyRole === 'Main Faculty' || normalizedFacultyRole === 'TA') {
+      const conflictingRole = normalizedFacultyRole === 'Main Faculty' ? 'TA' : 'Main Faculty';
+      const conflictingSelf = await Workload.findOne({
+        _id: { $ne: targetId },
+        empId: effectiveMember.empId,
+        courseId: effectiveCourse.courseId,
+        year: nextYear,
+        section: nextSection,
+        facultyRole: conflictingRole,
+        isDeleted: { $ne: true },
+        academicYear: yearName,
+        semester: semType,
+      }).select('facultyRole').session(session).lean();
+      if (conflictingSelf) {
+        await session.abortTransaction();
+        session.endSession();
+        return sendConflict(
+          res,
+          `${effectiveMember.name || effectiveMember.empId} already has a ${conflictingRole} row for this subject and section. Remove or edit that entry instead.`
+        );
+      }
     }
 
     const nextAllocationRow = (() => {

@@ -3,7 +3,7 @@
 const { body, validationResult, param, query } = require('express-validator');
 const { isValidConfigValue } = require('../utils/configManager');
 const Designation = require('../models/Designation');
-const { matchTaDesignation } = require('../utils/designationUtils');
+const { matchTaDesignation, resolveAllowMainFaculty } = require('../utils/designationUtils');
 const logger = require('../utils/logger');
 
 const { sendError } = require('../utils/response');
@@ -195,7 +195,15 @@ const validateFacultyCreate = [
         if (matchedTa) {
           valid = await Designation.findOneAndUpdate(
             { name: matchedTa },
-            { $setOnInsert: { name: matchedTa, isEnabled: true, order: 99 } },
+            {
+              $setOnInsert: {
+                name: matchedTa,
+                category: 'TA_INSTRUCTOR',
+                allowMainFaculty: resolveAllowMainFaculty(null, matchedTa),
+                isEnabled: true,
+                order: 99,
+              },
+            },
             { upsert: true, new: true }
           );
         }
@@ -274,7 +282,15 @@ const validateFacultyUpdate = [
         if (matchedTa) {
           valid = await Designation.findOneAndUpdate(
             { name: matchedTa },
-            { $setOnInsert: { name: matchedTa, isEnabled: true, order: 99 } },
+            {
+              $setOnInsert: {
+                name: matchedTa,
+                category: 'TA_INSTRUCTOR',
+                allowMainFaculty: resolveAllowMainFaculty(null, matchedTa),
+                isEnabled: true,
+                order: 99,
+              },
+            },
             { upsert: true, new: true }
           );
         }

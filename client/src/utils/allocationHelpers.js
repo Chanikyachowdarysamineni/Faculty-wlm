@@ -5,6 +5,7 @@
 
 import API from '../config';
 import { authJsonHeaders } from './apiFetchAll';
+import { isTaOnlyDesignation } from './designationHelpers';
 
 const authHeader = () => ({ ...authJsonHeaders() });
 
@@ -49,29 +50,29 @@ export const validateAllocation = ({
     return { valid: false, errors };
   }
 
-  // Validate R1 is not TA
+  // Validate R1 is not restricted to TA-only mode
   const lR1 = lectureSlots?.[0];
   if (lR1?.empId) {
     const fac = facultyList.find(f => f.empId === lR1.empId);
-    if (fac && (fac.role === 'TA' || fac.designation?.toLowerCase()?.includes('ta'))) {
-      errors.push('Lecture R1 must be Main Faculty, not TA');
+    if (isTaOnlyDesignation(fac)) {
+      errors.push('Lecture R1 must be Main Faculty, not TA-only');
     }
   }
 
-  // Validate T/P R1are not TA
+  // Validate T/P R1 are not TA-only
   const tR1 = tutorialSlots?.[0];
   if (tR1?.empId) {
     const fac = facultyList.find(f => f.empId === tR1.empId);
-    if (fac && (fac.role === 'TA' || fac.designation?.toLowerCase()?.includes('ta'))) {
-      errors.push('Tutorial R1 must be Main Faculty, not TA');
+    if (isTaOnlyDesignation(fac)) {
+      errors.push('Tutorial R1 must be Main Faculty, not TA-only');
     }
   }
 
   const pR1 = practicalSlots?.[0];
   if (pR1?.empId) {
     const fac = facultyList.find(f => f.empId === pR1.empId);
-    if (fac && (fac.role === 'TA' || fac.designation?.toLowerCase()?.includes('ta'))) {
-      errors.push('Practical R1 must be Main Faculty, not TA');
+    if (isTaOnlyDesignation(fac)) {
+      errors.push('Practical R1 must be Main Faculty, not TA-only');
     }
   }
 

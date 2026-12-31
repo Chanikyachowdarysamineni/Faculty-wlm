@@ -12,7 +12,7 @@ const Workload = require('../models/Workload');
 const CourseAllocation = require('../models/CourseAllocation');
 const Faculty = require('../models/Faculty');
 const Course = require('../models/Course');
-const { isTADesignation } = require('./designationUtils');
+const { isTADesignation, isTaDesignationAsync } = require('./designationUtils');
 const logger = require('./logger');
 
 const normalizeYear = (y) => {
@@ -109,8 +109,8 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
         isMain: false,
         allocationRow: idx,
         empId: slotEmp,
-        getRole: (designation, facRole) => {
-          const isTA = isTADesignation(designation) || facRole === 'TA';
+        getRole: async (designation, facRole) => {
+          const isTA = isTADesignation(designation) || (await isTaDesignationAsync(designation)) || facRole === 'TA';
           return isTA ? 'TA' : 'Supporting Faculty';
         },
         getHours: (priorWl = null) => ({
@@ -122,8 +122,12 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
     }),
   ];
 
+  const mainEmpId = lSlots[0]?.empId ? String(lSlots[0].empId).trim() : null;
+
   for (const cfg of slotConfigs) {
-    const slotEmpId = cfg.empId;
+    const slotEmpId = (cfg.slotIdx >= 1 && cfg.empId && mainEmpId && cfg.empId === mainEmpId)
+      ? null
+      : cfg.empId;
 
     // Slot search criteria
     const slotBaseFilter = {
@@ -157,7 +161,7 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
       const designation = fac?.designation || slotObj?.designation || '—';
       const department = fac?.department || 'CSE';
       const mobile = fac?.mobile || '';
-      const facultyRole = cfg.getRole(designation, fac?.role);
+      const facultyRole = await cfg.getRole(designation, fac?.role);
 
       const empKey = `${slotEmpId}_${numericCourseId}_${normalizedYearStr}_${sectionStr}_${semesterStr}_${academicYearStr || ''}`;
       const slotKey = cfg.isMain

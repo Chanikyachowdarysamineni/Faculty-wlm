@@ -23,20 +23,13 @@ import {
   DEFAULT_SECTIONS,
   fetchSectionsConfig} from './utils/sectionsApi';
 import { refetchAllocationData, validateAllocation } from './utils/allocationHelpers';
+import { isTaOnlyDesignation } from './utils/designationHelpers';
 
 // -- Constants -----------------------------------------------------------------
 // PROGRAMS removed
 // YEARS_BTECH removed
 
 const TYPE_LABEL = { L: 'Lecture', T: 'Tutorial', P: 'Practical' };
-
-const isTADesignation = (designation = '') => {
-  const value = String(designation || '').trim().toLowerCase();
-  return value === 'ta' || 
-         value.includes('teaching assistant') || 
-         value.includes('teaching associate') || 
-         value.includes('teaching instructor');
-};
 
 /**
  * Sub-row count per type:
@@ -132,16 +125,14 @@ const CellPicker = ({
         f.empId.includes(search);
       if (!textMatch) return false;
 
-      // RULE: When assigning R1 (rowIdx === 0), exclude all TA designations (Teaching Associate, Teaching Assistant, Teaching Assistant-I, Teaching Assistant-II, Teaching Instructor)
-      if (rowIdx === 0) {
-        const desig = String(f.designation || '').toLowerCase();
-        const isTA =
-          f.category === 'TA_INSTRUCTOR' ||
-          desig.includes('teaching assistant') ||
-          desig.includes('teaching associate') ||
-          desig.includes('teaching instructor') ||
-          desig === 'ta';
-        if (isTA) return false;
+      // RULE: When assigning R1 (rowIdx === 0), exclude only TA-only designations (where Main Faculty Mode is OFF).
+      if (rowIdx === 0 && isTaOnlyDesignation(f)) {
+        return false;
+      }
+
+      // Prevent picking the same faculty in R2-R4 if already assigned as Main Faculty (R1)
+      if (rowIdx >= 1 && mainFacultyMap[mainKey]?.empId && f.empId === mainFacultyMap[mainKey].empId && f.empId !== empId) {
+        return false;
       }
 
       // R2-R4: Both Regular Faculty and TAs/Instructors are eligible!
@@ -332,27 +323,34 @@ const AllocationPage = ({ isAdmin = true }) => {
   }, [contextFaculty, contextCourses]);
 
   // Fallback: Fetch courses and faculty directly if shared context is not populated
-  useEffect(() => {
-    const fetchMasterIfNeeded = async () => {
-      if (!contextCourses || contextCourses.length === 0) {
-        try {
-          const res = await fetchAllPages('/deva/courses', { semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
-          if (res?.success && Array.isArray(res.data)) {
-            setCourseList(res.data);
-          }
-        } catch (e) {}
-      }
-      if (!contextFaculty || contextFaculty.length === 0) {
-        try {
-          const res = await fetchAllPages('/deva/faculty', { semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
-          if (res?.success && Array.isArray(res.data)) {
-            setFacultyList(res.data);
-          }
-        } catch (e) {}
-      }
-    };
-    fetchMasterIfNeeded();
+  const refreshMasterLists = useCallback(async (forceFaculty = false) => {
+    if (!contextCourses || contextCourses.length === 0) {
+      try {
+        const res = await fetchAllPages('/deva/courses', { semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
+        if (res?.success && Array.isArray(res.data)) {
+          setCourseList(res.data);
+        }
+      } catch (e) {}
+    }
+    if (forceFaculty || !contextFaculty || contextFaculty.length === 0) {
+      try {
+        const res = await fetchAllPages('/deva/faculty', { semester: selectedSemester, academicYear: selectedAcademicYear }, { headers: authHeader() });
+        if (res?.success && Array.isArray(res.data)) {
+          setFacultyList(res.data);
+        }
+      } catch (e) {}
+    }
   }, [contextCourses, contextFaculty, selectedSemester, selectedAcademicYear]);
+
+  useEffect(() => {
+    refreshMasterLists(false);
+  }, [refreshMasterLists]);
+
+  useEffect(() => {
+    const onDesigReload = () => refreshMasterLists(true);
+    window.addEventListener('wlm:designations_reload', onDesigReload);
+    return () => window.removeEventListener('wlm:designations_reload', onDesigReload);
+  }, [refreshMasterLists]);
 
   // yearKey must be defined before any hook that uses it
   const effectiveProg = activeProgram || PROGRAMS[0] || 'B.Tech';
@@ -900,6 +898,11 @@ const AllocationPage = ({ isAdmin = true }) => {
     );
     if (rowIdx === 0 && isMainAssigned) {
       showToast.warning('Main faculty slot (R1) is locked to the Workload Page assignment.');
+      return;
+    }
+    // Prevent self-conflict between R1 (Main Faculty) and R2-R4 on the exact same course+section
+    if (rowIdx >= 1 && empId && mainFacultyMap[mainKey]?.empId && String(mainFacultyMap[mainKey].empId) === String(empId)) {
+      showToast.warning('This faculty member is already assigned in R1 (Main Faculty) for this course & section.');
       return;
     }
     // Prevent manual override for TA workload-driven slots (R2-R4)

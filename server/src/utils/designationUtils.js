@@ -43,12 +43,58 @@ const matchTaDesignation = (rawDesignation) => {
   return null;
 };
 
+const isTeachingAssociateName = (rawDesignation = '') => {
+  const clean = String(rawDesignation || '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  return clean === 'teaching associate' || clean === 'teaching assoc' || clean === 't assoc' || clean.includes('teaching associate');
+};
+
 const isTADesignation = (designation = '') => {
   return matchTaDesignation(designation) !== null;
 };
 
+const resolveEffectiveCategory = (designationDoc, rawName = '') => {
+  const effectiveName = designationDoc?.name || rawName || '';
+  if (!designationDoc) {
+    return isTADesignation(effectiveName) ? 'TA_INSTRUCTOR' : 'FACULTY';
+  }
+  if (designationDoc.category === 'TA_INSTRUCTOR') {
+    return 'TA_INSTRUCTOR';
+  }
+  if (designationDoc.category === 'FACULTY') {
+    // Legacy rows created before category/allowMainFaculty existed may have hydrated with old schema default 'FACULTY'
+    if (typeof designationDoc.allowMainFaculty !== 'boolean' && isTADesignation(effectiveName)) {
+      return 'TA_INSTRUCTOR';
+    }
+    return 'FACULTY';
+  }
+  return isTADesignation(effectiveName) ? 'TA_INSTRUCTOR' : 'FACULTY';
+};
+
+const resolveAllowMainFaculty = (designationDoc, rawName = '') => {
+  const effectiveCat = resolveEffectiveCategory(designationDoc, rawName);
+  if (effectiveCat === 'FACULTY') return true;
+  if (designationDoc && typeof designationDoc.allowMainFaculty === 'boolean') {
+    return designationDoc.allowMainFaculty;
+  }
+  return isTeachingAssociateName(designationDoc?.name || rawName);
+};
+
 const getDefaultCapacity = (designation = '') => {
   return isTADesignation(designation) ? 12 : 18;
+};
+
+const getDefaultCapacityAsync = async (rawDesignation = '') => {
+  if (!rawDesignation) return 18;
+  const clean = String(rawDesignation).trim().toLowerCase();
+  const docs = await getDesignationsFromDb();
+  const found = docs.find(d => String(d.name || '').trim().toLowerCase() === clean);
+  if (found) {
+    if (typeof found.defaultCapacity === 'number' && found.defaultCapacity > 0) {
+      return found.defaultCapacity;
+    }
+    return found.category === 'TA_INSTRUCTOR' ? 12 : 18;
+  }
+  return getDefaultCapacity(rawDesignation);
 };
 
 let designationsCache = null;
@@ -80,8 +126,8 @@ const getDesignationCategory = async (rawDesignation) => {
   const clean = String(rawDesignation).trim().toLowerCase();
   const docs = await getDesignationsFromDb();
   const found = docs.find(d => String(d.name || '').trim().toLowerCase() === clean);
-  if (found && found.category) {
-    return found.category;
+  if (found) {
+    return resolveEffectiveCategory(found, rawDesignation);
   }
   return isTADesignation(rawDesignation) ? 'TA_INSTRUCTOR' : 'FACULTY';
 };
@@ -89,6 +135,24 @@ const getDesignationCategory = async (rawDesignation) => {
 const isTaDesignationAsync = async (rawDesignation) => {
   const category = await getDesignationCategory(rawDesignation);
   return category === 'TA_INSTRUCTOR';
+};
+
+const hasMainFacultyAccessAsync = async (rawDesignation) => {
+  if (!rawDesignation) return true;
+  const clean = String(rawDesignation).trim().toLowerCase();
+  const docs = await getDesignationsFromDb();
+  const found = docs.find(d => String(d.name || '').trim().toLowerCase() === clean);
+  if (found) {
+    return resolveAllowMainFaculty(found, rawDesignation);
+  }
+  return resolveAllowMainFaculty(null, rawDesignation);
+};
+
+const isTaOnlyDesignationAsync = async (rawDesignation) => {
+  const isTaCat = await isTaDesignationAsync(rawDesignation);
+  if (!isTaCat) return false;
+  const canMain = await hasMainFacultyAccessAsync(rawDesignation);
+  return !canMain;
 };
 
 const syncFacultyDesignationIds = async () => {
@@ -131,11 +195,17 @@ const syncFacultyDesignationIds = async () => {
 module.exports = {
   TA_DESIGNATIONS,
   matchTaDesignation,
+  isTeachingAssociateName,
   isTADesignation,
+  resolveEffectiveCategory,
+  resolveAllowMainFaculty,
   getDefaultCapacity,
+  getDefaultCapacityAsync,
   syncFacultyDesignationIds,
   invalidateDesignationCache,
   getDesignationsFromDb,
   getDesignationCategory,
-  isTaDesignationAsync
+  isTaDesignationAsync,
+  hasMainFacultyAccessAsync,
+  isTaOnlyDesignationAsync,
 };
