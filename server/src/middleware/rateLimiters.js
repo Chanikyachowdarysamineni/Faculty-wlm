@@ -59,13 +59,16 @@ const getUserIdFromToken = (req) => {
 const getEmployeeIdFromBody = (req) =>
   normalizeIdentity(req?.body?.employeeId || req?.body?.empId || '');
 
+const safeIpKey = (req) =>
+  ipKeyGenerator(String(req?.ip || req?.socket?.remoteAddress || '0.0.0.0'));
+
 const userAwareKey = (req, prefix = 'api') => {
   const userId = getUserIdFromToken(req);
   if (userId) return `${prefix}:user:${userId}`;
   const empId = getEmployeeIdFromBody(req);
   if (empId) return `${prefix}:emp:${empId}`;
-  // Use ipKeyGenerator helper for IPv6 safety
-  return `${prefix}:ip:${ipKeyGenerator(req)}`;
+  // Pass IP string cleanly to express-rate-limit v8 ipKeyGenerator
+  return `${prefix}:ip:${safeIpKey(req)}`;
 };
 
 /**
@@ -228,9 +231,7 @@ const loginLimiter = createLimiter({
   max: Number(process.env.AUTH_LOGIN_RATE_LIMIT || 500),
   keyGenerator: (req) => {
     const empId = getEmployeeIdFromBody(req);
-    // Keep a light IP signal to reduce brute-force abuse while preventing shared-WiFi lockouts.
-    // Use ipKeyGenerator helper for IPv6 safety
-    const ipHash = ipKeyGenerator(req);
+    const ipHash = safeIpKey(req);
     return empId ? `login:emp:${empId}:ip:${ipHash}` : `login:ip:${ipHash}`;
   },
   message: {
@@ -257,8 +258,7 @@ const passwordResetLimiter = createLimiter({
   max: Number(process.env.AUTH_PASSWORD_RESET_RATE_LIMIT || 20),
   keyGenerator: (req) => {
     const empId = getEmployeeIdFromBody(req);
-    // Use ipKeyGenerator helper for IPv6 safety
-    const ipHash = ipKeyGenerator(req);
+    const ipHash = safeIpKey(req);
     return empId ? `pwd-reset:emp:${empId}` : `pwd-reset:ip:${ipHash}`;
   },
   message: {
@@ -281,7 +281,7 @@ const otpLimiter = createLimiter({
   max: Number(process.env.AUTH_OTP_RATE_LIMIT || 5),
   keyGenerator: (req) => {
     const empId = getEmployeeIdFromBody(req);
-    const ipHash = ipKeyGenerator(req);
+    const ipHash = safeIpKey(req);
     return empId ? `otp-send:emp:${empId}` : `otp-send:ip:${ipHash}`;
   },
   message: {
@@ -301,7 +301,7 @@ const otpLimiter = createLimiter({
 const otpIpLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   max: Number(process.env.AUTH_OTP_IP_RATE_LIMIT || 500),
-  keyGenerator: (req) => `otp-ip:${ipKeyGenerator(req)}`,
+  keyGenerator: (req) => `otp-ip:${safeIpKey(req)}`,
   message: {
     success: false,
     message: 'Too many OTP requests from your network. Please wait a few minutes before trying again.',

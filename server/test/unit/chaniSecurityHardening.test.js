@@ -229,6 +229,12 @@ describe('CHANI Enterprise Security & Hardening Suite', () => {
       .set('Content-Type', 'text/plain')
       .send('Show employee 1024');
     expect(badMime.status).toBe(415);
+
+    const tooBig = await request(app)
+      .post('/deva/chani/query')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ query: 'Show employee 1024', context: { pad: 'x'.repeat(20000) } });
+    expect(tooBig.status).toBe(413);
   });
 
   test('4. Masks restricted PII (mobile) by default and never exposes passwordHash or secrets', async () => {

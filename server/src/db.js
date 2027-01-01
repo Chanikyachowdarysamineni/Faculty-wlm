@@ -44,13 +44,10 @@ const buildMongoOptions = () => {
   const minPool = parseInt(process.env.DB_MIN_POOL, 10) || (isServerless ? 0 : 1);
 
   return {
-    // 30 s for replica set topology discovery & failover
-    serverSelectionTimeoutMS: parseInt(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS, 10) || 30000,
-    // 60 s for initial TCP/TLS handshake — prevents premature 'secureConnect' timeouts on network latency
-    connectTimeoutMS: parseInt(process.env.MONGO_CONNECT_TIMEOUT_MS, 10) || 60000,
-    // 60 s socket inactivity timeout
-    socketTimeoutMS: parseInt(process.env.MONGO_SOCKET_TIMEOUT_MS, 10) || 60000,
-    // 15 s heartbeat frequency to keep sockets alive and detect drops quickly
+    // Use bounded selection/connect timeouts on serverless so unreachable DB fails cleanly with 503 instead of hitting 504 timeout
+    serverSelectionTimeoutMS: parseInt(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS, 10) || (isServerless ? 8000 : 30000),
+    connectTimeoutMS: parseInt(process.env.MONGO_CONNECT_TIMEOUT_MS, 10) || (isServerless ? 10000 : 60000),
+    socketTimeoutMS: parseInt(process.env.MONGO_SOCKET_TIMEOUT_MS, 10) || (isServerless ? 25000 : 60000),
     heartbeatFrequencyMS: parseInt(process.env.MONGO_HEARTBEAT_MS, 10) || 15000,
     maxPoolSize: maxPool,
     minPoolSize: minPool,
@@ -95,7 +92,7 @@ let connectPromise = null;
  * @param {number} retryDelayMs Base delay between retries in ms (default 3000 locally, 500 in serverless)
  */
 const connect = async (
-  maxRetries = isServerless ? 2 : 5,
+  maxRetries = isServerless ? 1 : 5,
   retryDelayMs = isServerless ? 500 : 3000
 ) => {
   const MONGO_URI = process.env.MONGO_URI;

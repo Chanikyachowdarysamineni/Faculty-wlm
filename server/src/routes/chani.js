@@ -40,8 +40,25 @@ router.use((_req, res, next) => {
   next();
 });
 
-// Tight body size limit for CHANI queries
+// Tight body size limit for CHANI queries (enforced even when global app parser ran first)
+router.use((req, res, next) => {
+  const len = Number(req.headers['content-length'] || 0);
+  if (Number.isFinite(len) && len > 16384) {
+    return sendError(res, 'Request payload exceeds maximum allowed size for CHANI.', 413);
+  }
+  if (req.body && typeof req.body === 'object') {
+    try {
+      if (Buffer.byteLength(JSON.stringify(req.body), 'utf8') > 16384) {
+        return sendError(res, 'Request payload exceeds maximum allowed size for CHANI.', 413);
+      }
+    } catch {}
+  }
+  return next();
+});
 router.use(express.json({ limit: '16kb' }));
+
+const safeIpKey = (req) =>
+  ipKeyGenerator(String(req?.ip || req?.socket?.remoteAddress || '0.0.0.0'));
 
 const chaniLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -49,7 +66,7 @@ const chaniLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.DISABLE_RATE_LIMIT === 'true' || process.env.NODE_ENV === 'test',
-  keyGenerator: (req) => `${req.user?.id || 'anon'}:${ipKeyGenerator(req) || ''}`,
+  keyGenerator: (req) => `${req.user?.id || 'anon'}:${safeIpKey(req)}`,
   message: { success: false, message: 'Too many CHANI requests. Please wait a moment and try again.' },
 });
 
@@ -59,7 +76,7 @@ const chaniAnalyticsLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.DISABLE_RATE_LIMIT === 'true' || process.env.NODE_ENV === 'test',
-  keyGenerator: (req) => `analytics:${req.user?.id || 'anon'}:${ipKeyGenerator(req) || ''}`,
+  keyGenerator: (req) => `analytics:${req.user?.id || 'anon'}:${safeIpKey(req)}`,
   message: { success: false, message: 'Analytical query rate limit reached. Please wait briefly before retrying.' },
 });
 
