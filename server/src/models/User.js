@@ -16,6 +16,11 @@ const userSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0 },
     // true only for the one faculty who can also access the admin dashboard
     canAccessAdmin: { type: Boolean, default: false },
+    // Granular RBAC & CHANI AI Agent scoping controls (enforced server-side only)
+    permissions:        { type: [String], default: [] },
+    chaniEnabled:       { type: Boolean, default: true },
+    allowedDepartments: { type: [String], default: [] },
+    allowedPrograms:    { type: [String], default: [] },
     failedLoginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date, default: null },
     // Login tracking for audit logs (multi-session support enabled)

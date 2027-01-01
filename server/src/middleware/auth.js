@@ -57,7 +57,9 @@ const requireAuth = async (req, res, next) => {
 
     const Faculty = require('../models/Faculty');
     const [user, facultyDoc] = await Promise.all([
-      User.findOne({ empId: req.user.id }).select('role canAccessAdmin tokenVersion relievingDate isDeleted').lean(),
+      User.findOne({ empId: req.user.id })
+        .select('role canAccessAdmin tokenVersion relievingDate isDeleted lockUntil permissions chaniEnabled allowedDepartments allowedPrograms')
+        .lean(),
       Faculty.findOne({ empId: req.user.id }).select('relievingDate isDeleted').lean()
     ]);
     if (!user) {
@@ -66,6 +68,10 @@ const requireAuth = async (req, res, next) => {
 
     if (user.isDeleted || facultyDoc?.isDeleted) {
       return res.status(403).json({ success: false, message: 'Account deactivated.' });
+    }
+
+    if (user.lockUntil && new Date(user.lockUntil) > new Date()) {
+      return res.status(403).json({ success: false, message: 'Account temporarily locked. Please contact administrator.' });
     }
 
     const relDateVal = user.relievingDate || facultyDoc?.relievingDate;
@@ -82,11 +88,18 @@ const requireAuth = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Session expired due to security update.' });
     }
 
-    // Dynamic role & admin access synchronization from DB and bootstrap config
+    // Dynamic role, RBAC permissions & academic data scope synchronization from trusted DB & bootstrap config
     const { isBootstrapAdmin } = require('../config/adminConfig');
     const isBootstrap = isBootstrapAdmin(req.user.id);
     req.user.role = isBootstrap ? 'admin' : (user.role || req.user.role || 'faculty');
     req.user.canAccessAdmin = isBootstrap || Boolean(user.canAccessAdmin || String(user.role).toLowerCase() === 'admin');
+    req.user.isBootstrapAdmin = isBootstrap;
+    req.user.permissions = Array.isArray(user.permissions) ? user.permissions.map(String) : [];
+    req.user.chaniEnabled = user.chaniEnabled !== false;
+    req.user.dataScope = {
+      departments: Array.isArray(user.allowedDepartments) ? user.allowedDepartments.filter(Boolean).map(String) : [],
+      programs: Array.isArray(user.allowedPrograms) ? user.allowedPrograms.filter(Boolean).map(String) : [],
+    };
 
     next();
   } catch (err) {
@@ -188,6 +201,48 @@ const requireSelfOrAdmin = (req, res, next) => {
   return res.status(403).json({ success: false, message: 'Access denied.' });
 };
 
+/**
+ * Enforce strict zero-trust CHANI access (`chani:read`) for verified administrators only.
+ * Blocks non-admins, deactivated CHANI accounts (`chaniEnabled === false`), and admins
+ * with explicit `-chani:read` revocation or restrictive permission sets omitting `chani:read`.
+ */
+const requireChaniAccess = (req, res, next) => {
+  const user = req.user || {};
+  const normalizedRole = String(user.role || '').toLowerCase();
+  const isAdmin = normalizedRole === 'admin' || user.canAccessAdmin === true;
+
+  if (!isAdmin) {
+    recordAudit({
+      req,
+      action: 'CHANI_ACCESS_DENIED',
+      resourceType: 'ChaniAgent',
+      resourceId: req.originalUrl || req.path,
+      summary: `Non-admin ${user.id || 'unknown'} denied access to CHANI`,
+    });
+    return res.status(403).json({ success: false, message: 'CHANI access requires administrator authorization.' });
+  }
+
+  const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  const explicitlyDenied = perms.includes('-chani:read') || user.chaniEnabled === false;
+  // If an explicit RBAC allowlist is populated on the account, require 'chani:read' or '*' unless bootstrap admin
+  const hasExplicitAllowlist = perms.some(p => !p.startsWith('-'));
+  const missingAllowlistPerm = !user.isBootstrapAdmin && hasExplicitAllowlist && !perms.includes('chani:read') && !perms.includes('*');
+
+  if (explicitlyDenied || missingAllowlistPerm) {
+    recordAudit({
+      req,
+      action: 'CHANI_PERMISSION_DENIED',
+      resourceType: 'ChaniAgent',
+      resourceId: req.originalUrl || req.path,
+      summary: `Admin ${user.id || 'unknown'} lacks chani:read permission`,
+    });
+    return res.status(403).json({ success: false, message: 'CHANI access permission (chani:read) is not granted for this account.' });
+  }
+
+  req.chaniPermission = 'chani:read';
+  return next();
+};
+
 module.exports = {
   AUTH_COOKIE_NAME,
   CSRF_COOKIE_NAME,
@@ -197,4 +252,5 @@ module.exports = {
   validateActiveSession,
   requireAdmin,
   requireSelfOrAdmin,
+  requireChaniAccess,
 };

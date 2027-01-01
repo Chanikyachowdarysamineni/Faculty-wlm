@@ -106,6 +106,7 @@ const courseTypesRoutes = require('./routes/courseTypes');
 const courseLoadsRoutes = require('./routes/courseLoads');
 const auditLogsRoutes = require('./routes/auditLogs');
 const snapshotsRoutes = require('./routes/snapshots');
+const chaniRoutes = require('./routes/chani');
 
 // ── Import WebSocket handler ────────────────────────────────
 const WebSocketHandler  = require('./websocket');
@@ -113,6 +114,7 @@ const WebSocketHandler  = require('./websocket');
 // ── DB (Mongoose) ────────────────────────────────────────────
 const { connect, mongoose } = require('./db');
 const Setting     = require('./models/Setting');
+const Faculty     = require('./models/Faculty');
 const Workload    = require('./models/Workload');
 const Course      = require('./models/Course');
 const CourseAllocation = require('./models/CourseAllocation');
@@ -652,6 +654,7 @@ const registerApiRoutes = (prefix) => {
   app.use(`${prefix}/course-loads`,          courseLoadsRoutes);
   app.use(`${prefix}/audit-logs`,            auditLogsRoutes);
   app.use(`${prefix}/snapshots`,             snapshotsRoutes);
+  app.use(`${prefix}/chani`,                 chaniRoutes);
 };
 
 registerApiRoutes('/deva');
