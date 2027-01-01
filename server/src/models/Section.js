@@ -24,7 +24,12 @@ sectionSchema.index({ name: 1, year: 1, department: 1 }, { unique: true, partial
 sectionSchema.pre('findOneAndUpdate', async function(next) {
   const update = this.getUpdate();
   if (update && update.$set && update.$set.isDeleted === true) {
-    const docToUpdate = await this.model.findOne(this.getQuery());
+    const opts = this.getOptions() || {};
+    if (opts.skipAllocationSync) return next();
+    const session = opts.session || null;
+    const findQuery = this.model.findOne(this.getQuery());
+    if (session) findQuery.session(session);
+    const docToUpdate = await findQuery;
     if (docToUpdate) {
       const yearVariants = [docToUpdate.year];
       const romanMap = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', 'I': '1', 'II': '2', 'III': '3', 'IV': '4' };
@@ -38,7 +43,8 @@ sectionSchema.pre('findOneAndUpdate', async function(next) {
           ],
           isDeleted: { $ne: true }
         },
-        { $set: { isDeleted: true, deletedAt: new Date() } }
+        { $set: { isDeleted: true, deletedAt: new Date() } },
+        session ? { session } : {}
       );
 
       await mongoose.model('Workload').updateMany(
@@ -47,7 +53,8 @@ sectionSchema.pre('findOneAndUpdate', async function(next) {
           year: { $in: yearVariants },
           isDeleted: { $ne: true }
         },
-        { $set: { isDeleted: true, allocationStatus: 'CANCELLED', deletedAt: new Date() } }
+        { $set: { isDeleted: true, allocationStatus: 'CANCELLED', deletedAt: new Date() } },
+        session ? { session } : {}
       );
     }
   }

@@ -68,9 +68,8 @@ const courseAllocationSchema = new mongoose.Schema(
 // Canonicalize year and isDeleted on save/validation
 courseAllocationSchema.pre('validate', function(next) {
   if (this.year) {
-    const map = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', 'I': 'I', 'II': 'II', 'III': 'III', 'IV': 'IV' };
-    const trimmed = String(this.year).trim();
-    this.year = map[trimmed] || trimmed;
+    const { normalizeYear } = require('../utils/courseUtils');
+    this.year = normalizeYear(this.year);
   }
   if (this.isDeleted === undefined || this.isDeleted === null) {
     this.isDeleted = false;

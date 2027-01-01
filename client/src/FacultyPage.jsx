@@ -69,11 +69,10 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
         }
       );
     },
-    onSuccess: (data, res) => {
+    onSuccess: () => {
       refetchFaculty();
       window.dispatchEvent(new CustomEvent('wlm:workloads_reload'));
       window.dispatchEvent(new CustomEvent('wlm:allocations_reload'));
-      showToast(editTarget ? 'Faculty updated successfully.' : 'Faculty added successfully.');
       setShowModal(false);
       resetForm(EMPTY_FORM);
       setEditTarget(null);
@@ -123,6 +122,7 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
       console.error('[FacultyPage] Error refetching faculty data:', err);
     } finally {
       setSyncing(false);
+      setLoading(false);
     }
   }, [authHeaders, deduplicateList, setFaculty, selectedSemester, selectedAcademicYear]);
 
@@ -946,7 +946,7 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
                 </FormGroup>
                 <FormGroup className="fp-form-group">
                   <label>Mobile No</label>
-                  <input name="mobile" type="tel" pattern="[0-9]{10}" maxLength="10" title="Must be exactly 10 digits" value={form.mobile} onChange={handleChange} ref={registerField('mobile')} aria-invalid={!!errors.mobile}
+                  <input name="mobile" type="tel" maxLength="20" title="Enter a 10-digit mobile number" value={form.mobile} onChange={handleChange} ref={registerField('mobile')} aria-invalid={!!errors.mobile}
                     placeholder="e.g. 9876543210" />
                   <ErrorMessage error={errors.mobile} />
                 </FormGroup>
@@ -958,7 +958,7 @@ const FacultyPage = ({ isAdmin: propIsAdmin }) => {
                 </FormGroup>
                 <FormGroup className="fp-form-group">
                   <label>Capacity *</label>
-                  <input name="capacity" type="number" min="1" max="60" value={form.capacity || ''} onChange={handleChange} ref={registerField('capacity')} aria-invalid={!!errors.capacity}
+                  <input name="capacity" type="number" min="1" max="60" value={form.capacity ?? ''} onChange={handleChange} ref={registerField('capacity')} aria-invalid={!!errors.capacity}
                     placeholder="e.g. 18" required />
                   <ErrorMessage error={errors.capacity} />
                 </FormGroup>

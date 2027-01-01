@@ -28,7 +28,7 @@ const logger = require('../utils/logger');
 const { validateFacultyCreate, validateFacultyUpdate, validatePagination } = require('../middleware/validators');
 const { recalculateCapacity } = require('../utils/capacityUtils');
 const { ADMIN_EMPLOYEE_IDS, isBootstrapAdmin, isAdminEmployeeId } = require('../config/adminConfig');
-const { getDefaultCapacity, getDesignationsFromDb, isTADesignation, resolveEffectiveCategory, resolveAllowMainFaculty } = require('../utils/designationUtils');
+const { getDefaultCapacity, getDefaultCapacityAsync, getDesignationsFromDb, isTADesignation, resolveEffectiveCategory, resolveAllowMainFaculty } = require('../utils/designationUtils');
 const { buildFacultyDateFilter, validateEmploymentDates } = require('../utils/academicPeriodUtils');
 const { recordAudit } = require('../utils/auditLogger');
 const { redactFacultyPiiForViewer, sanitizeCsvImportString, isSafeProfilePicture } = require('../utils/securityUtils');
@@ -149,7 +149,18 @@ const buildFacultyPipeline = (matchFilter = {}, sort = { slNo: 1 }, skip = 0, li
           $reduce: {
             input: '$workloads',
             initialValue: 0,
-            in: { $add: ["$$value", { $ifNull: ["$$this.manualL", { $ifNull: ["$$this.fixedL", 0] }] }] }
+            in: {
+              $add: [
+                "$$value",
+                {
+                  $cond: [
+                    { $eq: ["$$this.facultyRole", "TA"] },
+                    0,
+                    { $ifNull: ["$$this.manualL", { $ifNull: ["$$this.fixedL", 0] }] }
+                  ]
+                }
+              ]
+            }
           }
         },
         tutorialHours: {
@@ -343,7 +354,7 @@ router.post(
         return sendError(res, 'Invalid profile picture URL or unsupported image format.', 400);
       }
 
-      const existing = await Faculty.findOne({ empId: safeEmpId }).session(session);
+      const existing = await Faculty.findOne({ empId: safeEmpId, isDeleted: { $ne: true } }).session(session);
       if (existing) {
         logger.warn('Faculty with duplicate empId attempted', { empId, userId: req.user.id });
         await session.abortTransaction();
@@ -358,6 +369,7 @@ router.post(
       const desigMatch = await Designation.findOne({
         name: { $regex: new RegExp(`^${safeDesignation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
       }).session(session).lean();
+      const resolvedDefaultCap = capacity !== undefined ? Number(capacity) : await getDefaultCapacityAsync(safeDesignation);
 
       const createdDocs = await Faculty.create([{
         slNo,
@@ -366,7 +378,7 @@ router.post(
         department: String(department || 'CSE').trim() || 'CSE',
         designation: safeDesignation,
         designationId: desigMatch ? desigMatch._id : null,
-        capacity: capacity !== undefined ? Number(capacity) : getDefaultCapacity(safeDesignation),
+        capacity: resolvedDefaultCap,
         mobile: safeMobile,
         email: safeEmail,
         qualification: String(qualification || '').trim(),
@@ -938,7 +950,7 @@ router.post('/import', requireAuth, requireAdmin, async (req, res, next) => {
       const email = sanitizeCsvImportString(item?.email || '', 120);
       if (!empId || !name || !designation) continue;
 
-      const existing = await Faculty.findOne({ empId: String(empId).trim() }).session(session);
+      const existing = await Faculty.findOne({ empId: String(empId).trim(), isDeleted: { $ne: true } }).session(session);
       if (existing) continue;
 
       const maxDoc = await Faculty.findOne().sort({ slNo: -1 }).session(session).lean();
@@ -948,6 +960,7 @@ router.post('/import', requireAuth, requireAdmin, async (req, res, next) => {
       const desigDoc = await Designation.findOne({
         name: { $regex: new RegExp(`^${String(designation).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
       }).session(session).lean();
+      const importCap = item.capacity !== undefined ? Number(item.capacity) : await getDefaultCapacityAsync(String(designation).trim());
 
       const createdDocs = await Faculty.create([{
         slNo,
@@ -956,7 +969,7 @@ router.post('/import', requireAuth, requireAdmin, async (req, res, next) => {
         department: String(department || 'CSE').trim(),
         designation: String(designation).trim(),
         designationId: desigDoc ? desigDoc._id : null,
-        capacity: item.capacity !== undefined ? Number(item.capacity) : require('../utils/designationUtils').getDefaultCapacity(String(designation).trim()),
+        capacity: importCap,
         mobile: String(mobile).trim(),
         email: String(email).trim(),
       }], { session });

@@ -67,7 +67,8 @@ const recalculateCapacity = async (empId, options = {}) => {
     let allocated = 0;
 
     for (const w of workloads) {
-      lectureHours += Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0));
+      const isTa = String(w.facultyRole || 'Main Faculty') === 'TA';
+      lectureHours += isTa ? 0 : Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0));
       tutorialHours += Number(w.manualT !== undefined && w.manualT !== null ? w.manualT : (w.fixedT || 0));
       practicalHours += Number(w.manualP !== undefined && w.manualP !== null ? w.manualP : (w.fixedP || 0));
     }
@@ -148,7 +149,7 @@ const recalculateCapacityBatch = async (empIds = [], options = {}) => {
     academicYear: currentAcademicYear,
     allocationStatus: { $nin: ['CANCELLED', 'UNALLOCATED'] },
     isDeleted: { $ne: true },
-  }).select('empId semester manualL manualT manualP fixedL fixedT fixedP').lean();
+  }).select('empId semester facultyRole manualL manualT manualP fixedL fixedT fixedP').lean();
   const capQuery = FacultyCapacity.find({
     empId: { $in: uniqueIds },
     semester: { $in: semestersToProcess },
@@ -170,8 +171,9 @@ const recalculateCapacityBatch = async (empIds = [], options = {}) => {
   const allocatedMap = new Map(); // `${empId}__${sem}` -> totalHours
   for (const w of workloadRows) {
     const key = `${String(w.empId).trim()}__${String(w.semester || 'ODD').toUpperCase()}`;
+    const isTa = String(w.facultyRole || 'Main Faculty') === 'TA';
     const hrs =
-      Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0)) +
+      (isTa ? 0 : Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0))) +
       Number(w.manualT !== undefined && w.manualT !== null ? w.manualT : (w.fixedT || 0)) +
       Number(w.manualP !== undefined && w.manualP !== null ? w.manualP : (w.fixedP || 0));
     allocatedMap.set(key, (allocatedMap.get(key) || 0) + hrs);

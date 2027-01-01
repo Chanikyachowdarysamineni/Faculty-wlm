@@ -188,8 +188,8 @@ router.put(
   ],
   async (req, res, next) => {
     try {
-      const semester = req.query.semester || req.body?.semester;
-      const academicYear = String(req.query.academicYear || req.body?.academicYear || '').trim();
+      const semester = String(req.academicPeriod?.academicYearSemester?.semesterType || req.query.semester || req.body?.semester || req.headers['x-semester'] || '').trim().toUpperCase();
+      const academicYear = String(req.academicPeriod?.academicYear?.name || req.query.academicYear || req.body?.academicYear || req.headers['x-academic-year'] || '').trim();
       const isAdmin = String(req.user.role || '').toLowerCase() === 'admin' || req.user.canAccessAdmin === true;
 
       const { isFormOpen, isEditEnabled } = await resolveFormAndEditStatus(academicYear, semester);
@@ -272,8 +272,8 @@ router.post(
   async (req, res, next) => {
     try {
       const { empId, prefs } = req.body;
-      const semester = req.body.semester || 'EVEN';
-      let academicYear = String(req.body.academicYear || '').trim();
+      const semester = String(req.academicPeriod?.academicYearSemester?.semesterType || req.body.semester || req.headers['x-semester'] || 'EVEN').trim().toUpperCase();
+      let academicYear = String(req.academicPeriod?.academicYear?.name || req.body.academicYear || req.headers['x-academic-year'] || '').trim();
 
       if (!academicYear) {
         const currentYear = await AcademicYear.findOne({ isCurrent: true }).lean()

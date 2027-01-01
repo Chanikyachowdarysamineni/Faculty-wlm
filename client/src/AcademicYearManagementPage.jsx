@@ -114,6 +114,10 @@ const AcademicYearManagementPage = () => {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (editYear.startDate && editYear.endDate && new Date(editYear.endDate) < new Date(editYear.startDate)) {
+      showToast.error('End date cannot be earlier than start date.');
+      return;
+    }
     try {
       const token = localStorage.getItem('wlm_token');
       const res = await fetch(`${API}/deva/academic-years/${editingId}`, {
@@ -128,11 +132,12 @@ const AcademicYearManagementPage = () => {
       if (json.success) {
         setEditingId(null);
         fetchYears();
+        showToast.success('Academic year updated.');
       } else {
-        alert(json.message || 'Failed to update academic year');
+        showToast.error(json.message || 'Failed to update academic year');
       }
     } catch (err) {
-      alert('An error occurred');
+      showToast.error('An error occurred while updating academic year');
     }
   };
 
@@ -147,11 +152,12 @@ const AcademicYearManagementPage = () => {
       const json = await res.json();
       if (json.success) {
         fetchYears();
+        showToast.success('Academic year deleted.');
       } else {
-        alert(json.message || 'Failed to delete academic year');
+        showToast.error(json.message || 'Failed to delete academic year');
       }
     } catch (err) {
-      alert('An error occurred');
+      showToast.error('An error occurred while deleting academic year');
     }
   };
 
@@ -235,7 +241,8 @@ const AcademicYearManagementPage = () => {
     try {
       const token = localStorage.getItem('wlm_token');
       const params = new URLSearchParams();
-      if (academicYear && academicYear !== 'All') params.append('academicYear', academicYear);
+      params.set('academicYear', academicYear && academicYear !== 'All' ? academicYear : 'All');
+      params.set('semester', 'All');
       const res = await fetch(`${API}/deva/snapshots/backup/download?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });

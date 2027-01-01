@@ -375,38 +375,43 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
       return sendError(res, 'Validation failed: Academic Year is required', 400);
     }
 
+    const abortAndSend = async (sender) => {
+      await session.abortTransaction().catch(() => {});
+      return sender();
+    };
+
     const allSlots = [
       ...(Array.isArray(lectureSlots) ? lectureSlots : []),
       ...(Array.isArray(tutorialSlots) ? tutorialSlots : []),
       ...(Array.isArray(practicalSlots) ? practicalSlots : []),
       ...(lectureSlot ? [lectureSlot] : []),
     ];
-    // S-9 FIX: Allow up to 100 hours to match the Workload schema max (was incorrectly 30)
-    const badHours = allSlots.some((slot) => slot && slot.hours !== undefined && (!Number.isFinite(Number(slot.hours)) || Number(slot.hours) < 0 || Number(slot.hours) > 100));
+    // Allow whole integers 0..100 to match Workload schema validators
+    const badHours = allSlots.some((slot) => slot && slot.hours !== undefined && slot.hours !== '' && slot.hours !== null && (!Number.isInteger(Number(slot.hours)) || Number(slot.hours) < 0 || Number(slot.hours) > 100));
     if (badHours) {
-      return sendError(res, 'Slot hours must be between 0 and 100.', 400);
+      return abortAndSend(() => sendError(res, 'Slot hours must be a whole integer between 0 and 100.', 400));
     }
 
     if (!courseId || !year || !section)
-      return sendError(res, 'courseId, year, section required.', 400);
+      return abortAndSend(() => sendError(res, 'courseId, year, section required.', 400));
 
-    const course = await Course.findOne({ courseId: Number(courseId) }).lean();
+    const course = await Course.findOne({ courseId: Number(courseId) }).session(session).lean();
     if (!course)
-      return sendNotFound(res, 'Course not found.');
+      return abortAndSend(() => sendNotFound(res, 'Course not found.'));
 
-    const targetSemester = String(semester || course.semester || '').trim().toUpperCase();
+    const targetSemester = String(semType || semester || course.semester || '').trim().toUpperCase();
     if (String(course.semester || '').trim().toUpperCase() !== targetSemester) {
-      return sendError(res, `Course belongs to ${course.semester} semester, but allocation was requested for ${targetSemester} semester.`, 400);
+      return abortAndSend(() => sendError(res, `Course belongs to ${course.semester} semester, but allocation was requested for ${targetSemester} semester.`, 400));
     }
 
-    const cfgKey = (course.program && course.program !== 'B.Tech')
+    const cfgKey = (course.program && course.program !== 'B.Tech' && !String(year).startsWith(`${course.program}_`))
       ? `${course.program}_${year}`
       : year;
 
-    const sectionCfg = await getSectionsConfig(yearName, semType);
-    const validSections = sectionCfg[cfgKey] || sectionCfg[year];
+    const sectionCfg = await getSectionsConfig(yearName, targetSemester);
+    const validSections = sectionCfg[cfgKey] || (!course.program || course.program === 'B.Tech' ? sectionCfg[year] : null);
     if (validSections && !validSections.includes(section)) {
-      return sendError(res, `Section "${section}" is not valid for ${cfgKey}.`, 400);
+      return abortAndSend(() => sendError(res, `Section "${section}" is not valid for ${cfgKey}.`, 400));
     }
 
     // Validate/enrich each empId in the slots
@@ -442,7 +447,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
     let rawPracticalSlots = normalizeSlots(practicalSlots, 4);
 
     if (hasDuplicateEmpId(rawLSlots) || hasDuplicateEmpId(rawTutorialSlots) || hasDuplicateEmpId(rawPracticalSlots)) {
-      return sendConflict(res, 'Duplicate faculty slot detected in allocation data.');
+      return abortAndSend(() => sendConflict(res, 'Duplicate faculty slot detected in allocation data.'));
     }
 
     const enrichedLSlots = await Promise.all(rawLSlots.map(enrichSlot));
@@ -451,28 +456,26 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
     let enrichedTutorials = await Promise.all(rawTutorialSlots.map(enrichSlot));
     let enrichedPracticals = await Promise.all(rawPracticalSlots.map(enrichSlot));
 
-    const existing = await CourseAllocation.findOne({ courseId: Number(courseId), year, section, semester: targetSemester, academicYear: yearName, isDeleted: { $ne: true } }).lean();
+    const existing = await CourseAllocation.findOne({ courseId: Number(courseId), year, section, semester: targetSemester, academicYear: yearName, isDeleted: { $ne: true } }).session(session).lean();
 
     if (req.body?.expectedVersion !== undefined && existing && Number(req.body.expectedVersion) !== Number(existing.__v ?? 0)) {
-      await session.abortTransaction();
-      session.endSession();
-      return sendConflict(res, 'This allocation was updated concurrently by another user. Please refresh and try again.');
+      return abortAndSend(() => sendConflict(res, 'This allocation was updated concurrently by another user. Please refresh and try again.'));
     }
 
     // RULE 1: Validate R1 must be eligible for Main Faculty (not TA-only designation) for all types (L, T, P)
     for (const slot of enrichedLSlots) {
       if (slot?.empId && await isTaOnlyDesignationAsync(slot?.designation)) {
-        return sendError(res, 'R1 (Main Faculty slot) cannot be assigned to TA-only designations. Enable Main Faculty Mode in Manage Designations or use R2-R4.', 400);
+        return abortAndSend(() => sendError(res, 'R1 (Main Faculty slot) cannot be assigned to TA-only designations. Enable Main Faculty Mode in Manage Designations or use R2-R4.', 400));
       }
     }
 
     // Validate R1 in T and P must not be TA-only designation
     if (enrichedTutorials[0]?.empId && await isTaOnlyDesignationAsync(enrichedTutorials[0]?.designation)) {
-      return sendError(res, 'Tutorial R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400);
+      return abortAndSend(() => sendError(res, 'Tutorial R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400));
     }
 
     if (enrichedPracticals[0]?.empId && await isTaOnlyDesignationAsync(enrichedPracticals[0]?.designation)) {
-      return sendError(res, 'Practical R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400);
+      return abortAndSend(() => sendError(res, 'Practical R1 (Main Faculty slot) cannot be assigned to TA-only designations.', 400));
     }
 
     // ENHANCEMENT 1: AUTO-FILL - If L.R1 is set, auto-populate T.R1 and P.R1
@@ -532,10 +535,10 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
 
     const duplicateTa = taEmpIds.find((empId, index) => taEmpIds.indexOf(empId) !== index);
     if (duplicateTa) {
-      return res.status(409).json({
+      return abortAndSend(() => res.status(409).json({
         success: false,
         message: 'Duplicate TA assignment is not allowed for the same subject and section.',
-      });
+      }));
     }
 
     // ENHANCEMENT 2: MIRROR LOGIC - Sync T.R2-R4 with P.R2-R4 and vice versa
@@ -566,7 +569,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
         courseId: Number(courseId), 
         year, 
         section, 
-        semester: semType,
+        semester: targetSemester,
         academicYear: yearName
       },
       {
@@ -580,7 +583,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
           fixedP:         course.P,
           C:              course.C,
           academicYearSemesterId: semId,
-          semester:       semType,
+          semester:       targetSemester,
           academicYear:   yearName,
           lectureSlots:   enrichedLSlots,
           lectureSlot:    enrichedLecture,
@@ -618,7 +621,6 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
     }
 
     await session.commitTransaction();
-    session.endSession();
 
     recordAudit({
       req,
@@ -642,12 +644,13 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, async (req, r
 
     sendCreated(res, toClient(doc));
   } catch (err) {
-    await session.abortTransaction();
-    session.endSession();
+    await session.abortTransaction().catch(() => {});
     if (err?.status) {
       return res.status(err.status).json({ success: false, message: err.message || 'Validation failed.' });
     }
     next(err);
+  } finally {
+    session.endSession();
   }
 });
 

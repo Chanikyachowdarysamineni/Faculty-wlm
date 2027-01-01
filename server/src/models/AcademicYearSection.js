@@ -10,7 +10,7 @@ const academicYearSectionSchema = new mongoose.Schema(
     academicYearId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYear', required: true },
     sectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Section', required: true },
     status: { type: String, enum: ['Active', 'Inactive', 'Removed'], default: 'Active' },
-    year: { type: String, required: true, enum: ['I', 'II', 'III', 'IV'] },
+    year: { type: String, required: true, trim: true },
     batch: { type: String, default: '' },
     removedAt: { type: Date, default: null },
     removedBy: { type: String, default: null },

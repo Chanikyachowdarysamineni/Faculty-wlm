@@ -24,6 +24,8 @@ const userSchema = new mongoose.Schema(
     passwordChangedAt: { type: Date, default: null },
     joiningDate: { type: Date, default: null },
     relievingDate: { type: Date, default: null },
+    isDeleted:     { type: Boolean, default: false },
+    deletedAt:     { type: Date, default: null },
   },
   { timestamps: true, collection: 'users' }
 );

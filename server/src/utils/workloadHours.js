@@ -50,7 +50,8 @@ const calculateFacultyWorkload = async (empId, excludeWorkloadId = null, session
         return;
       }
 
-      const L = Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0));
+      const isTa = String(w.facultyRole || 'Main Faculty') === 'TA';
+      const L = isTa ? 0 : Number(w.manualL !== undefined && w.manualL !== null ? w.manualL : (w.fixedL || 0));
       const T = Number(w.manualT !== undefined && w.manualT !== null ? w.manualT : (w.fixedT || 0));
       const P = Number(w.manualP !== undefined && w.manualP !== null ? w.manualP : (w.fixedP || 0));
       const hoursForThisAssignment = L + T + P;

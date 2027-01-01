@@ -5,7 +5,7 @@
 
 const { mongoose } = require('../db');
 
-const { normalizeCourseTypeKey } = require('../utils/courseUtils');
+const { normalizeCourseTypeKey, normalizeYear } = require('../utils/courseUtils');
 
 const workloadSchema = new mongoose.Schema(
   {
@@ -103,9 +103,7 @@ const workloadSchema = new mongoose.Schema(
 // Canonicalize year and isDeleted on save/validation
 workloadSchema.pre('validate', function(next) {
   if (this.year) {
-    const map = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', 'I': 'I', 'II': 'II', 'III': 'III', 'IV': 'IV' };
-    const trimmed = String(this.year).trim();
-    this.year = map[trimmed] || trimmed;
+    this.year = normalizeYear(this.year);
   }
   if (this.isDeleted === undefined || this.isDeleted === null) {
     this.isDeleted = false;
@@ -168,28 +166,28 @@ workloadSchema.pre('findOneAndUpdate', async function(next) {
 });
 
 // ── Indexes ────────────────────────────────────────────────────────────────
-// Prevent duplicate same-role assignment for the same faculty/course/year/section/academicYear
+// Prevent duplicate same-role assignment for the same faculty/course/year/section/academicYear (excluding manual 'Other' courseId: 0)
 workloadSchema.index(
   { empId: 1, courseId: 1, year: 1, section: 1, facultyRole: 1, semester: 1, academicYear: 1 },
-  { unique: true, partialFilterExpression: { isDeleted: false }, name: 'uniq_emp_course_year_section_role' }
+  { unique: true, partialFilterExpression: { isDeleted: false, courseId: { $gt: 0 } }, name: 'uniq_emp_course_year_section_role' }
 );
 
-// Only one TA assignment per row (R2, R3, R4) per course + year + section + academicYear.
+// Only one TA assignment per row (R2, R3, R4) per course + year + section + academicYear (excluding manual 'Other' courseId: 0).
 workloadSchema.index(
   { courseId: 1, year: 1, section: 1, facultyRole: 1, allocationRow: 1, semester: 1, academicYear: 1 },
   {
     unique: true,
-    partialFilterExpression: { isDeleted: false, facultyRole: 'TA' },
+    partialFilterExpression: { isDeleted: false, facultyRole: 'TA', courseId: { $gt: 0 } },
     name: 'uniq_ta_per_course_section_year',
   }
 );
 
-// Only one Main Faculty assignment per course + year + section + academicYear.
+// Only one Main Faculty assignment per course + year + section + academicYear (excluding manual 'Other' courseId: 0).
 workloadSchema.index(
   { courseId: 1, year: 1, section: 1, facultyRole: 1, semester: 1, academicYear: 1 },
   {
     unique: true,
-    partialFilterExpression: { isDeleted: false, facultyRole: 'Main Faculty' },
+    partialFilterExpression: { isDeleted: false, facultyRole: 'Main Faculty', courseId: { $gt: 0 } },
     name: 'uniq_main_per_course_section_year',
   }
 );

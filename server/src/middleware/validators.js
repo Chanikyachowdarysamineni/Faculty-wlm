@@ -4,6 +4,7 @@ const { body, validationResult, param, query } = require('express-validator');
 const { isValidConfigValue } = require('../utils/configManager');
 const Designation = require('../models/Designation');
 const { matchTaDesignation, resolveAllowMainFaculty } = require('../utils/designationUtils');
+const { normalizeYear } = require('../utils/courseUtils');
 const logger = require('../utils/logger');
 
 const { sendError } = require('../utils/response');
@@ -71,9 +72,15 @@ const validateWorkloadCreate = [
     .notEmpty()
     .withMessage('Year is required')
     .custom(async (value) => {
-      // Accept various formats and canonical years regardless of partial SystemConfig state
-      const trimmed = String(value || '').trim().toUpperCase();
-      const valid = await isValidConfigValue('years', trimmed) || CANONICAL_YEARS.includes(trimmed);
+      // Normalize year first so variants like 'M.Tech I', 'M.Tech-I', '1st Year' match canonical formats
+      const normalized = normalizeYear(value);
+      const upperNorm = String(normalized || '').trim().toUpperCase();
+      const upperRaw = String(value || '').trim().toUpperCase();
+      const valid =
+        await isValidConfigValue('years', normalized) ||
+        await isValidConfigValue('years', upperRaw) ||
+        CANONICAL_YEARS.includes(upperNorm) ||
+        CANONICAL_YEARS.includes(upperRaw);
       if (!valid) throw new Error('Invalid year according to system configuration.');
       return true;
     }),
@@ -120,8 +127,14 @@ const validateWorkloadUpdate = [
     .optional({ nullable: true, checkFalsy: true })
     .trim()
     .custom(async (value) => {
-      const trimmed = String(value || '').trim().toUpperCase();
-      const valid = await isValidConfigValue('years', trimmed) || CANONICAL_YEARS.includes(trimmed);
+      const normalized = normalizeYear(value);
+      const upperNorm = String(normalized || '').trim().toUpperCase();
+      const upperRaw = String(value || '').trim().toUpperCase();
+      const valid =
+        await isValidConfigValue('years', normalized) ||
+        await isValidConfigValue('years', upperRaw) ||
+        CANONICAL_YEARS.includes(upperNorm) ||
+        CANONICAL_YEARS.includes(upperRaw);
       if (!valid) throw new Error('Invalid year according to system configuration.');
       return true;
     }),
@@ -374,24 +387,24 @@ const validateCourseCreate = [
     .withMessage('Short name must be 2-100 characters'),
 
   body('L')
-    .toInt()
     .isInt({ min: 0, max: 100 })
-    .withMessage('Lecture hours (L) must be 0-100'),
+    .withMessage('Lecture hours (L) must be an integer between 0 and 100')
+    .toInt(),
 
   body('T')
-    .toInt()
     .isInt({ min: 0, max: 100 })
-    .withMessage('Tutorial hours (T) must be 0-100'),
+    .withMessage('Tutorial hours (T) must be an integer between 0 and 100')
+    .toInt(),
 
   body('P')
-    .toInt()
     .isInt({ min: 0, max: 100 })
-    .withMessage('Practical hours (P) must be 0-100'),
+    .withMessage('Practical hours (P) must be an integer between 0 and 100')
+    .toInt(),
 
   body('C')
-    .toInt()
     .isInt({ min: 0, max: 50 })
-    .withMessage('Credits (C) must be 0-50'),
+    .withMessage('Credits (C) must be an integer between 0 and 50')
+    .toInt(),
 
   body('year')
     .optional({ checkFalsy: true })

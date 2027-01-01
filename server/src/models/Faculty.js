@@ -8,7 +8,7 @@ const { mongoose } = require('../db');
 const facultySchema = new mongoose.Schema(
   {
     slNo:        { type: Number },
-    empId:       { type: String, required: true, unique: true, trim: true },
+    empId:       { type: String, required: true, trim: true },
     name:        { type: String, required: true, trim: true },
     department:  { type: String, default: 'CSE' },
     cluster:     { type: String, default: '' },
@@ -47,6 +47,7 @@ const facultySchema = new mongoose.Schema(
 );
 
 // Indexes for efficient filtering and sorting
+facultySchema.index({ empId: 1 }, { unique: true, partialFilterExpression: { isDeleted: false }, name: 'uniq_active_faculty_empId' });
 facultySchema.index({ isDeleted: 1, slNo: 1, empId: 1 }, { name: 'idx_faculty_active_order' });
 facultySchema.index({ department: 1 });
 facultySchema.index({ designation: 1 });
@@ -58,12 +59,17 @@ facultySchema.index({ name: 1 });
 facultySchema.pre('findOneAndUpdate', async function(next) {
   const update = this.getUpdate();
   if (update && update.$set && update.$set.isDeleted === true) {
-    const docToUpdate = await this.model.findOne(this.getQuery());
+    const opts = this.getOptions() || {};
+    if (opts.skipAllocationSync) return next();
+    const session = opts.session || null;
+    const findQuery = this.model.findOne(this.getQuery());
+    if (session) findQuery.session(session);
+    const docToUpdate = await findQuery;
     if (docToUpdate) {
       // Find all allocations that have this faculty and clear the slots
       const empId = docToUpdate.empId;
       const Allocation = mongoose.model('CourseAllocation');
-      const activeAllocs = await Allocation.find({
+      const allocQuery = Allocation.find({
         isDeleted: { $ne: true },
         $or: [
           { 'lectureSlot.empId': empId },
@@ -72,6 +78,8 @@ facultySchema.pre('findOneAndUpdate', async function(next) {
           { 'practicalSlots.empId': empId }
         ]
       });
+      if (session) allocQuery.session(session);
+      const activeAllocs = await allocQuery;
 
       for (const a of activeAllocs) {
         let modified = false;
@@ -96,7 +104,7 @@ facultySchema.pre('findOneAndUpdate', async function(next) {
           }
         });
         if (modified) {
-          await a.save();
+          await a.save(session ? { session } : {});
         }
       }
     }

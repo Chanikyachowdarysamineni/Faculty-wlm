@@ -10,6 +10,7 @@ const Faculty = require('../models/Faculty');
 const FacultyCapacity = require('../models/FacultyCapacity');
 const AcademicYear = require('../models/AcademicYear');
 const { recalculateCapacity, recalculateCapacityBatch } = require('../utils/capacityUtils');
+const { getDefaultCapacityAsync } = require('../utils/designationUtils');
 
 const resolvePeriodParams = async (req) => {
   let academicYear = String(req.query.academicYear || req.body?.academicYear || req.headers['x-academic-year'] || '').trim();
@@ -123,14 +124,15 @@ router.post('/:empId/reset-capacity', requireAuth, requireAdmin, async (req, res
     const oldCapacity = faculty.capacity;
 
     const adminEmpId = req.user.id || req.user.empId || 'system';
-    faculty.capacity = 18; // default
+    const defaultCap = await getDefaultCapacityAsync(faculty.designation);
+    faculty.capacity = defaultCap;
     faculty.updatedBy = adminEmpId;
     await faculty.save({ session });
 
     const { academicYear, semester } = await resolvePeriodParams(req);
     await FacultyCapacity.findOneAndUpdate(
       { empId, semester, ...(academicYear ? { academicYear } : {}) },
-      { $set: { capacity: 18, updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
+      { $set: { capacity: defaultCap, updatedBy: adminEmpId, ...(academicYear ? { academicYear } : {}) } },
       { upsert: true, session }
     );
 
@@ -184,6 +186,10 @@ router.post('/bulk-capacity', requireAuth, requireAdmin, async (req, res, next) 
         continue;
       }
       const capNum = Number(capacity);
+      if (!Number.isInteger(capNum) || capNum < 1 || capNum > 60) {
+        errors.push(`Invalid capacity "${capacity}" for ${empId}. Must be an integer between 1 and 60.`);
+        continue;
+      }
       facBulkOps.push({
         updateOne: {
           filter: { empId },

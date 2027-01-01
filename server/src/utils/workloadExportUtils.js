@@ -17,7 +17,7 @@ const CourseAllocation = require('../models/CourseAllocation');
 const Faculty = require('../models/Faculty');
 const Course = require('../models/Course');
 const { normalizeYear } = require('./courseUtils');
-const { isTADesignation } = require('./designationUtils');
+const { getDesignationsFromDb, resolveAllowMainFaculty } = require('./designationUtils');
 const { generateCSV } = require('./exportUtils');
 const { sanitizeSpreadsheetCell } = require('./securityUtils');
 
@@ -116,7 +116,11 @@ const getCourseMainFacultyWorkloadData = async (filterOptions = {}) => {
     if (!item.program && w.program) item.program = String(w.program).trim();
   }
 
-  // 2. Process CourseAllocation records (Lecture slots only, excluding TAs)
+  // Preload designations once so Main Faculty Mode overrides are respected dynamically
+  const desigDocs = await getDesignationsFromDb().catch(() => []);
+  const desigMap = new Map(desigDocs.map(d => [String(d.name || '').trim().toLowerCase(), d]));
+
+  // 2. Process CourseAllocation records (Lecture slots only, excluding TA-only designations)
   for (const a of allocDocs) {
     const code = String(a.subjectCode || '').trim();
     const sec = String(a.section || '').trim();
@@ -129,7 +133,8 @@ const getCourseMainFacultyWorkloadData = async (filterOptions = {}) => {
 
     for (const slot of lSlots) {
       if (!slot?.empId) continue;
-      if (isTADesignation(slot.designation)) continue; // Strictly exclude Supporting / TA
+      const desigKey = String(slot.designation || '').trim().toLowerCase();
+      if (!resolveAllowMainFaculty(desigMap.get(desigKey) || null, slot.designation)) continue; // Respect Manage Designations Main Faculty Mode
 
       const key = getRowKey(code, yr, sec);
       const facName = String(slot.empName || facultyMap.get(String(slot.empId).trim()) || slot.empId || '').trim();

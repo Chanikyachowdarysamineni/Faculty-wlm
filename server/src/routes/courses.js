@@ -652,6 +652,30 @@ router.post('/:id/restore', requireAuth, requireAdmin, async (req, res, next) =>
   session.startTransaction();
   try {
     const courseId = Number(req.params.id);
+    const deletedCourse = await Course.findOne({ courseId, isDeleted: true }).session(session).lean();
+    if (!deletedCourse) {
+      await session.abortTransaction();
+      session.endSession();
+      return sendNotFound(res, 'Deleted course not found.');
+    }
+
+    if (deletedCourse.subjectCode && deletedCourse.program && deletedCourse.academicYear && deletedCourse.semester) {
+      const activeDuplicate = await Course.findOne({
+        _id: { $ne: deletedCourse._id },
+        courseId: { $ne: courseId },
+        subjectCode: String(deletedCourse.subjectCode).trim().toUpperCase(),
+        program: String(deletedCourse.program).trim(),
+        academicYear: String(deletedCourse.academicYear).trim(),
+        semester: String(deletedCourse.semester).trim(),
+        isDeleted: { $ne: true },
+      }).session(session).lean();
+      if (activeDuplicate) {
+        await session.abortTransaction();
+        session.endSession();
+        return sendConflict(res, `Cannot restore: an active course with code "${deletedCourse.subjectCode}" already exists for ${deletedCourse.program} in ${deletedCourse.academicYear} (${deletedCourse.semester}).`);
+      }
+    }
+
     const doc = await Course.findOneAndUpdate(
       { courseId, isDeleted: true },
       { $set: { isDeleted: false, deletedAt: null } },

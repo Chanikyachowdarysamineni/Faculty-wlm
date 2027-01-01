@@ -41,11 +41,17 @@ courseSchema.pre('save', function (next) {
 courseSchema.pre('findOneAndUpdate', async function(next) {
   const update = this.getUpdate();
   if (update && update.$set && update.$set.isDeleted === true) {
-    const docToUpdate = await this.model.findOne(this.getQuery());
+    const opts = this.getOptions() || {};
+    if (opts.skipAllocationSync) return next();
+    const session = opts.session || null;
+    const findQuery = this.model.findOne(this.getQuery());
+    if (session) findQuery.session(session);
+    const docToUpdate = await findQuery;
     if (docToUpdate) {
       await mongoose.model('CourseAllocation').updateMany(
         { course: docToUpdate._id },
-        { $set: { isDeleted: true } }
+        { $set: { isDeleted: true } },
+        session ? { session } : {}
       );
     }
   }

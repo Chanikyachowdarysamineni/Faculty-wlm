@@ -214,7 +214,9 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
   }, [loadProfileData]);
 
   // Find this faculty member by their login employee ID
-  let profile = (facultyList || []).find(f => f.empId === userId);
+  const matchedFacultyProfile = (facultyList || []).find(f => f.empId === userId);
+  let profile = matchedFacultyProfile;
+  const hasFacultyRecord = Boolean(matchedFacultyProfile);
   
   if (!profile && (user?.role === 'admin' || user?.role === 'Admin' || user?.canAccessAdmin === true)) {
     profile = {
@@ -309,11 +311,20 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
         if (otpData.data?.token) localStorage.setItem('wlm_token', otpData.data.token);
         if (otpData.data?.user) localStorage.setItem('wlm_user', JSON.stringify(otpData.data.user));
         if (mobileChanged) {
-          await fetch(`${API}/deva/faculty/${userId}`, {
+          const mobileRes = await fetch(`${API}/deva/faculty/${encodeURIComponent(userId)}`, {
             method: 'PUT',
             headers: authHeaders(),
             body: JSON.stringify({ mobile: nextMobile }),
           });
+          const mobileData = await mobileRes.json().catch(() => ({}));
+          if (!mobileRes.ok || !mobileData?.success) {
+            await refetchFacultyProfile();
+            setEditMsg({
+              text: mobileData?.message || 'Email updated, but mobile update failed. Please check the mobile format.',
+              ok: false,
+            });
+            return;
+          }
         }
         const refetchSuccess = await refetchFacultyProfile();
         setEditMsg({
@@ -466,13 +477,15 @@ const ProfilePage = ({ user, submissions = [], onLogout }) => {
               </svg>
               Personal Details
             </h2>
-            <button 
-              className="pp-edit-btn"
-              onClick={openEditMode}
-              title="Edit your profile details"
-            >
-              ✎ Edit Profile
-            </button>
+            {hasFacultyRecord && (
+              <button 
+                className="pp-edit-btn"
+                onClick={openEditMode}
+                title="Edit your profile details"
+              >
+                ✎ Edit Profile
+              </button>
+            )}
             {profile.empId && userId && profile.empId !== userId && (
               <span style={{ fontSize: '12px', color: '#999', marginLeft: '8px' }}>
                 (View only - can only edit your own profile)

@@ -70,15 +70,6 @@ const DEFAULT_DEPARTMENT = 'CSE';
 
 // Global hardcoded arrays removed
 
-const normalizeCourseTypeKey = (courseType = '') => {
-  const normalized = String(courseType || '').trim().toLowerCase();
-  if (normalized === 'de' || normalized === 'department elective') return 'DE';
-  if (normalized === 'mandatory') return 'MANDATORY';
-  return 'OTHER';
-};
-
-const isRestrictedDeYear = (year = '') => ['I', 'II', 'III'].includes(String(year || '').trim());
-
 // Canonical year normalizer for client
 const normalizeYearFormat = (y) => {
   if (y === null || y === undefined) return '';
@@ -755,9 +746,10 @@ const WorkloadPage = ({ submissions }) => {
     if (form.courseId === '__other__' && !form.courseType) e.courseType = 'Select course type.';
     if (form.courseId === '__other__' && form.courseType === '__other__' && !form.courseTypeOther.trim())
       e.courseType = 'Type course type.';
-    if (form.year === '__other__' && !form.yearOther.trim()) e.year = 'Type Year / Department.';
-    if (!form.year) e.year = 'Select year.';
+    if ((form.courseId === '__other__' || form.year === '__other__') && !form.yearOther.trim()) e.year = 'Type Year / Department.';
+    if (!form.year && form.courseId !== '__other__') e.year = 'Select year.';
     if (!form.section) e.section = 'Select section.';
+    else if (form.section === '__other__' && !form.sectionOther.trim()) e.section = 'Type the section.';
 
     // TA-only designation restrictions: blocked from Main/Supporting unless Main Faculty Mode is ON
     const fac = facultyList.find(f => f.empId === form.empId);
@@ -884,8 +876,10 @@ const WorkloadPage = ({ submissions }) => {
     setSaving(true);
     try {
       // Resolve 'Other' free-text values
-      const resolvedYear = form.year === '__other__' ? form.yearOther.trim() || 'Other' : (form.year || 'I');
-      const resolvedSection = form.section === '__other__' ? form.sectionOther.trim() || 'Other' : form.section;
+      const resolvedYear = (form.courseId === '__other__' || form.year === '__other__')
+        ? (form.yearOther.trim() || form.year || 'I')
+        : (form.year || 'I');
+      const resolvedSection = form.section === '__other__' ? form.sectionOther.trim() : form.section;
       const resolvedEmpId = form.empId === '__other__' ? form.empIdOther.trim() || 'OTHER' : form.empId;
       const resolvedCrsId = form.courseId === '__other__' ? 0 : +form.courseId;
 
@@ -898,11 +892,6 @@ const WorkloadPage = ({ submissions }) => {
         setSaving(false);
         return;
       }
-      const resolvedCourseType = form.courseId === '__other__'
-        ? (form.courseType === '__other__' ? (form.courseTypeOther.trim() || 'Other') : form.courseType)
-        : (selectedCourse?.courseType || form.courseType || 'Other');
-      const courseTypeKey = normalizeCourseTypeKey(resolvedCourseType);
-
       const selectedRole = form.facultyRole || 'Main Faculty';
 
       const facObj = facultyList.find(f => f.empId === resolvedEmpId);
@@ -915,34 +904,16 @@ const WorkloadPage = ({ submissions }) => {
         return;
       }
 
-      if (selectedRole === 'Main Faculty' && courseTypeKey === 'DE' && isRestrictedDeYear(resolvedYear)) {
-        const conflict = workloads.find((w) => (
-          String(w.year) === String(resolvedYear)
-          && String(w.section) === String(resolvedSection)
-          && normalizeCourseTypeKey(w.courseType) === 'DE'
-          && (String(w.facultyRole || 'Main Faculty') === 'Main Faculty')
-          && (!editTarget || String(w.id) !== String(editTarget.id))
-        ));
-        if (conflict) {
-          setErrors((prev) => ({
-            ...prev,
-            section: 'Only one Department Elective can be assigned to this section for I/II/III years.'
-          }));
-          showToast({ type: 'error', message: 'Only one Department Elective can be assigned to this section for I/II/III years.' });
-          setSaving(false);
-          return;
-        }
-      }
-
       if (selectedRole === 'TA') {
         const targetRow = { R2: 1, R3: 2, R4: 3 }[form.taAllocationRow] || 1;
         const duplicateTa = workloads.find((w) => (
           String(w.facultyRole || 'Main Faculty') === 'TA'
           && Number(w.courseId || 0) === Number(resolvedCrsId || 0)
-          && String(w.year) === String(resolvedYear)
+          && (Number(resolvedCrsId || 0) !== 0 || String(w.subjectName || '').trim().toLowerCase() === form.courseOther.trim().toLowerCase())
+          && normalizeYearFormat(w.year) === String(normalizedYear)
           && String(w.section) === String(resolvedSection)
           && Number(w.allocationRow || 1) === Number(targetRow)
-          && (!editTarget || String(w.id) !== String(editTarget.id))
+          && (!editTarget || String(w.id || w._id) !== String(editTarget.id || editTarget._id))
         ));
         if (duplicateTa) {
           setErrors((prev) => ({
@@ -964,7 +935,7 @@ const WorkloadPage = ({ submissions }) => {
         const totalCapacity = facultyWorkloadSummary.capacity || 18;
 
         let adjustedCurrentLoad = currentLoad;
-        if (editTarget) {
+        if (editTarget && String(editTarget.empId || '').trim() === String(resolvedEmpId).trim()) {
           const oldHours = (editTarget.facultyRole === 'TA' ? 0 : (Number(editTarget.manualL) || 0)) + (Number(editTarget.manualT) || 0) + (Number(editTarget.manualP) || 0);
           adjustedCurrentLoad = Math.max(0, adjustedCurrentLoad - oldHours);
         }
@@ -1110,20 +1081,24 @@ const WorkloadPage = ({ submissions }) => {
         // Handle 409 Conflict: Faculty already assigned - offer to edit
         // Only trigger this fallback for NEW assignments (!editTarget). 
         // If it was a PUT request, it's a genuine error that should be shown without resetting the form.
-        if (!editTarget && res.status === 409 && data?.message?.includes('already assigned')) {
+        if (!editTarget && res.status === 409 && (data?.message?.includes('already assigned') || data?.message?.includes('already allocated'))) {
           const existingWorkload = workloads.find(w =>
-            w.empId === form.empId &&
-            w.courseId === Number(form.courseId) &&
-            w.year === form.year &&
-            w.section === form.section
+            w.empId === resolvedEmpId &&
+            Number(w.courseId || 0) === Number(resolvedCrsId || 0) &&
+            normalizeYearFormat(w.year) === String(normalizedYear) &&
+            String(w.section) === String(resolvedSection)
           );
 
           if (existingWorkload) {
             setEditTarget(existingWorkload);
-            setForm({
+            setForm(prev => ({
+              ...prev,
               empId: existingWorkload.empId,
-              empName: existingWorkload.empName,
-              courseId: String(existingWorkload.courseId),
+              empName: existingWorkload.empName || prev.empName,
+              designation: existingWorkload.designation || prev.designation,
+              mobile: existingWorkload.mobile || prev.mobile,
+              courseId: Number(existingWorkload.courseId || 0) > 0 ? String(existingWorkload.courseId) : '__other__',
+              courseType: existingWorkload.courseType || prev.courseType,
               subjectCode: existingWorkload.subjectCode,
               subjectName: existingWorkload.subjectName,
               year: existingWorkload.year,
@@ -1134,7 +1109,7 @@ const WorkloadPage = ({ submissions }) => {
               facultyRole: existingWorkload.facultyRole || 'Main Faculty',
               taAllocationRow: { 1: 'R2', 2: 'R3', 3: 'R4' }[existingWorkload.allocationRow] || 'R2',
               allowOverload: false
-            });
+            }));
             showToast({ type: 'success', message: 'This workload exists. Opening for editing...' });
             setSaving(false);
             return;
@@ -1166,10 +1141,18 @@ const WorkloadPage = ({ submissions }) => {
       showToast(editTarget ? 'Workload updated successfully.' : 'Workload assigned successfully.');
 
       if (keepOpen && !editTarget) {
-        // Reset only course/LTP — keep faculty & capacity for rapid multi-assignment
+        // Reset course, year/section custom overrides, and overload opt-in — keep faculty & capacity for rapid multi-assignment
         setForm(prev => ({
           ...prev,
-          courseId: '', manualL: '', manualT: '', manualP: ''
+          courseId: '',
+          courseOther: '',
+          courseTypeOther: '',
+          yearOther: '',
+          sectionOther: '',
+          manualL: '',
+          manualT: '',
+          manualP: '',
+          allowOverload: false,
         }));
         setErrors({});
       } else {
@@ -1239,7 +1222,10 @@ const WorkloadPage = ({ submissions }) => {
       });
       const data = await res.json();
       if (!data.success) { showToast.error(formatApiError(data, 'Could not remove workload entry.')); return; }
+      const deletedEmpId = deleteTarget?.empId;
       await fetchWorkloads();
+      if (deletedEmpId) fetchFacultyWorkloadHours(deletedEmpId);
+      window.dispatchEvent(new CustomEvent('wlm:allocations_reload'));
       showToast.success(MESSAGES.WORKLOAD_DELETE_SUCCESS);
     } catch (err) {
       showToast.error(formatApiError(err, 'Delete failed. Please try again.'));

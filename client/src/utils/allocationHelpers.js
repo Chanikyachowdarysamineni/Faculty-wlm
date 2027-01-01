@@ -76,13 +76,16 @@ export const validateAllocation = ({
     }
   }
 
-  // Validate R2-R4: only Supporting Faculty or TA allowed
+  // Validate R2-R4: regular faculty, Supporting Faculty, and TAs are permitted;
+  // only disallow the same faculty holding both R1 and R2-R4 for the same type.
+  const lR1EmpId = String(lR1?.empId || '').trim();
   const validateRoles = (slots, type) => {
+    const r1Emp = String(slots?.[0]?.empId || lR1EmpId || '').trim();
     (slots || []).forEach((slot, idx) => {
       if (!slot?.empId || idx === 0) return; // Skip R1
-      const fac = facultyList.find(f => f.empId === slot.empId);
-      if (fac && fac.role !== 'Supporting Faculty' && fac.role !== 'TA') {
-        errors.push(`${type} R${idx + 1} must be Supporting Faculty or TA, not ${fac.role}`);
+      const empId = String(slot.empId).trim();
+      if (r1Emp && empId === r1Emp) {
+        errors.push(`${type} R${idx + 1} cannot have the same faculty (${slot.empName || empId}) as R1.`);
       }
     });
   };

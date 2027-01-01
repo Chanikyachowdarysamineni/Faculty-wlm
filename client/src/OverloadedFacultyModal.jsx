@@ -130,6 +130,7 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
 
         const newRemainingHours = selectedFaculty.totalCapacity - newCurrentLoad;
         const newExcessHours = Math.max(0, newCurrentLoad - selectedFaculty.totalCapacity);
+        const newIsOverAllocated = newCurrentLoad > selectedFaculty.totalCapacity;
 
         setSelectedFaculty(prev => ({
           ...prev,
@@ -137,6 +138,7 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
           currentLoad: newCurrentLoad,
           remainingHours: newRemainingHours,
           excessHours: newExcessHours,
+          isOverAllocated: newIsOverAllocated,
           utilizationPercent: selectedFaculty.totalCapacity > 0 
             ? ((newCurrentLoad / selectedFaculty.totalCapacity) * 100).toFixed(2)
             : 0,
@@ -151,6 +153,7 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
               currentLoad: newCurrentLoad,
               remainingHours: newRemainingHours,
               excessHours: newExcessHours,
+              isOverAllocated: newIsOverAllocated,
               utilizationPercent: f.totalCapacity > 0
                 ? ((newCurrentLoad / f.totalCapacity) * 100).toFixed(2)
                 : 0,
@@ -174,8 +177,10 @@ const OverloadedFacultyModal = ({ isOpen, onClose, selectedSemester, selectedAca
 
   if (selectedFaculty) {
     const faculty = selectedFaculty;
+    const isTaEdit = String(editingWorkload?.role || '') === 'TA';
+    const previewL = isTaEdit ? 0 : editForm.manualL;
     const newTotalHours = editingWorkload
-      ? (faculty.currentLoad - editingWorkload.totalHours + editForm.manualL + editForm.manualT + editForm.manualP)
+      ? (faculty.currentLoad - editingWorkload.totalHours + previewL + editForm.manualT + editForm.manualP)
       : faculty.currentLoad;
     const newRemainingHours = faculty.totalCapacity - newTotalHours;
     const willBeOverloaded = newTotalHours > faculty.totalCapacity;

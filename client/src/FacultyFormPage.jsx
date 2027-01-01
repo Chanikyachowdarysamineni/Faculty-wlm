@@ -639,8 +639,8 @@ const cancelEdit = () => {
 
           {/* Existing submission notice — show only when NOT in edit mode */}
           {!editMode && existingSubmission && foundFaculty && (
-            <div className={`ff-banner ${(editEnabled || isAdmin) ? 'ff-banner-warning' : 'ff-banner-disabled'}`}>
-              {(editEnabled || isAdmin) ? (
+            <div className={`ff-banner ${(isAdmin || (formEnabled && editEnabled)) ? 'ff-banner-warning' : 'ff-banner-disabled'}`}>
+              {(isAdmin || (formEnabled && editEnabled)) ? (
                 <>
                   ✏️&nbsp; <strong>{foundFaculty.name}</strong> already has a submission.
                   <button
@@ -651,7 +651,7 @@ const cancelEdit = () => {
                   </button>
                 </>
               ) : (
-                <>🔒&nbsp; <strong>{foundFaculty.name}</strong> already submitted. Editing is currently <strong>disabled</strong> by the administrator.</>
+                <>🔒&nbsp; <strong>{foundFaculty.name}</strong> already submitted. {!formEnabled ? 'The form is currently closed.' : <>Editing is currently <strong>disabled</strong> by the administrator.</>}</>
               )}
             </div>
           )}
@@ -817,7 +817,7 @@ const cancelEdit = () => {
 
             <div className="ff-prefs-list">
               {prefs.map((p, i) => {
-                const YEARS_ORDER = activeYearsRaw.length > 0 ? activeYearsRaw : ['I', 'II', 'III', 'IV'];
+                const displayYearsOrder = YEARS_ORDER.length > 0 ? YEARS_ORDER : ['I', 'II', 'III', 'IV'];
                 return (
                 <div className="ff-pref-row" key={i}>
                   <div className="ff-pref-tag">Pref&nbsp;{i + 1}</div>
@@ -835,7 +835,7 @@ const cancelEdit = () => {
                     <option value="">— Select a course —</option>
                     {PROGRAMS.map(prog => (
                       <React.Fragment key={prog}>
-                        {YEARS_ORDER.map(yr => {
+                        {displayYearsOrder.map(yr => {
                           const romanToNum = { 'I': '1', 'II': '2', 'III': '3', 'IV': '4' };
                           const numToRoman = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV' };
                           const yrCourses = courseList.filter(c => 

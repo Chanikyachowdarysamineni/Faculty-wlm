@@ -12,18 +12,9 @@ const Workload = require('../models/Workload');
 const CourseAllocation = require('../models/CourseAllocation');
 const Faculty = require('../models/Faculty');
 const Course = require('../models/Course');
-const { isTADesignation, isTaDesignationAsync } = require('./designationUtils');
+const { isTaDesignationAsync } = require('./designationUtils');
+const { normalizeYear, normalizeCourseTypeKey } = require('./courseUtils');
 const logger = require('./logger');
-
-const normalizeYear = (y) => {
-  if (!y) return '';
-  const s = String(y).trim().toUpperCase();
-  if (s === '1') return 'I';
-  if (s === '2') return 'II';
-  if (s === '3') return 'III';
-  if (s === '4') return 'IV';
-  return s;
-};
 
 /**
  * Synchronize a single CourseAllocation document into corresponding Workload entries.
@@ -58,7 +49,7 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
   const shortName = allocDoc.shortName || course?.shortName || '';
   const program = allocDoc.program || course?.program || 'B.Tech';
   const courseType = course?.courseType || 'Other';
-  const courseTypeKey = String(courseType).toLowerCase() === 'de' ? 'DE' : 'OTHER';
+  const courseTypeKey = normalizeCourseTypeKey(courseType);
   const fixedL = Number(allocDoc.fixedL ?? course?.L ?? 0);
   const fixedT = Number(allocDoc.fixedT ?? course?.T ?? 0);
   const fixedP = Number(allocDoc.fixedP ?? course?.P ?? 0);
@@ -77,9 +68,9 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
   // slotIdx 3 = R4 (TA / Supporting Faculty, allocationRow 3)
   const pickSlotHours = (slotVal, priorVal, fixedVal) => {
     const num = slotVal !== undefined && slotVal !== null ? Number(slotVal) : 0;
-    if (Number.isFinite(num) && num > 0) return num;
-    if (priorVal !== undefined && priorVal !== null) return Number(priorVal);
-    return Number(fixedVal || 0);
+    if (Number.isFinite(num) && num > 0) return Math.round(num);
+    if (priorVal !== undefined && priorVal !== null) return Math.round(Number(priorVal) || 0);
+    return Math.round(Number(fixedVal || 0) || 0);
   };
 
   const slotConfigs = [
@@ -110,7 +101,7 @@ const syncAllocationDocToWorkload = async (allocDoc, session = null, context = n
         allocationRow: idx,
         empId: slotEmp,
         getRole: async (designation, facRole) => {
-          const isTA = isTADesignation(designation) || (await isTaDesignationAsync(designation)) || facRole === 'TA';
+          const isTA = (await isTaDesignationAsync(designation)) || facRole === 'TA';
           return isTA ? 'TA' : 'Supporting Faculty';
         },
         getHours: (priorWl = null) => ({

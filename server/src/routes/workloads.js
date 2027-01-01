@@ -21,6 +21,7 @@ const Faculty   = require('../models/Faculty');
 const Course    = require('../models/Course');
 const CourseAllocation = require('../models/CourseAllocation');
 const Setting   = require('../models/Setting');
+const Section   = require('../models/Section');
 const Designation = require('../models/Designation');
 const FacultyCapacity = require('../models/FacultyCapacity');
 const { parsePagination, buildMeta } = require('../utils/pagination');
@@ -74,8 +75,6 @@ const parseTaAllocationRow = (rawRow) => {
 const MAIN_FACULTY_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
 const ROLE_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
 const TA_SECTION_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
-const DE_SECTION_DUPLICATE_MSG = EXACT_DUPLICATE_MSG;
-const DE_COURSE_TYPE_REGEX = /^\s*(de|department\s+elective)\s*$/i;
 
 // CRITICAL: Normalize year format (numeric or Roman numeral) to canonical form
 const _legacyNormalizeYear = (year) => {
@@ -112,8 +111,6 @@ const isWriteConflictError = (err) =>
 
 // L-3 FIX: normalizeCourseTypeKey removed (now imported from courseUtils)
 
-const isRestrictedDeYear = (year = '') => ['I', 'II', 'III'].includes(String(year || '').trim());
-
 const isDeUniqueIndexError = (err) => {
   if (!isDuplicateKeyError(err)) return false;
   const msg = String(err?.message || '');
@@ -128,29 +125,6 @@ const isTaUniqueIndexError = (err) => {
   if (String(err?.message || '').includes('uniq_ta_per_course_section_year')) return true;
   const keyPattern = err?.keyPattern || {};
   return keyPattern.courseId === 1 && keyPattern.year === 1 && keyPattern.section === 1 && keyPattern.facultyRole === 1;
-};
-
-const buildDeSectionConflictFilter = ({ year, section, excludeId, academicYear, semester, program }) => {
-  const filter = {
-    year: String(year || '').trim(),
-    section: String(section || '').trim(),
-    facultyRole: 'Main Faculty',
-    allocationStatus: 'ALLOCATED',
-    empId: { $ne: '' },
-    $or: [
-      { courseTypeKey: 'DE' },
-      { courseType: { $regex: DE_COURSE_TYPE_REGEX } },
-    ],
-  };
-
-  if (academicYear) filter.academicYear = String(academicYear).trim();
-  if (semester) filter.semester = String(semester).trim();
-  if (program) filter.program = String(program).trim();
-  if (excludeId) {
-    filter._id = { $ne: excludeId };
-  }
-
-  return filter;
 };
 
 const sec = (n) => Array.from({ length: n }, (_, i) => String(i + 1));
@@ -187,15 +161,21 @@ const getSectionsConfig = async (academicYear, semester) => {
 
 const ensureValidSection = async (year, section, acYear, sem, program = '') => {
   if (!section) return { ok: false, message: 'Section is required.' };
+  const prog = String(program || '').trim();
+  if (prog.toLowerCase() === 'other') return { ok: true };
+
   const cfg = await getSectionsConfig(acYear, sem);
-  const isMTech = String(program || '').trim().toLowerCase() === 'm.tech';
-  const key = (isMTech && !String(year || '').startsWith('M.Tech_')) ? `M.Tech_${year}` : year;
-  const list = cfg[key] || (!isMTech ? cfg[year] : null);
+  const key = (prog && prog !== 'B.Tech' && !String(year || '').startsWith(`${prog}_`)) ? `${prog}_${year}` : year;
+  const list = cfg[key] || (!prog || prog === 'B.Tech' ? cfg[year] : null);
   if (!list) return { ok: true };
-  if (!list.includes(section)) {
-    return { ok: false, message: `Invalid section '${section}' for ${isMTech ? 'M.Tech ' : ''}year '${year}'.` };
-  }
-  return { ok: true };
+  if (list.includes(section)) return { ok: true };
+
+  // Also check sections added via Section collection
+  const yrVariants = Array.from(new Set([String(year || '').trim(), key].filter(Boolean)));
+  const activeSec = await Section.exists({ name: String(section).trim(), year: { $in: yrVariants }, isDeleted: { $ne: true }, status: { $ne: 'Inactive' } });
+  if (activeSec) return { ok: true };
+
+  return { ok: false, message: `Invalid section '${section}' for ${prog && prog !== 'B.Tech' ? `${prog} ` : ''}year '${year}'.` };
 };
 
 const toClient = (doc) => ({
@@ -1018,24 +998,28 @@ router.put('/:id/periods', requireAuth, requireAdmin, async (req, res, next) => 
     const newT = Number(manualT);
     const newP = Number(manualP);
 
-    if (isNaN(newL) || isNaN(newT) || isNaN(newP)) {
+    if (!Number.isInteger(newL) || !Number.isInteger(newT) || !Number.isInteger(newP)) {
+      await session.abortTransaction();
       logger.warn('Invalid period values in update', { id, manualL, manualT, manualP, userId: req.user.id });
-      return sendError(res, 'Invalid period values. L, T, P must be numbers.', 400);
+      return sendError(res, 'Period values (L, T, P) must be whole integers.', 400);
     }
 
-    if (newL < 0 || newT < 0 || newP < 0) {
-      logger.warn('Negative period values in update', { id, manualL, manualT, manualP, userId: req.user.id });
-      return sendError(res, 'Period values cannot be negative.', 400);
+    if (newL < 0 || newT < 0 || newP < 0 || newL > 100 || newT > 100 || newP > 100) {
+      await session.abortTransaction();
+      logger.warn('Out of range period values in update', { id, manualL, manualT, manualP, userId: req.user.id });
+      return sendError(res, 'Period values must be between 0 and 100.', 400);
     }
 
     const workload = await Workload.findById(id).session(session).lean();
     if (!workload) {
+      await session.abortTransaction();
       logger.warn('Workload not found for period update', { id, userId: req.user.id });
       return sendNotFound(res, 'Workload entry not found.');
     }
 
     const faculty = await Faculty.findOne({ empId: workload.empId }).session(session).lean();
     if (!faculty) {
+      await session.abortTransaction();
       logger.warn('Faculty not found for period update validation', { empId: workload.empId, userId: req.user.id });
       return sendNotFound(res, 'Faculty not found.');
     }
@@ -1594,6 +1578,7 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
 
       const course = courseId > 0 ? await Course.findOne({ courseId: Number(courseId) }).session(session).lean() : null;
       if (!course && !courseNameOverride) {
+        await session.abortTransaction();
         logger.warn('Course not found for workload creation', { courseId, userId: req.user.id });
         return sendNotFound(res, 'Course not found.');
       }
@@ -1653,39 +1638,29 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         normalizedYear, normalizedSection
       ];
       if (requiredFields.some(f => f === undefined || f === null || f === '')) {
+        await session.abortTransaction();
         logger.warn('Missing required field in workload assignment', { empId, courseId, userId: req.user.id });
         return sendError(res, 'Missing or null required field in workload assignment.', 400);
       }
 
-      const sectionCheck = await ensureValidSection(normalizedYear, normalizedSection, yearName, semType, effectiveCourse.program);
-      if (!sectionCheck.ok) {
-        logger.warn('Invalid section for workload', { year: normalizedYear, section: normalizedSection, userId: req.user.id });
-        return sendError(res, sectionCheck.message, 400);
+      if (effectiveCourse.courseId > 0) {
+        const sectionCheck = await ensureValidSection(normalizedYear, normalizedSection, yearName, semType, effectiveCourse.program);
+        if (!sectionCheck.ok) {
+          await session.abortTransaction();
+          logger.warn('Invalid section for workload', { year: normalizedYear, section: normalizedSection, userId: req.user.id });
+          return sendError(res, sectionCheck.message, 400);
+        }
       }
 
       if (course && Array.isArray(course.allowedSections) && course.allowedSections.length > 0) {
         if (!course.allowedSections.includes(normalizedSection)) {
+          await session.abortTransaction();
           logger.warn('Section not allowed for course', { courseId, section: normalizedSection, userId: req.user.id });
           return sendError(res, `This course is only available for sections: ${course.allowedSections.join(', ')}`, 400);
         }
       }
 
       const courseTypeKey = normalizeCourseTypeKey(effectiveCourse.courseType);
-      if (effectiveRole === 'Main Faculty' && courseTypeKey === 'DE' && isRestrictedDeYear(normalizedYear)) {
-        const filter = buildDeSectionConflictFilter({
-          year: normalizedYear,
-          section: normalizedSection,
-          academicYear: yearName,
-          semester: semType,
-          program: effectiveCourse.program,
-        });
-        filter.isDeleted = { $ne: true };
-        const existingDe = await Workload.findOne(filter).session(session).lean();
-        if (existingDe && existingDe.empId !== effectiveMember.empId) {
-          logger.warn('Department Elective duplicate for section', { year: normalizedYear, section: normalizedSection, userId: req.user.id });
-          return sendConflict(res, `Only one Department Elective can be assigned to ${normalizedYear} Year, Section ${normalizedSection} for this semester. Currently assigned to ${existingDe.empName || existingDe.empId}.`);
-        }
-      }
 
       if (effectiveRole === 'Main Faculty') {
         const existingMainFilter = {
@@ -2026,12 +2001,21 @@ router.post('/', requireAuth, requireAdmin, requireAcademicPeriod, validateWorkl
         return sendConflict(res, TA_SECTION_DUPLICATE_MSG);
       }
       if (isDeUniqueIndexError(err)) {
-        logger.error('DE unique index error', { error: err.message, userId: req.user.id });
-        return sendConflict(res, DE_SECTION_DUPLICATE_MSG);
+        // Legacy DE-per-section unique index found in MongoDB; drop stale index so multiple DEs per section work seamlessly.
+        await Promise.all([
+          Workload.collection.dropIndex('uniq_de_per_section_upto_third_year').catch(() => {}),
+          Workload.collection.dropIndex('uniq_main_de_per_section_upto_third_year').catch(() => {}),
+        ]);
+        logger.warn('Dropped legacy DE-per-section unique index on create', { error: err.message, userId: req.user.id });
+        return sendConflict(res, 'Cleared legacy Department Elective index restriction. Please click Save again.');
       }
-      if (isDuplicateKeyError(err) || isWriteConflictError(err)) {
-        logger.warn('Duplicate key or write conflict error', { error: err.message, userId: req.user.id });
+      if (isDuplicateKeyError(err)) {
+        logger.warn('Duplicate key error', { error: err.message, userId: req.user.id });
         return sendConflict(res, MAIN_FACULTY_DUPLICATE_MSG);
+      }
+      if (isWriteConflictError(err)) {
+        logger.warn('Write conflict error creating workload', { error: err.message, userId: req.user.id });
+        return sendConflict(res, 'Concurrent update conflict detected. Please try saving again.');
       }
       logger.error('Error creating workload', { error: err.message, userId: req.user.id });
       next(err);
@@ -2404,24 +2388,6 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       }
     }
 
-    if (normalizedFacultyRole === 'Main Faculty' && safeUpdates.courseTypeKey === 'DE' && isRestrictedDeYear(nextYear)) {
-      const existingDe = await Workload.findOne(
-        buildDeSectionConflictFilter({
-          year: nextYear,
-          section: nextSection,
-          excludeId: req.params.id,
-          academicYear: current.academicYear,
-          semester: current.semester,
-          program: safeUpdates.program
-        })
-      ).session(session).lean();
-      if (existingDe && existingDe.empId !== effectiveMember.empId) {
-        await session.abortTransaction();
-        logger.warn('DE constraint violation in update', { id: req.params.id, year: nextYear, section: nextSection, userId: req.user.id });
-        return sendConflict(res, `Only one Department Elective can be assigned to ${nextYear} Year, Section ${nextSection} for this semester. Currently assigned to ${existingDe.empName || existingDe.empId}.`);
-      }
-    }
-
     const doc = await Workload.findByIdAndUpdate(
       req.params.id,
       { $set: safeUpdates, $inc: { __v: 1 } },
@@ -2539,12 +2505,20 @@ router.put('/:id', requireAuth, requireAdmin, requireAcademicPeriod, validateWor
       return sendConflict(res, TA_SECTION_DUPLICATE_MSG);
     }
     if (isDeUniqueIndexError(err)) {
-      logger.error('DE unique index error in update', { error: err.message, id: req.params.id, userId: req.user.id });
-      return sendConflict(res, DE_SECTION_DUPLICATE_MSG);
+      await Promise.all([
+        Workload.collection.dropIndex('uniq_de_per_section_upto_third_year').catch(() => {}),
+        Workload.collection.dropIndex('uniq_main_de_per_section_upto_third_year').catch(() => {}),
+      ]);
+      logger.warn('Dropped legacy DE-per-section unique index on update', { error: err.message, id: req.params.id, userId: req.user.id });
+      return sendConflict(res, 'Cleared legacy Department Elective index restriction. Please click Save again.');
     }
-    if (isDuplicateKeyError(err) || isWriteConflictError(err)) {
-      logger.warn('Duplicate key or write conflict error in update', { error: err.message, id: req.params.id, userId: req.user.id });
+    if (isDuplicateKeyError(err)) {
+      logger.warn('Duplicate key error in update', { error: err.message, id: req.params.id, userId: req.user.id });
       return sendConflict(res, MAIN_FACULTY_DUPLICATE_MSG);
+    }
+    if (isWriteConflictError(err)) {
+      logger.warn('Write conflict error in update', { error: err.message, id: req.params.id, userId: req.user.id });
+      return sendConflict(res, 'Concurrent update conflict detected. Please try saving again.');
     }
     logger.error('Error updating workload', { error: err.message, id: req.params.id, userId: req.user.id });
     next(err);

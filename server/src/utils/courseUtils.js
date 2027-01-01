@@ -21,14 +21,14 @@ const normalizeYear = (year) => {
 
   // M.Tech / MTech canonical mapping
   if (
-    upper === 'M.TECH_I' || upper === 'MTECH_I' || upper === 'M.TECH-I' ||
-    upper === 'MTECH I' || upper === 'M.TECH 1' || upper === 'MTECH_1' || upper === 'MTECH 1ST'
+    upper === 'M.TECH_I' || upper === 'MTECH_I' || upper === 'M.TECH-I' || upper === 'M.TECH I' ||
+    upper === 'MTECH I' || upper === 'M.TECH 1' || upper === 'MTECH_1' || upper === 'MTECH 1ST' || upper === 'M.TECH 1ST'
   ) {
     return 'M.Tech_I';
   }
   if (
-    upper === 'M.TECH_II' || upper === 'MTECH_II' || upper === 'M.TECH-II' ||
-    upper === 'MTECH II' || upper === 'M.TECH 2' || upper === 'MTECH_2' || upper === 'MTECH 2ND'
+    upper === 'M.TECH_II' || upper === 'MTECH_II' || upper === 'M.TECH-II' || upper === 'M.TECH II' ||
+    upper === 'MTECH II' || upper === 'M.TECH 2' || upper === 'MTECH_2' || upper === 'MTECH 2ND' || upper === 'M.TECH 2ND'
   ) {
     return 'M.Tech_II';
   }

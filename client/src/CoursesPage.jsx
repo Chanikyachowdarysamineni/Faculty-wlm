@@ -306,6 +306,9 @@ const CoursesPage = ({ isAdmin = true }) => {
     if (!f.subjectName || !f.subjectName.trim()) {
       errs.subjectName = 'Subject name is required.';
     }
+    if (f.program === '__other__' && !f.programOther.trim()) {
+      errs.program = 'Please specify the program.';
+    }
     if (!f.courseType || !f.courseType.trim()) {
       errs.courseType = 'Please select a course type.';
     } else if (f.courseType === '__other__' && !f.courseTypeOther.trim()) {
@@ -314,18 +317,22 @@ const CoursesPage = ({ isAdmin = true }) => {
     if (f.year === '__other__' && !f.yearOther.trim()) {
       errs.year = 'Please specify the Year / Department.';
     }
-    if (f.L !== undefined && f.L !== '' && Number(f.L) < 0) {
-      errs.L = 'Lecture hours cannot be negative.';
-    }
-    if (f.T !== undefined && f.T !== '' && Number(f.T) < 0) {
-      errs.T = 'Tutorial hours cannot be negative.';
-    }
-    if (f.P !== undefined && f.P !== '' && Number(f.P) < 0) {
-      errs.P = 'Practical hours cannot be negative.';
-    }
-    if (f.C !== undefined && f.C !== '' && Number(f.C) < 0) {
-      errs.C = 'Credits cannot be negative.';
-    }
+    const checkIntRange = (val, label, maxVal) => {
+      if (val === undefined || val === null || val === '') return null;
+      const num = Number(val);
+      if (!Number.isInteger(num) || num < 0 || num > maxVal) {
+        return `${label} must be a whole integer between 0 and ${maxVal}.`;
+      }
+      return null;
+    };
+    const lErr = checkIntRange(f.L, 'Lecture hours', 100);
+    const tErr = checkIntRange(f.T, 'Tutorial hours', 100);
+    const pErr = checkIntRange(f.P, 'Practical hours', 100);
+    const cErr = checkIntRange(f.C, 'Credits', 50);
+    if (lErr) errs.L = lErr;
+    if (tErr) errs.T = tErr;
+    if (pErr) errs.P = pErr;
+    if (cErr) errs.C = cErr;
 
     if (Object.keys(errs).length > 0) {
       setCourseErrors(errs);

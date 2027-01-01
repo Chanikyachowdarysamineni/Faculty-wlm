@@ -207,7 +207,6 @@ const LoginPage = ({ onLogin }) => {
     }
 
     setForgotLoading(true);
-    setResetToken('');
     try {
       const payload = {
         employeeId: employeeId.trim(),
@@ -230,6 +229,7 @@ const LoginPage = ({ onLogin }) => {
       if (!res.ok || !data.success) {
         setForgotError(data.message || (data.errors && data.errors[0]?.message) || 'Failed to reset password. Please check your verification code.');
       } else {
+        setResetToken('');
         setResetSuccessInfo({
           account: data.data?.account || employeeId.trim(),
           changedAt: data.data?.changedAt || new Date().toISOString(),
@@ -308,7 +308,7 @@ const LoginPage = ({ onLogin }) => {
 
     pollTimer = setTimeout(checkDeliveryStatus, 2000);
     return () => clearTimeout(pollTimer);
-  }, [authMode, step, employeeId, resendCooldown]);
+  }, [authMode, step, employeeId]);
 
   // ── Password Login Handler ──
   const handlePasswordLogin = async (e) => {

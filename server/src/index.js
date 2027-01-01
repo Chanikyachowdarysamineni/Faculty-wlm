@@ -455,15 +455,20 @@ const runAppInitialization = async () => {
   const shouldRunFullMigrations =
     !isServerless || process.env.RUN_SERVERLESS_MIGRATIONS === 'true';
 
-  if (shouldRunFullMigrations) {
-    const dropIndexSafe = async (model, indexName) => {
-      try {
-        await model.collection.dropIndex(indexName);
-      } catch (dropErr) {
-        if (!String(dropErr?.message || '').includes('index not found')) throw dropErr;
-      }
-    };
+  const dropIndexSafe = async (model, indexName) => {
+    try {
+      await model.collection.dropIndex(indexName);
+    } catch (dropErr) {
+      if (!String(dropErr?.message || '').includes('index not found')) throw dropErr;
+    }
+  };
 
+  if (mongoose.connection.readyState === 1) {
+    await dropIndexSafe(Workload, 'uniq_de_per_section_upto_third_year').catch(() => {});
+    await dropIndexSafe(Workload, 'uniq_main_de_per_section_upto_third_year').catch(() => {});
+  }
+
+  if (shouldRunFullMigrations) {
     const syncIndexesSafe = async (model) => {
       try {
         await model.syncIndexes();
@@ -479,8 +484,16 @@ const runAppInitialization = async () => {
 
         if (isIndexOptionsConflict && model?.modelName === 'Workload') {
           await dropIndexSafe(model, 'uniq_de_per_section_upto_third_year');
+          await dropIndexSafe(model, 'uniq_main_de_per_section_upto_third_year');
+          await dropIndexSafe(model, 'uniq_emp_course_year_section_role');
           await dropIndexSafe(model, 'uniq_main_per_course_section_year');
           await dropIndexSafe(model, 'uniq_ta_per_course_section_year');
+          await model.syncIndexes();
+          return;
+        }
+
+        if (isIndexOptionsConflict && model?.modelName === 'Faculty') {
+          await dropIndexSafe(model, 'empId_1');
           await model.syncIndexes();
           return;
         }
@@ -498,6 +511,7 @@ const runAppInitialization = async () => {
       }
     };
 
+    await syncIndexesSafe(Faculty);
     await syncIndexesSafe(Workload);
     await syncIndexesSafe(Course);
     await syncIndexesSafe(CourseAllocation);

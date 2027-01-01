@@ -92,7 +92,7 @@ const getDefaultCapacityAsync = async (rawDesignation = '') => {
     if (typeof found.defaultCapacity === 'number' && found.defaultCapacity > 0) {
       return found.defaultCapacity;
     }
-    return found.category === 'TA_INSTRUCTOR' ? 12 : 18;
+    return resolveEffectiveCategory(found) === 'TA_INSTRUCTOR' ? 12 : 18;
   }
   return getDefaultCapacity(rawDesignation);
 };

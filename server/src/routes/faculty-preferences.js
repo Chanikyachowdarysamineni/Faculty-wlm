@@ -361,8 +361,9 @@ router.post(
       }
 
       // Validate all courses exist
-      const courseIds = Array.isArray(preferredCourseIds) ? preferredCourseIds : [preferredCourseIds];
-      const existingCourses = await Course.find({ courseId: { $in: courseIds } }).lean();
+      const rawCourseIds = Array.isArray(preferredCourseIds) ? preferredCourseIds : [preferredCourseIds];
+      const courseIds = Array.from(new Set(rawCourseIds.map(Number)));
+      const existingCourses = await Course.find({ courseId: { $in: courseIds }, isDeleted: { $ne: true } }).lean();
 
       if (existingCourses.length !== courseIds.length) {
         return sendConflict(res, 'One or more course IDs do not exist');
@@ -461,11 +462,12 @@ router.put(
 
       if (preferredCourseIds && Array.isArray(preferredCourseIds) && preferredCourseIds.length > 0) {
         // Validate all courses exist
-        const existingCourses = await Course.find({ courseId: { $in: preferredCourseIds } }).lean();
-        if (existingCourses.length !== preferredCourseIds.length) {
+        const uniqueCourseIds = Array.from(new Set(preferredCourseIds.map(Number)));
+        const existingCourses = await Course.find({ courseId: { $in: uniqueCourseIds }, isDeleted: { $ne: true } }).lean();
+        if (existingCourses.length !== uniqueCourseIds.length) {
           return sendConflict(res, 'One or more course IDs do not exist');
         }
-        updateData.preferredCourseIds = preferredCourseIds;
+        updateData.preferredCourseIds = uniqueCourseIds;
         updateData.submittedAt = new Date();
       }
 

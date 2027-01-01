@@ -18,6 +18,8 @@ const submissionSchema = new mongoose.Schema(
     // Phase 1 Expansion Fields
     academicYearSemesterId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYearSemester', default: null },
     academicYearFacultyId: { type: mongoose.Schema.Types.ObjectId, ref: 'AcademicYearFaculty', default: null },
+    isDeleted:              { type: Boolean, default: false },
+    deletedAt:              { type: Date, default: null },
   },
   { timestamps: true, collection: 'submissions' }
 );

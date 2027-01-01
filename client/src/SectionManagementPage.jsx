@@ -59,9 +59,10 @@ const SectionManagementPage = () => {
           .filter(Boolean)
       )
     );
+    const effProgName = activeProgram || PROGRAMS[0] || 'B.Tech';
     const inSections = Object.keys(sectionsConfig || {})
-      .filter(k => isMTech ? k.startsWith('M.Tech_') : (!k.includes('_') || k.startsWith('B.Tech_')))
-      .map(k => k.includes('_') ? k.split('_')[1] : k)
+      .filter(k => effProgName === 'B.Tech' ? (!k.includes('_') || k.startsWith('B.Tech_')) : k.startsWith(`${effProgName}_`))
+      .map(k => k.includes('_') ? k.slice(k.indexOf('_') + 1) : k)
       .filter(Boolean);
 
     const romanOrder = { 'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 };
@@ -128,7 +129,7 @@ const SectionManagementPage = () => {
     try {
       const result = await addSectionConfig(yearKey, newSectionInput.trim(), selectedAcademicYear, selectedSemester);
       if (!result.success) {
-        const errMsg = result?.errors?.length ? result.errors.join(' | ') : (result?.message || 'Failed to add section');
+        const errMsg = result?.errors?.length ? result.errors.map(err => typeof err === 'string' ? err : err?.message || JSON.stringify(err)).join(' | ') : (result?.message || 'Failed to add section');
         showMessage(errMsg, 'error');
       } else {
         showMessage(`✅ Section "${newSectionInput.trim()}" added successfully`, 'success');
@@ -154,7 +155,7 @@ const SectionManagementPage = () => {
     try {
       const result = await renameSectionConfig(yearKey, oldName, editingValue.trim(), selectedAcademicYear, selectedSemester);
       if (!result.success) {
-        const errMsg = result?.errors?.length ? result.errors.join(' | ') : (result?.message || 'Failed to rename section');
+        const errMsg = result?.errors?.length ? result.errors.map(err => typeof err === 'string' ? err : err?.message || JSON.stringify(err)).join(' | ') : (result?.message || 'Failed to rename section');
         showMessage(errMsg, 'error');
       } else {
         showMessage(`✅ Section renamed to "${editingValue.trim()}"`, 'success');
@@ -179,7 +180,7 @@ const SectionManagementPage = () => {
     try {
       const result = await deleteSectionConfig(yearKey, section, selectedAcademicYear, selectedSemester);
       if (!result.success) {
-        const errMsg = result?.errors?.length ? result.errors.join(' | ') : (result?.message || 'Failed to delete section');
+        const errMsg = result?.errors?.length ? result.errors.map(err => typeof err === 'string' ? err : err?.message || JSON.stringify(err)).join(' | ') : (result?.message || 'Failed to delete section');
         showMessage(errMsg, 'error');
       } else {
         showMessage(`✅ Section "${section}" deleted successfully`, 'success');

@@ -221,7 +221,7 @@ const CourseWiseWorkloadPage = () => {
       ...prev,
       [courseOfferingId]: {
         ...(prev[courseOfferingId] || {}),
-        [field]: value === '' ? '' : Number(value)
+        [field]: value === '' ? '' : Math.max(0, Number(value) || 0)
       }
     }));
     setUnsaved(true);
