@@ -261,6 +261,7 @@ const Dashboard = ({ user = {}, onLogout, initialTab }) => {
       } else {
         sessionStorage.removeItem('wlm_dash_mode');
       }
+      window.dispatchEvent(new CustomEvent('wlm:dash_mode_changed', { detail: { mode } }));
     } catch {
       // ignore
     }

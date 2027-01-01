@@ -21,12 +21,20 @@ test-results.xml
 
 # ─── Environment & Secrets ────────────────────────
 .env
-.env.local
-.env.*.local
-.env.production
+.env.*
+*.env
 !.env.example
+!.env.chani.example
+!android/.env.mobile
 render.yaml
 !render.yaml.example
+keystore.properties
+*serviceAccount*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+backups/
+*.enc
 
 # ─── IDE & Editor Settings ────────────────────────
 .vscode/
@@ -87,10 +95,16 @@ docker-compose.override.yml
 .vscode/extensions.json
 *.code-workspace
 
-# ─── Misc ──────────────────────────────────────────
+# ─── Misc & Certificates ──────────────────────────
 *.pem
 *.key
 *.cert
+*.crt
+*.cer
+*.jks
+*.keystore
+*.p12
+*.pfx
 .git/hooks/
 .turbo/
 dist-ssr/

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import API from './config';
 import ErrorBoundary from './ErrorBoundary';
@@ -12,7 +12,10 @@ import LoginPage from './LoginPage';
 import Dashboard from './Dashboard';
 import { publicRoutes, protectedRoutes } from './routes';
 import InstallAppBanner from './components/InstallAppBanner';
+import { clearAllChaniSessions } from './components/chani/chaniStorage';
 import { isNativeMobileApp, isMobileExperience } from './utils/mobileApp';
+
+const ChaniAssistant = lazy(() => import('./components/chani/ChaniAssistant'));
 
 // Restore a previously saved session (token and user payload saved at login)
 function loadSavedUser() {
@@ -205,6 +208,7 @@ function App() {
     localStorage.removeItem('wlm_token');
     localStorage.removeItem('wlm_user');
     sessionStorage.removeItem('wlm_dash_mode');
+    clearAllChaniSessions();
     wsClient.disconnect();
     setCurrentUser(null);
   }, []);
@@ -282,6 +286,11 @@ function App() {
                   <AppContent 
                     currentUser={currentUser}
                   />
+                  {currentUser && (currentUser.role === 'admin' || currentUser.role === 'Admin' || Boolean(currentUser.canAccessAdmin)) && (
+                    <Suspense fallback={null}>
+                      <ChaniAssistant />
+                    </Suspense>
+                  )}
                   <InstallAppBanner />
                 </LoadingProvider>
               </ToastProvider>

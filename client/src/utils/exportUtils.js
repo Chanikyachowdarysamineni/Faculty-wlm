@@ -1,8 +1,29 @@
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
 const safeValue = (value) => (value === null || value === undefined ? '' : value);
 
-const buildMatrix = (columns, rows) => {
-  const headers = columns.map(c => c.header);
-  const body = rows.map((row, i) => columns.map((c) => safeValue(typeof c.value === 'function' ? c.value(row, i) : row[c.key])));
+/**
+ * Neutralize spreadsheet / CSV formula injection (CWE-1236) on untrusted string cells.
+ * Numeric values stay numeric so spreadsheets preserve arithmetic/formatting safely.
+ */
+export const sanitizeSpreadsheetCell = (val) => {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'number' || typeof val === 'boolean') return val;
+  const str = String(val).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  if (FORMULA_PREFIX_RE.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+};
+
+const buildMatrix = (columns, rows, sanitizeCells = true) => {
+  const headers = columns.map(c => (sanitizeCells ? sanitizeSpreadsheetCell(c.header) : c.header));
+  const body = rows.map((row, i) =>
+    columns.map((c) => {
+      const raw = safeValue(typeof c.value === 'function' ? c.value(row, i) : row[c.key]);
+      return sanitizeCells ? sanitizeSpreadsheetCell(raw) : raw;
+    })
+  );
   return { headers, body };
 };
 
@@ -97,7 +118,7 @@ export const printHtmlContent = (htmlContent, jobName = 'Document') => {
 };
 
 export const exportAsCSV = ({ fileName, columns, rows }) => {
-  const { headers, body } = buildMatrix(columns, rows);
+  const { headers, body } = buildMatrix(columns, rows, true);
   const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const csv = '\uFEFF' + [headers.map(esc).join(','), ...body.map(r => r.map(esc).join(','))].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -109,7 +130,9 @@ export const exportAsExcel = async ({ fileName, columns, rows, sheetName = 'Shee
   const mappedRows = rows.map((row, i) => {
     const out = {};
     columns.forEach((c) => {
-      out[c.header] = safeValue(typeof c.value === 'function' ? c.value(row, i) : row[c.key]);
+      out[c.header] = sanitizeSpreadsheetCell(
+        safeValue(typeof c.value === 'function' ? c.value(row, i) : row[c.key])
+      );
     });
     return out;
   });
