@@ -768,14 +768,29 @@ process.on('uncaughtException', (err) => {
   }
 });
 
-// ── Start — connect to MongoDB first, then listen (standalone server only; Vercel imports exported app) ──
+// ── Start HTTP listener immediately & keep retrying MongoDB cleanly (standalone server only) ──
 if (process.env.NODE_ENV !== 'test' && !isServerless) {
-  (async () => {
-    try {
-      await ensureAppInitialized();
+  const server = http.createServer(app);
+  let dbRetryTimer = null;
+  let workerStarted = false;
 
-      // Server runs on HTTP (Nginx handles SSL termination in production)
-      const server = http.createServer(app);
+  const scheduleDbRetry = (delayMs = 15000) => {
+    if (dbRetryTimer) return;
+    dbRetryTimer = setTimeout(async () => {
+      dbRetryTimer = null;
+      try {
+        await ensureAppInitialized();
+        if (!workerStarted) {
+          workerStarted = true;
+          emailQueue.startWorker();
+        }
+      } catch (retryErr) {
+        console.error(`⚠️   [MongoDB] Background reconnect failed (${retryErr?.message}). Retrying in 15s...`);
+        scheduleDbRetry(15000);
+      }
+    }, delayMs);
+    if (typeof dbRetryTimer.unref === 'function') dbRetryTimer.unref();
+  };
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -788,25 +803,38 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
     process.exit(1);
   });
 
-  if (process.env.NODE_ENV !== 'test') {
-    server.listen(PORT, '0.0.0.0', () => {
-      console.log(`\n✅  WLM Server running on http://0.0.0.0:${PORT}`);
-      console.log(`   Auth:        POST http://localhost:${PORT}/deva/auth/login`);
-      console.log(`   Faculty:     GET  http://localhost:${PORT}/deva/faculty`);
-      console.log(`   Courses:     GET  http://localhost:${PORT}/deva/courses`);
-      console.log(`   Submissions: GET  http://localhost:${PORT}/deva/submissions`);
-      console.log(`   Workloads:   GET  http://localhost:${PORT}/deva/workloads`);
-      console.log(`   Stats:       GET  http://localhost:${PORT}/deva/stats`);
-      console.log(`   Health:      GET  http://localhost:${PORT}/deva/health`);
-      console.log(`   WebSocket:   WS   ws://localhost:${PORT}/ws\n`);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n✅  WLM Server running on http://0.0.0.0:${PORT}`);
+    console.log(`   Auth:        POST http://localhost:${PORT}/deva/auth/login`);
+    console.log(`   Faculty:     GET  http://localhost:${PORT}/deva/faculty`);
+    console.log(`   Courses:     GET  http://localhost:${PORT}/deva/courses`);
+    console.log(`   Submissions: GET  http://localhost:${PORT}/deva/submissions`);
+    console.log(`   Workloads:   GET  http://localhost:${PORT}/deva/workloads`);
+    console.log(`   Stats:       GET  http://localhost:${PORT}/deva/stats`);
+    console.log(`   Health:      GET  http://localhost:${PORT}/deva/health`);
+    console.log(`   WebSocket:   WS   ws://localhost:${PORT}/ws\n`);
 
-      // Initialize WebSocket server
-      WebSocketHandler.initialize(server);
+    WebSocketHandler.initialize(server);
 
-      // Start durable background email delivery queue worker
-      emailQueue.startWorker();
-    });
-  }
+    // Initialize DB & startup migrations in background so HTTP server never PM2-crash-loops on DB outage
+    ensureAppInitialized()
+      .then(() => {
+        if (!workerStarted) {
+          workerStarted = true;
+          emailQueue.startWorker();
+        }
+      })
+      .catch((startupErr) => {
+        console.error(`⚠️   Initial MongoDB connection unavailable: ${startupErr?.message || startupErr}`);
+        console.error('ℹ️   HTTP server stays online; retrying MongoDB connection every 15s (verify Atlas IP whitelist / port 27017 firewall).');
+        if (logger && logger.error) {
+          logger.error('Initial DB connection failed; scheduling background retry', {
+            error: startupErr?.message || String(startupErr),
+          });
+        }
+        scheduleDbRetry(15000);
+      });
+  });
 
   // Render's load balancer holds connections for 75 s+; Node defaults to 5 s,
   // which makes Render send requests on already-closed sockets → ERR_CONNECTION_CLOSED.
@@ -817,7 +845,8 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
   // ── Graceful shutdown (Render sends SIGTERM before container recycle) ──────
   const gracefulShutdown = (signal) => {
     console.log(`\n⚠️  ${signal} received. Closing servers…`);
-    
+    if (dbRetryTimer) clearTimeout(dbRetryTimer);
+
     // Stop email queue worker
     emailQueue.stopWorker().catch((err) => {
       logger.error('Error stopping email queue worker', { error: err.message });
@@ -825,7 +854,7 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
 
     // Close WebSocket server first
     WebSocketHandler.close();
-    
+
     // Close HTTP server and MongoDB connection cleanly
     server.close(async () => {
       try {
@@ -834,7 +863,7 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
       console.log('✅  Servers and database connections closed.');
       process.exit(0);
     });
-    
+
     // Force-exit after 15 s if connections don't drain
     setTimeout(() => {
       console.error('❌  Forced exit after timeout.');
@@ -844,18 +873,6 @@ if (process.env.NODE_ENV !== 'test' && !isServerless) {
 
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT',  () => gracefulShutdown('SIGINT'));
-    } catch (startupErr) {
-      console.error('❌  Fatal error during application startup:', startupErr);
-      if (logger && logger.error) {
-        logger.error('Fatal error during application startup', {
-          error: startupErr?.message || String(startupErr),
-          stack: startupErr?.stack
-        });
-      }
-      // Force exit with non-zero code so process managers (PM2, Docker, systemd) restart automatically
-      process.exit(1);
-    }
-  })();
 }
 
 module.exports = app;

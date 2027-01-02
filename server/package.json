@@ -16,6 +16,7 @@
     "import-courses": "node scripts/import-courses.js",
     "import-courses-json": "node scripts/import-courses-json.js",
     "diagnostic": "node src/diagnostic.js",
+    "check:db": "node scripts/check-db.js",
     "create-indexes": "node src/scripts/create_indexes.js",
     "setup:admin": "node scripts/setup-admin-user.js",
     "make-admin": "node scripts/make-admin.js",

@@ -44,17 +44,39 @@ const buildMongoOptions = () => {
   const minPool = parseInt(process.env.DB_MIN_POOL, 10) || (isServerless ? 0 : 1);
 
   return {
-    // Use bounded selection/connect timeouts on serverless so unreachable DB fails cleanly with 503 instead of hitting 504 timeout
-    serverSelectionTimeoutMS: parseInt(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS, 10) || (isServerless ? 8000 : 30000),
-    connectTimeoutMS: parseInt(process.env.MONGO_CONNECT_TIMEOUT_MS, 10) || (isServerless ? 10000 : 60000),
-    socketTimeoutMS: parseInt(process.env.MONGO_SOCKET_TIMEOUT_MS, 10) || (isServerless ? 25000 : 60000),
+    // Bounded selection/connect timeouts so unreachable DB fails cleanly with 503 or retries fast
+    serverSelectionTimeoutMS: parseInt(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS, 10) || (isServerless ? 8000 : 12000),
+    connectTimeoutMS: parseInt(process.env.MONGO_CONNECT_TIMEOUT_MS, 10) || (isServerless ? 10000 : 15000),
+    socketTimeoutMS: parseInt(process.env.MONGO_SOCKET_TIMEOUT_MS, 10) || (isServerless ? 25000 : 45000),
     heartbeatFrequencyMS: parseInt(process.env.MONGO_HEARTBEAT_MS, 10) || 15000,
     maxPoolSize: maxPool,
     minPoolSize: minPool,
     family: 4, // Force IPv4 to avoid IPv6 connection timeout issues on Linux/Docker
+    autoSelectFamily: false, // Disable Node 20+ Happy Eyeballs dual-stack stalling during TLS secureConnect
     retryWrites: true,
     retryReads: true,
   };
+};
+
+let dnsFallbackApplied = false;
+const applyDnsFallbackIfNeeded = (errMessage = '') => {
+  if (dnsFallbackApplied) return false;
+  if (!/EAI_AGAIN|ETIMEOUT|ESERVFAIL|EREFUSED|querySrv|queryTxt/i.test(String(errMessage || ''))) {
+    return false;
+  }
+  const customServers = String(process.env.MONGO_DNS_SERVERS || '8.8.8.8,1.1.1.1,8.8.4.4')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (customServers.length > 0 && typeof dns.setServers === 'function') {
+    try {
+      dns.setServers(customServers);
+      dnsFallbackApplied = true;
+      console.warn(`⚠️   [MongoDB] DNS lookup issue detected; switched Node DNS resolvers to: ${customServers.join(', ')}`);
+      return true;
+    } catch {}
+  }
+  return false;
 };
 
 let listenersAttached = false;
@@ -118,20 +140,23 @@ const connect = async (
   attachConnectionListeners();
 
   const options = buildMongoOptions();
+  const fallbackUri = String(process.env.MONGO_URI_FALLBACK || '').trim();
   connectPromise = (async () => {
     let attempt = 0;
 
     while (attempt < maxRetries) {
       attempt++;
+      const targetUri = (attempt >= 2 && fallbackUri && attempt % 2 === 0) ? fallbackUri : MONGO_URI;
       try {
         if (attempt > 1) {
           console.log(`🔄  [MongoDB] Connecting to database (attempt ${attempt}/${maxRetries})...`);
         }
-        await mongoose.connect(MONGO_URI, options);
+        await mongoose.connect(targetUri, options);
         return mongoose.connection;
       } catch (err) {
         const isLastAttempt = attempt >= maxRetries;
         console.error(`⚠️   [MongoDB] Connection attempt ${attempt}/${maxRetries} failed: ${err.message}`);
+        applyDnsFallbackIfNeeded(err.message);
 
         if (isLastAttempt) {
           console.error(`❌  [MongoDB] Could not establish connection after ${maxRetries} attempts.`);
