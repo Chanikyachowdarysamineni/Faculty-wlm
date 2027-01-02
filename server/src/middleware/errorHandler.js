@@ -104,12 +104,15 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  // 6b. MongoDB Network / Server Selection Timeout (e.g. Atlas IP whitelist / port 27017 blocked)
+  // 6b. MongoDB / Mongoose Network & Server Selection Timeout (e.g. Atlas IP whitelist / port 27017 blocked)
   if (
     err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongooseServerSelectionError' ||
     err.name === 'MongoNetworkTimeoutError' ||
     err.name === 'MongoNetworkError' ||
-    err.name === 'MongoNotConnectedError'
+    err.name === 'MongoNotConnectedError' ||
+    err.name === 'MongoTopologyClosedError' ||
+    /buffering timed out|Client must be connected|ECONNREFUSED|EAI_AGAIN|secureConnect/i.test(String(err.message || ''))
   ) {
     return res.status(503).json({
       success: false,
