@@ -509,7 +509,7 @@ const runAppInitialization = async () => {
           return;
         }
 
-        throw err;
+        console.warn(`⚠️  Non-fatal index sync warning for ${model?.modelName}: ${errMsg}`);
       }
     };
 
@@ -548,7 +548,11 @@ const runAppInitialization = async () => {
     }
 
     // Auto-repair missing auth records and initialize roles/designations
-    await syncAuthAndRBAC();
+    try {
+      await syncAuthAndRBAC();
+    } catch (rbacErr) {
+      logger.warn('Non-fatal startup syncAuthAndRBAC warning', { error: rbacErr?.message });
+    }
 
     try {
       const currentYear = await AcademicYear.findOne({ isCurrent: true }).lean();
@@ -575,8 +579,12 @@ const runAppInitialization = async () => {
     }
 
     // Sync faculty designationIds dynamically
-    const { syncFacultyDesignationIds } = require('./utils/designationUtils');
-    await syncFacultyDesignationIds();
+    try {
+      const { syncFacultyDesignationIds } = require('./utils/designationUtils');
+      await syncFacultyDesignationIds();
+    } catch (desigErr) {
+      logger.warn('Non-fatal startup syncFacultyDesignationIds warning', { error: desigErr?.message });
+    }
   }
 
   // Ensure essential default settings exist (runs fast even on serverless cold starts)
@@ -596,7 +604,9 @@ const runAppInitialization = async () => {
       { $setOnInsert: { key: 'sections_config', value: JSON.stringify(DEFAULT_SECTIONS) } },
       { upsert: true }
     ),
-  ]);
+  ]).catch((err) => {
+    logger.warn('Non-fatal default settings seed warning', { error: err?.message });
+  });
 
   isAppInitialized = true;
   console.log('✅  App initialized successfully.');
